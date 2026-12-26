@@ -1,0 +1,57 @@
+name: Build and Publish NetworkMaster.exe
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'windows/NetworkMaster.cs'
+      - 'src/constants.ts'
+      - '.github/workflows/build-exe.yml'
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read app version
+        id: meta
+        shell: pwsh
+        run: |
+          $content = Get-Content -Path "windows/NetworkMaster.cs" -Raw
+          if ($content -match 'AppVersion\s*=\s*"([^"]+)"') {
+            $ver = $Matches[1]
+          } else {
+            $ver = "1.0.4"
+          }
+          Write-Host "Detected version: v$ver"
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Compile NetworkMaster.exe
+        shell: cmd
+        run: |
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ /out:NetworkMaster.exe windows\NetworkMaster.cs /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetworkMaster-Portable-Windows
+          path: NetworkMaster.exe
+
+      - name: Publish NetworkMaster.exe release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.meta.outputs.version }}
+          name: Network Master v${{ steps.meta.outputs.version }}
+          body: Portable Windows executable (no installation required). Developed by Artem Leonidovych.
+          files: NetworkMaster.exe
+          make_latest: "true"

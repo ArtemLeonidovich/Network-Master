@@ -453,7 +453,7 @@ ${printerInitLines.join(',\n')}
                 if (chkFirewall.Checked)
                 {
                     Log("Налаштування всіх дозволів для підключення мережевих принтерів...");
-                    RunCmd("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \\"Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private -ErrorAction SilentlyContinue; foreach ($s in @('Spooler','FDResPub','fdPHost','SSDPSRV','upnphost','LanmanWorkstation','LanmanServer')) { Set-Service -Name $s -StartupType Automatic -ErrorAction SilentlyContinue; Start-Service -Name $s -ErrorAction SilentlyContinue }; New-Item -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint' -Name 'RestrictDriverInstallationToAdministrators' -Value 0 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint' -Name 'NoWarningNoElevationOnInstall' -Value 1 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Print' -Name 'RpcAuthnLevelPrivacyEnabled' -Value 0 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\DriverSearching' -Name 'SearchOrderConfig' -Value 1 -Type DWord -ErrorAction SilentlyContinue\\"");
+                    RunCmd("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \\"Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private -ErrorAction SilentlyContinue; foreach ($s in @('Spooler','FDResPub','fdPHost','SSDPSRV','upnphost','LanmanWorkstation','LanmanServer')) { Set-Service -Name $s -StartupType Automatic -ErrorAction SilentlyContinue; Start-Service -Name $s -ErrorAction SilentlyContinue }; New-Item -Path 'HKLM:\\\\SOFTWARE\\\\Policies\\\\Microsoft\\\\Windows NT\\\\Printers\\\\PointAndPrint' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\\\SOFTWARE\\\\Policies\\\\Microsoft\\\\Windows NT\\\\Printers\\\\PointAndPrint' -Name 'RestrictDriverInstallationToAdministrators' -Value 0 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\\\SOFTWARE\\\\Policies\\\\Microsoft\\\\Windows NT\\\\Printers\\\\PointAndPrint' -Name 'NoWarningNoElevationOnInstall' -Value 1 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\\\SYSTEM\\\\CurrentControlSet\\\\Control\\\\Print' -Name 'RpcAuthnLevelPrivacyEnabled' -Value 0 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\\\SOFTWARE\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\DriverSearching' -Name 'SearchOrderConfig' -Value 1 -Type DWord -ErrorAction SilentlyContinue\\"");
                     RunCmd("netsh", "advfirewall firewall set rule group=\\"File and Printer Sharing\\" new enable=Yes");
                     RunCmd("netsh", "advfirewall firewall set rule group=\\"Network Discovery\\" new enable=Yes");
                     RunCmd("netsh", "advfirewall firewall add rule name=\\"NetworkMaster Printer TCP\\" dir=out action=allow protocol=TCP remoteport=9100,631,515,445");
@@ -470,7 +470,7 @@ ${printerInitLines.join(',\n')}
                 if (useWu)
                 {
                     Log("Увімкнення пошуку драйверів у Windows Update...");
-                    RunCmd("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \\"Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\DriverSearching' -Name 'SearchOrderConfig' -Value 1 -ErrorAction SilentlyContinue\\"");
+                    RunCmd("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \\"Set-ItemProperty -Path 'HKLM:\\\\SOFTWARE\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\DriverSearching' -Name 'SearchOrderConfig' -Value 1 -ErrorAction SilentlyContinue\\"");
                 }
 
                 foreach (var item in lstPrinters.CheckedItems)
@@ -485,7 +485,7 @@ ${printerInitLines.join(',\n')}
                     string psScript;
                     if (pr.Protocol == "smb")
                     {
-                        string share = pHost.StartsWith("\\\\") ? pHost : "\\\\" + pHost + "\\" + (string.IsNullOrEmpty(pr.Queue) ? "Printer" : pr.Queue);
+                        string share = pHost.StartsWith("\\\\\\\\") ? pHost : "\\\\\\\\" + pHost + "\\\\" + (string.IsNullOrEmpty(pr.Queue) ? "Printer" : pr.Queue);
                         psScript = "Add-Printer -ConnectionName '" + share + "' -ErrorAction Stop";
                     }
                     else
@@ -545,8 +545,8 @@ ${printerInitLines.join(',\n')}
                         wc.Headers.Add("User-Agent", "NetworkMaster/" + AppVersion);
                         wc.Encoding = Encoding.UTF8;
                         string json = wc.DownloadString(UpdateApi);
-                        var m = Regex.Match(json, "\\"tag_name\\"\\s*:\\s*\\"([^\\"]+)\\"");
-                        var a = Regex.Match(json, "\\"browser_download_url\\"\\s*:\\s*\\"([^\\"]+\\.exe)\\"");
+                        var m = Regex.Match(json, "\\"tag_name\\"\\\\s*:\\\\s*\\"([^\\"]+)\\"");
+                        var a = Regex.Match(json, "\\"browser_download_url\\"\\\\s*:\\\\s*\\"([^\\"]+\\\\.exe)\\"");
                         if (m.Success)
                         {
                             string latest = m.Groups[1].Value.TrimStart('v', 'V');
