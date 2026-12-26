@@ -96,14 +96,13 @@ export function GuideView({ lang, targetOS }: GuideViewProps) {
           <>
             <div className="px-6 py-5">
               <h3 className="text-sm font-semibold text-[#171A21] dark:text-white">
-                {lang === 'uk' ? '1. Портативний графічний застосунок (NetworkMaster_Portable.ps1)' : '1. Portable GUI Launcher (NetworkMaster_Portable.ps1)'}
+                {lang === 'uk' ? '1. Портативний застосунок (NetworkMaster.exe)' : '1. Portable Windows App (NetworkMaster.exe)'}
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-[#4F6070] dark:text-[#B8C7D4]">
                 {lang === 'uk'
-                  ? 'Завантажте у розділі «Оновлення та EXE» — файл одразу відкриває графічне вікно з усіма налаштуваннями, пошуком принтерів, Windows Update і кнопкою «Save .EXE».'
-                  : 'Download from "Updates & EXE" — opens the native Dark GUI window with all settings, printer discovery, Windows Update drivers, and a "Save .EXE" button.'}
+                  ? 'Завантажте NetworkMaster.exe у розділі «Оновлення та EXE» і запустіть від імені Адміністратора — програма автоматично виявить доступну локальну мережу, налаштує всі дозволи для принтерів і підтягне драйвери з Windows Update.'
+                  : 'Download NetworkMaster.exe from "Updates & EXE" and run as Administrator — it automatically detects the active local network, configures all printer permissions, and fetches drivers from Windows Update.'}
               </p>
-              {renderCmd('powershell -ExecutionPolicy Bypass -File .\\NetworkMaster_Portable.ps1')}
             </div>
             <div className="px-6 py-5">
               <h3 className="text-sm font-semibold text-[#171A21] dark:text-white">

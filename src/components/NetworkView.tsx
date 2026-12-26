@@ -1,11 +1,12 @@
-import { useMemo } from 'react';
-import { AlertTriangle, CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Plus, Radar, Trash2 } from 'lucide-react';
 import { Lang, UI_TEXT } from '../i18n';
 import { HostEntry, NetworkConfig, TargetOS, ValidationIssue } from '../types';
 import {
   COMMON_CIDR_OPTIONS,
   DNS_PRESETS,
   calculateSubnet,
+  detectLocalNetworkPrefix,
   isValidIPv4,
 } from '../utils/network';
 import { NETWORK_PRESETS } from '../utils/presets';
@@ -34,10 +35,53 @@ const DNS_LABELS_EN: Record<string, string> = {
 
 export function NetworkView({ lang, config, targetOS, issues, onChange }: NetworkViewProps) {
   const t = UI_TEXT[lang];
+  const [detecting, setDetecting] = useState(false);
+  const [detectStatus, setDetectStatus] = useState<{ kind: 'success' | 'info'; text: string } | null>(null);
   const subnet = useMemo(
     () => (config.ipMode === 'static' ? calculateSubnet(config.ipAddress, config.subnetMask) : null),
     [config.ipMode, config.ipAddress, config.subnetMask]
   );
+
+  const handleAutoDetect = async () => {
+    setDetecting(true);
+    setDetectStatus(null);
+    try {
+      const detected = await detectLocalNetworkPrefix();
+      if (detected) {
+        onChange({
+          ...config,
+          ipMode: 'static',
+          ipAddress: detected.ip,
+          subnetMask: detected.subnetMask,
+          gateway: detected.gatewayGuess,
+          options: {
+            ...config.options,
+            autoDetectNetwork: true,
+            configurePrinterPermissions: true,
+          },
+        });
+        setDetectStatus({
+          kind: 'success',
+          text: t.autoDetectFound(detected.ip, detected.gatewayGuess),
+        });
+      } else {
+        onChange({
+          ...config,
+          options: {
+            ...config.options,
+            autoDetectNetwork: true,
+            configurePrinterPermissions: true,
+          },
+        });
+        setDetectStatus({
+          kind: 'info',
+          text: t.autoDetectBrowserNote,
+        });
+      }
+    } finally {
+      setDetecting(false);
+    }
+  };
 
   const issueFor = (field: string) => issues.find((i) => i.field === field);
 
@@ -84,6 +128,18 @@ export function NetworkView({ lang, config, targetOS, issues, onChange }: Networ
         : ['Ethernet', 'Wi-Fi', 'USB 10/100/1000 LAN'];
 
   const optionsList = [
+    {
+      key: 'autoDetectNetwork' as const,
+      title: lang === 'uk' ? 'Автовиявлення доступної локальної мережі при запуску' : 'Auto-detect active local network on launch',
+      desc: lang === 'uk' ? 'Автоматично знаходить активний адаптер, поточну IP-адресу, підмережу, шлюз і DNS.' : 'Automatically detects the active adapter, current IPv4, subnet, gateway, and DNS.',
+      os: ['windows', 'linux', 'macos'],
+    },
+    {
+      key: 'configurePrinterPermissions' as const,
+      title: lang === 'uk' ? 'Автоматично налаштувати всі дозволи для підключення принтера' : 'Auto-configure all permissions for network printers',
+      desc: lang === 'uk' ? 'Приватний профіль, служби Spooler/FDResPub/SSDP/Lanman, порти 9100/631/515/445/3702/5353, Point and Print та RpcAuthnLevelPrivacyEnabled.' : 'Private profile, Spooler/FDResPub/SSDP/Lanman services, ports 9100/631/515/445/3702/5353, Point and Print, and RpcAuthnLevelPrivacyEnabled.',
+      os: ['windows', 'linux'],
+    },
     {
       key: 'backupBeforeApply' as const,
       title: lang === 'uk' ? 'Створити резервну копію поточних налаштувань' : 'Backup current network settings before applying',
@@ -167,37 +223,65 @@ export function NetworkView({ lang, config, targetOS, issues, onChange }: Networ
             </h2>
             <p className="mt-0.5 text-xs text-[#5B6E7F] dark:text-[#8F98A0]">{t.ipv4Hint}</p>
           </div>
-          <div
-            role="group"
-            aria-label="IP mode"
-            className="inline-flex p-1 rounded-lg bg-[#DCE5EE] dark:bg-[#101822] shrink-0"
-          >
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => update('ipMode', 'static')}
-              className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                config.ipMode === 'static'
-                  ? 'bg-white dark:bg-[#2A475E] text-[#171A21] dark:text-white shadow-sm'
-                  : 'text-[#4F6070] dark:text-[#B8C7D4] hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
+              onClick={() => void handleAutoDetect()}
+              disabled={detecting}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#1A9FFF]/60 text-[#1A75B8] dark:text-[#66C0F4] hover:bg-[#E1F1FC] dark:hover:bg-[#171A21]/60 transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {t.staticIp}
+              <Radar className={`w-3.5 h-3.5 ${detecting ? 'animate-pulse' : ''}`} />
+              {detecting ? t.autoDetecting : t.autoDetectBtn}
             </button>
-            <button
-              type="button"
-              onClick={() => update('ipMode', 'dhcp')}
-              className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                config.ipMode === 'dhcp'
-                  ? 'bg-white dark:bg-[#2A475E] text-[#171A21] dark:text-white shadow-sm'
-                  : 'text-[#4F6070] dark:text-[#B8C7D4] hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
+
+            <div
+              role="group"
+              aria-label="IP mode"
+              className="inline-flex p-1 rounded-lg bg-[#DCE5EE] dark:bg-[#101822] shrink-0"
             >
-              {t.dhcpAuto}
-            </button>
+              <button
+                type="button"
+                onClick={() => update('ipMode', 'static')}
+                className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  config.ipMode === 'static'
+                    ? 'bg-white dark:bg-[#2A475E] text-[#171A21] dark:text-white shadow-sm'
+                    : 'text-[#4F6070] dark:text-[#B8C7D4] hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                {t.staticIp}
+              </button>
+              <button
+                type="button"
+                onClick={() => update('ipMode', 'dhcp')}
+                className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  config.ipMode === 'dhcp'
+                    ? 'bg-white dark:bg-[#2A475E] text-[#171A21] dark:text-white shadow-sm'
+                    : 'text-[#4F6070] dark:text-[#B8C7D4] hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                {t.dhcpAuto}
+              </button>
+            </div>
           </div>
         </div>
 
         <div className="p-6 space-y-6">
+          {detectStatus && (
+            <div
+              className={`flex items-start gap-2.5 p-3.5 rounded-lg text-xs leading-relaxed border ${
+                detectStatus.kind === 'success'
+                  ? 'bg-[#E8F4E2] dark:bg-[#171A21]/70 border-[#B5D2A7] dark:border-[#5C7E10] text-[#171A21] dark:text-[#C7D5E0]'
+                  : 'bg-[#F4F7FA] dark:bg-[#171A21]/70 border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0]'
+              }`}
+            >
+              {detectStatus.kind === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 text-[#4C6B22] dark:text-[#A4D007] shrink-0 mt-0.5" />
+              ) : (
+                <Radar className="w-4 h-4 text-[#1A75B8] dark:text-[#66C0F4] shrink-0 mt-0.5" />
+              )}
+              <span>{detectStatus.text}</span>
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
               <label htmlFor="adapter-name" className="block text-xs font-medium text-[#354656] dark:text-[#C7D5E0] mb-1.5">
@@ -435,7 +519,11 @@ export function NetworkView({ lang, config, targetOS, issues, onChange }: Networ
               <label key={item.key} className="flex items-start gap-4 px-6 py-4 cursor-pointer hover:bg-[#F4F7FA] dark:hover:bg-[#171A21]/40 transition-colors">
                 <input
                   type="checkbox"
-                  checked={config.options[item.key]}
+                  checked={
+                    item.key === 'autoDetectNetwork' || item.key === 'configurePrinterPermissions'
+                      ? config.options[item.key] !== false
+                      : Boolean(config.options[item.key])
+                  }
                   onChange={(e) => updateOption(item.key, e.target.checked)}
                   className="mt-0.5 w-4 h-4 rounded border-[#B4C4D4] dark:border-slate-600 text-[#1A9FFF] focus:ring-[#1A9FFF]"
                 />

@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   Download,
-  FileCode2,
   Package,
   RefreshCw,
 } from 'lucide-react';
@@ -16,18 +15,9 @@ import {
   compareSemver,
 } from '../constants';
 import { Lang, UI_TEXT } from '../i18n';
-import { NetworkConfig, NetworkPrinter } from '../types';
-import {
-  generateBuildExeWorkflowYaml,
-  generatePortableExeCSharpSource,
-  generatePortableGuiLauncherPs1,
-} from '../utils/exeBuilder';
 
 interface UpdatesAndExeViewProps {
   lang: Lang;
-  network: NetworkConfig;
-  printers: NetworkPrinter[];
-  onDownload: (content: string, filename: string, mime?: string) => void;
 }
 
 interface ReleaseAsset {
@@ -54,16 +44,11 @@ type UpdateState =
 
 const AUTO_CHECK_KEY = 'network_master_autocheck_v1';
 
-export function UpdatesAndExeView({
-  lang,
-  network,
-  printers,
-  onDownload,
-}: UpdatesAndExeViewProps) {
+export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
   const t = UI_TEXT[lang];
   const [updateState, setUpdateState] = useState<UpdateState>({ status: 'idle' });
   const [downloadingExe, setDownloadingExe] = useState(false);
-  const [exeNotice, setExeNotice] = useState<string | null>(null);
+  const [exeNotice, setExeNotice] = useState<{ kind: 'success' | 'info'; text: string } | null>(null);
   const [autoCheck, setAutoCheck] = useState<boolean>(() => {
     try {
       return localStorage.getItem(AUTO_CHECK_KEY) === 'true';
@@ -71,8 +56,6 @@ export function UpdatesAndExeView({
       return false;
     }
   });
-
-  const activePrinters = printers.filter((p) => p.enabled);
 
   const checkForUpdates = useCallback(async (): Promise<ReleaseAsset | undefined> => {
     setUpdateState({ status: 'checking' });
@@ -153,11 +136,6 @@ export function UpdatesAndExeView({
     document.body.removeChild(link);
   };
 
-  const handleDownloadPortablePs1 = () => {
-    const content = generatePortableGuiLauncherPs1(network, printers);
-    onDownload(content, 'NetworkMaster_Portable.ps1', 'text/plain;charset=utf-8');
-  };
-
   const handleDownloadExe = async () => {
     setExeNotice(null);
     setDownloadingExe(true);
@@ -171,31 +149,24 @@ export function UpdatesAndExeView({
       }
       if (asset) {
         triggerAssetDownload(asset);
-        setExeNotice(t.exeReadyFromRelease(asset.name, (asset.size / 1024).toFixed(0)));
+        setExeNotice({
+          kind: 'success',
+          text: t.exeReadyFromRelease(asset.name, (asset.size / 1024).toFixed(0)),
+        });
       } else {
-        // Automatically download the self-contained native Windows GUI launcher
-        // with a built-in "Save .EXE" button instead of showing a dead-end error.
-        handleDownloadPortablePs1();
-        setExeNotice(t.exeFallbackSuccess);
+        setExeNotice({
+          kind: 'info',
+          text: t.exeNotPublishedYet,
+        });
       }
     } finally {
       setDownloadingExe(false);
     }
   };
 
-  const handleDownloadCSharpSource = () => {
-    const content = generatePortableExeCSharpSource(network, printers);
-    onDownload(content, 'NetworkMaster.cs', 'text/plain;charset=utf-8');
-  };
-
-  const handleDownloadWorkflow = () => {
-    const content = generateBuildExeWorkflowYaml();
-    onDownload(content, 'build-exe.yml', 'text/yaml;charset=utf-8');
-  };
-
   return (
     <div className="space-y-8">
-      {/* Portable Windows App Download */}
+      {/* Portable Windows App Download (EXE only) */}
       <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 overflow-hidden">
         <div className="px-6 py-5 border-b border-[#C5D2DF] dark:border-[#3A5A75]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="min-w-0">
@@ -208,77 +179,37 @@ export function UpdatesAndExeView({
             </p>
           </div>
           <span className="text-xs font-mono tabular-nums text-[#4F6070] dark:text-[#8F98A0] shrink-0">
-            v{APP_VERSION} · {activePrinters.length} {lang === 'uk' ? 'принт.' : 'print.'}
+            v{APP_VERSION}
           </span>
         </div>
 
-        <div className="p-6 space-y-5">
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={handleDownloadExe}
-              disabled={downloadingExe}
-              className="steam-btn-green inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold rounded-lg transition-all disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
-            >
-              <Download className="w-4 h-4" />
-              {downloadingExe ? t.searchingExe : t.downloadExeBtn}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDownloadPortablePs1}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium rounded-lg border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-[#C7D5E0] hover:bg-[#F4F7FA] dark:hover:bg-[#171A21]/60 transition-colors whitespace-nowrap shrink-0"
-            >
-              <Download className="w-4 h-4" />
-              {t.downloadPortablePs1}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDownloadCSharpSource}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium rounded-lg border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-[#C7D5E0] hover:bg-[#F4F7FA] dark:hover:bg-[#171A21]/60 transition-colors whitespace-nowrap shrink-0"
-            >
-              <FileCode2 className="w-4 h-4" />
-              {t.sourceCs}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDownloadWorkflow}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium rounded-lg border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-[#C7D5E0] hover:bg-[#F4F7FA] dark:hover:bg-[#171A21]/60 transition-colors whitespace-nowrap shrink-0"
-            >
-              <Download className="w-4 h-4" />
-              {t.ciWorkflow}
-            </button>
-          </div>
+        <div className="p-6 space-y-4">
+          <button
+            type="button"
+            onClick={handleDownloadExe}
+            disabled={downloadingExe}
+            className="steam-btn-green inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold rounded-lg transition-all disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+          >
+            <Download className="w-4 h-4" />
+            {downloadingExe ? t.searchingExe : t.downloadExeBtn}
+          </button>
 
           {exeNotice && (
-            <div className="flex items-start gap-2.5 p-3.5 rounded-lg bg-[#E8F4E2] dark:bg-[#171A21]/70 border border-[#B5D2A7] dark:border-[#5C7E10] text-xs text-[#171A21] dark:text-[#C7D5E0] leading-relaxed">
-              <CheckCircle2 className="w-4 h-4 text-[#4C6B22] dark:text-[#A4D007] shrink-0 mt-0.5" />
-              <span>{exeNotice}</span>
+            <div
+              className={`flex items-start gap-2.5 p-3.5 rounded-lg text-xs leading-relaxed border ${
+                exeNotice.kind === 'success'
+                  ? 'bg-[#E8F4E2] dark:bg-[#171A21]/70 border-[#B5D2A7] dark:border-[#5C7E10] text-[#171A21] dark:text-[#C7D5E0]'
+                  : 'bg-[#F4F7FA] dark:bg-[#171A21]/70 border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0]'
+              }`}
+            >
+              {exeNotice.kind === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 text-[#4C6B22] dark:text-[#A4D007] shrink-0 mt-0.5" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 text-[#1A75B8] dark:text-[#66C0F4] shrink-0 mt-0.5" />
+              )}
+              <span>{exeNotice.text}</span>
             </div>
           )}
-
-          <div className="pt-4 border-t border-[#C5D2DF]/70 dark:border-[#3A5A75]/50 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-[#4F6070] dark:text-[#B8C7D4]">
-            <div>
-              <strong className="block text-[#171A21] dark:text-white mb-0.5">
-                {t.portableCard1Title}
-              </strong>
-              {t.portableCard1Desc}
-            </div>
-            <div>
-              <strong className="block text-[#171A21] dark:text-white mb-0.5">
-                {t.portableCard2Title}
-              </strong>
-              {t.portableCard2Desc}
-            </div>
-            <div>
-              <strong className="block text-[#171A21] dark:text-white mb-0.5">
-                {t.portableCard3Title}
-              </strong>
-              {t.portableCard3Desc}
-            </div>
-          </div>
         </div>
       </section>
 

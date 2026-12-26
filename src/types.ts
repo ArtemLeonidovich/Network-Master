@@ -16,6 +16,8 @@ export interface HostEntry {
 }
 
 export interface NetworkOptions {
+  autoDetectNetwork?: boolean;
+  configurePrinterPermissions?: boolean;
   flushDns: boolean;
   resetWinsock: boolean;
   setPrivateProfile: boolean;

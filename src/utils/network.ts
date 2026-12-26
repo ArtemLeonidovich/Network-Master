@@ -124,7 +124,7 @@ export function isIpInSameSubnet(ipA: string, ipB: string, mask: string): boolea
 export function validateNetworkConfig(config: NetworkConfig): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
 
-  if (!config.adapterName.trim()) {
+  if (!config.adapterName.trim() && config.options.autoDetectNetwork === false) {
     issues.push({
       field: 'adapterName',
       severity: 'error',
@@ -244,3 +244,73 @@ export const DNS_PRESETS = [
   { id: 'quad9', label: 'Quad9 (безпека)', primary: '9.9.9.9', secondary: '149.112.112.112' },
   { id: 'clear', label: 'Очистити', primary: '', secondary: '' },
 ];
+
+export interface DetectedLocalNetwork {
+  ip: string;
+  prefix: string;
+  subnetMask: string;
+  gatewayGuess: string;
+}
+
+/**
+ * Best-effort browser-side detection of the local private IPv4 address using WebRTC ICE candidates.
+ * Modern browsers often mask private IPs with mDNS (.local); in that case this safely returns null.
+ */
+export function detectLocalNetworkPrefix(timeoutMs = 1500): Promise<DetectedLocalNetwork | null> {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined' || typeof RTCPeerConnection === 'undefined') {
+      resolve(null);
+      return;
+    }
+
+    let settled = false;
+    let pc: RTCPeerConnection | null = null;
+
+    const finish = (result: DetectedLocalNetwork | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      if (pc) {
+        try {
+          pc.close();
+        } catch {
+          // ignore
+        }
+      }
+      resolve(result);
+    };
+
+    const timer = window.setTimeout(() => finish(null), timeoutMs);
+
+    try {
+      pc = new RTCPeerConnection({ iceServers: [] });
+      pc.createDataChannel('nm-detect');
+      pc.onicecandidate = (event) => {
+        const candidate = event.candidate?.candidate;
+        if (!candidate) return;
+        const match = candidate.match(/\b(\d{1,3}(?:\.\d{1,3}){3})\b/);
+        if (!match) return;
+        const ip = match[1];
+        if (!isValidIPv4(ip)) return;
+        const [a, b, c] = ip.split('.').map(Number);
+        const isPrivate =
+          a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+        if (!isPrivate) return;
+        const prefix = `${a}.${b}.${c}`;
+        finish({
+          ip,
+          prefix,
+          subnetMask: '255.255.255.0',
+          gatewayGuess: `${prefix}.1`,
+        });
+      };
+
+      void pc
+        .createOffer()
+        .then((offer) => pc?.setLocalDescription(offer))
+        .catch(() => finish(null));
+    } catch {
+      finish(null);
+    }
+  });
+}

@@ -35,6 +35,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Security.Principal;
 using System.Text;
@@ -104,6 +105,7 @@ ${printerInitLines.join(',\n')}
             BuildUI();
             Log(AppName + " v" + AppVersion + " готовий до роботи.");
             Log(AppAuthor);
+            DetectActiveNetwork();
             if (!IsAdmin())
                 Log("[!] Порада: запустіть файл від імені Адміністратора для застосування змін.");
         }
@@ -152,7 +154,7 @@ ${printerInitLines.join(',\n')}
             txtDns2 = MakeInput("${csEscape(network.dnsSecondary)}", 196, 121, 160);
 
             chkFlushDns = new CheckBox { Text = "Очистити кеш DNS", Checked = ${network.options.flushDns ? 'true' : 'false'}, ForeColor = TextMain, Location = new Point(386, 122), AutoSize = true };
-            chkFirewall = new CheckBox { Text = "Брандмауер для принтерів", Checked = ${network.options.enableDiscoveryFirewall ? 'true' : 'false'}, ForeColor = TextMain, Location = new Point(536, 122), AutoSize = true };
+            chkFirewall = new CheckBox { Text = "Усі дозволи для принтерів", Checked = ${network.options.configurePrinterPermissions !== false ? 'true' : 'false'}, ForeColor = TextMain, Location = new Point(536, 122), AutoSize = true };
 
             pnlNet.Controls.AddRange(new Control[] { txtAdapter, txtIp, txtMask, txtGw, txtDns1, txtDns2, chkFlushDns, chkFirewall });
             ToggleDhcpFields();
@@ -286,6 +288,43 @@ ${printerInitLines.join(',\n')}
             }
         }
 
+        private void DetectActiveNetwork()
+        {
+            try
+            {
+                foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback || ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
+                    var props = ni.GetIPProperties();
+                    if (props.GatewayAddresses.Count == 0) continue;
+                    foreach (var ua in props.UnicastAddresses)
+                    {
+                        if (ua.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                        string ip = ua.Address.ToString();
+                        if (ip.StartsWith("169.254.")) continue;
+                        txtAdapter.Text = ni.Name;
+                        txtIp.Text = ip;
+                        if (ua.IPv4Mask != null) txtMask.Text = ua.IPv4Mask.ToString();
+                        foreach (var gw in props.GatewayAddresses)
+                        {
+                            if (gw.Address.AddressFamily == AddressFamily.InterNetwork)
+                            {
+                                txtGw.Text = gw.Address.ToString();
+                                break;
+                            }
+                        }
+                        Log("[+] Автовиявлено мережу: " + ni.Name + " (" + ip + ", шлюз " + txtGw.Text + ")");
+                        return;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log("[!] Не вдалося автовизначити мережу: " + ex.Message);
+            }
+        }
+
         private string RunCmd(string file, string args)
         {
             var psi = new ProcessStartInfo(file, args)
@@ -413,9 +452,13 @@ ${printerInitLines.join(',\n')}
 
                 if (chkFirewall.Checked)
                 {
+                    Log("Налаштування всіх дозволів для підключення мережевих принтерів...");
+                    RunCmd("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \\"Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private -ErrorAction SilentlyContinue; foreach ($s in @('Spooler','FDResPub','fdPHost','SSDPSRV','upnphost','LanmanWorkstation','LanmanServer')) { Set-Service -Name $s -StartupType Automatic -ErrorAction SilentlyContinue; Start-Service -Name $s -ErrorAction SilentlyContinue }; New-Item -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint' -Name 'RestrictDriverInstallationToAdministrators' -Value 0 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint' -Name 'NoWarningNoElevationOnInstall' -Value 1 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Print' -Name 'RpcAuthnLevelPrivacyEnabled' -Value 0 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\DriverSearching' -Name 'SearchOrderConfig' -Value 1 -Type DWord -ErrorAction SilentlyContinue\\"");
                     RunCmd("netsh", "advfirewall firewall set rule group=\\"File and Printer Sharing\\" new enable=Yes");
                     RunCmd("netsh", "advfirewall firewall set rule group=\\"Network Discovery\\" new enable=Yes");
-                    Log("[+] Правила брандмауера для принтерів увімкнено.");
+                    RunCmd("netsh", "advfirewall firewall add rule name=\\"NetworkMaster Printer TCP\\" dir=out action=allow protocol=TCP remoteport=9100,631,515,445");
+                    RunCmd("netsh", "advfirewall firewall add rule name=\\"NetworkMaster Printer UDP\\" dir=out action=allow protocol=UDP remoteport=3702,5353");
+                    Log("[+] Усі дозволи, служби та правила брандмауера для принтерів налаштовано.");
                 }
 
                 if (chkFlushDns.Checked)
@@ -577,6 +620,44 @@ $Ports = @(${portList})
 $IncludeWsd = $${includeWsd ? 'true' : 'false'}
 $UseWindowsUpdate = $${useWindowsUpdate ? 'true' : 'false'}
 $AutoInstall = $${autoInstall ? 'true' : 'false'}
+
+# 1. Автовиявлення активної локальної мережі
+$DefaultRoute = Get-NetRoute -DestinationPrefix "0.0.0.0/0" -AddressFamily IPv4 -ErrorAction SilentlyContinue | Sort-Object RouteMetric, InterfaceMetric | Select-Object -First 1
+if ($DefaultRoute) {
+  $ActiveAdapter = Get-NetAdapter -InterfaceIndex $DefaultRoute.InterfaceIndex -ErrorAction SilentlyContinue
+  $ActiveIp = Get-NetIPAddress -InterfaceIndex $DefaultRoute.InterfaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike "169.254.*" } | Select-Object -First 1
+  if ($ActiveIp) {
+    $Octets = $ActiveIp.IPAddress.Split('.')
+    $SubnetPrefix = "$($Octets[0]).$($Octets[1]).$($Octets[2])"
+    Write-Host "[+] Автовиявлено мережу: $($ActiveAdapter.Name) ($($ActiveIp.IPAddress)/$($ActiveIp.PrefixLength)) -> сканування $SubnetPrefix.0/24" -ForegroundColor Green
+  }
+}
+
+# 2. Автоматичне налаштування всіх дозволів для підключення мережевого принтера
+Write-Host "[*] Налаштування дозволів, служб і брандмауера для мережевих принтерів..." -ForegroundColor Cyan
+Get-NetConnectionProfile -ErrorAction SilentlyContinue | Set-NetConnectionProfile -NetworkCategory Private -ErrorAction SilentlyContinue
+foreach ($svc in @("Spooler", "FDResPub", "fdPHost", "SSDPSRV", "upnphost", "LanmanWorkstation", "LanmanServer")) {
+  Set-Service -Name $svc -StartupType Automatic -ErrorAction SilentlyContinue
+  Start-Service -Name $svc -ErrorAction SilentlyContinue
+}
+Enable-NetFirewallRule -DisplayGroup "File and Printer Sharing" -ErrorAction SilentlyContinue
+Enable-NetFirewallRule -DisplayGroup "Network Discovery" -ErrorAction SilentlyContinue
+Enable-NetFirewallRule -DisplayGroup "Спільний доступ до файлів і принтерів" -ErrorAction SilentlyContinue
+Enable-NetFirewallRule -DisplayGroup "Мережеве виявлення" -ErrorAction SilentlyContinue
+if (-not (Get-NetFirewallRule -DisplayName "NetworkMaster Printer TCP" -ErrorAction SilentlyContinue)) {
+  New-NetFirewallRule -DisplayName "NetworkMaster Printer TCP" -Direction Outbound -Action Allow -Protocol TCP -RemotePort 9100,631,515,445 -Profile Any -ErrorAction SilentlyContinue | Out-Null
+}
+if (-not (Get-NetFirewallRule -DisplayName "NetworkMaster Printer Discovery UDP" -ErrorAction SilentlyContinue)) {
+  New-NetFirewallRule -DisplayName "NetworkMaster Printer Discovery UDP" -Direction Outbound -Action Allow -Protocol UDP -RemotePort 3702,5353 -Profile Any -ErrorAction SilentlyContinue | Out-Null
+}
+$PnPPath = "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint"
+if (-not (Test-Path $PnPPath)) { New-Item -Path $PnPPath -Force | Out-Null }
+Set-ItemProperty -Path $PnPPath -Name "RestrictDriverInstallationToAdministrators" -Value 0 -Type DWord -ErrorAction SilentlyContinue
+Set-ItemProperty -Path $PnPPath -Name "NoWarningNoElevationOnInstall" -Value 1 -Type DWord -ErrorAction SilentlyContinue
+Set-ItemProperty -Path $PnPPath -Name "UpdatePromptSettings" -Value 2 -Type DWord -ErrorAction SilentlyContinue
+Set-ItemProperty -Path "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Print" -Name "RpcAuthnLevelPrivacyEnabled" -Value 0 -Type DWord -ErrorAction SilentlyContinue
+Set-ItemProperty -Path "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\DriverSearching" -Name "SearchOrderConfig" -Value 1 -Type DWord -ErrorAction SilentlyContinue
+Write-Host "[+] Дозволи налаштовано." -ForegroundColor Green
 
 function Install-DriverFromWindowsUpdate {
   param([string]$PrinterName)

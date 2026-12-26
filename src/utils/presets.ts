@@ -140,6 +140,8 @@ export const INITIAL_NETWORK: NetworkConfig = {
     { id: 'h-1', ip: '192.168.10.10', hostname: 'fileserver.local', comment: 'Файловий сервер' },
   ],
   options: {
+    autoDetectNetwork: true,
+    configurePrinterPermissions: true,
     flushDns: true,
     resetWinsock: false,
     setPrivateProfile: true,

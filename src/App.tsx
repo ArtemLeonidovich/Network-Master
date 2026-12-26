@@ -485,14 +485,7 @@ export default function App() {
 
           {section === 'guide' && <GuideView lang={lang} targetOS={targetOS} />}
 
-          {section === 'updates' && (
-            <UpdatesAndExeView
-              lang={lang}
-              network={network}
-              printers={printers}
-              onDownload={downloadFile}
-            />
-          )}
+          {section === 'updates' && <UpdatesAndExeView lang={lang} />}
         </main>
 
         <footer className="mt-auto px-4 sm:px-8 py-5 border-t border-[#C5D2DF] dark:border-[#2A3F54] bg-[#F4F7FA]/70 dark:bg-[#171A21]/70 text-xs text-[#4F6070] dark:text-[#8F98A0] flex flex-col sm:flex-row sm:items-center justify-between gap-2">

@@ -1,5 +1,5 @@
 export const APP_NAME = 'Network Master';
-export const APP_VERSION = '1.0.3';
+export const APP_VERSION = '1.0.4';
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
 // Внутрішня адреса API перевірки оновлень (не відображається в інтерфейсі)
@@ -21,6 +21,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.4',
+    date: '2026-12-26',
+    changes: {
+      uk: [
+        'Додано автовиявлення активної локальної мережі (адаптер, підмережа, шлюз, DNS) у веб-інтерфейсі та всіх згенерованих скриптах і застосунку.',
+        'Додано автоматичне налаштування всіх дозволів для підключення мережевих принтерів (приватний профіль, служби Spooler/WSD/SSDP, порти 9100/631/515/445/3702/5353, політики Point and Print та RpcAuthnLevelPrivacyEnabled).',
+        'Розділ Portable Windows застосунок (без встановлення) спрощено: залишено лише завантаження NetworkMaster.exe.',
+      ],
+      en: [
+        'Added automatic local network detection (active adapter, subnet, gateway, DNS) in the web UI, generated scripts, and portable app.',
+        'Added automatic configuration of all Windows permissions required for network printers (Private profile, Spooler/WSD/SSDP services, ports 9100/631/515/445/3702/5353, Point and Print policies, and RpcAuthnLevelPrivacyEnabled).',
+        'Simplified the Portable Windows app section to show only the NetworkMaster.exe download button.',
+      ],
+    },
+  },
   {
     version: '1.0.3',
     date: '2026-12-26',

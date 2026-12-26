@@ -71,14 +71,37 @@ export function generateWindowsPowerShell(
   lines.push('function Write-Err($msg)  { Write-Host "[-] $msg" -ForegroundColor Red }');
   lines.push('');
 
-  lines.push('Write-Step "Перевірка наявності адаптера $AdapterName..."');
-  lines.push('$Adapter = Get-NetAdapter -Name $AdapterName -ErrorAction SilentlyContinue');
+  const autoDetect = network.options.autoDetectNetwork !== false;
+  const fullPrinterPerms = network.options.configurePrinterPermissions !== false;
+
+  lines.push('Write-Step "Перевірка та автовиявлення доступної локальної мережі..."');
+  lines.push('$Adapter = $null');
+  if (autoDetect) {
+    lines.push('$DefaultRoute = Get-NetRoute -DestinationPrefix "0.0.0.0/0" -AddressFamily IPv4 -ErrorAction SilentlyContinue | Sort-Object RouteMetric, InterfaceMetric | Select-Object -First 1');
+    lines.push('if ($DefaultRoute) {');
+    lines.push('  $Adapter = Get-NetAdapter -InterfaceIndex $DefaultRoute.InterfaceIndex -ErrorAction SilentlyContinue');
+    lines.push('}');
+    lines.push('if (-not $Adapter) {');
+    lines.push('  $Adapter = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "Up" } | Sort-Object LinkSpeed -Descending | Select-Object -First 1');
+    lines.push('}');
+    lines.push('if (-not $Adapter) {');
+    lines.push('  $Adapter = Get-NetAdapter -Name $AdapterName -ErrorAction SilentlyContinue');
+    lines.push('}');
+  } else {
+    lines.push('$Adapter = Get-NetAdapter -Name $AdapterName -ErrorAction SilentlyContinue');
+  }
   lines.push('if (-not $Adapter) {');
-  lines.push('  Write-Err "Адаптер \'$AdapterName\' не знайдено. Доступні адаптери:"');
+  lines.push('  Write-Err "Активний мережевий адаптер не знайдено. Доступні адаптери:"');
   lines.push('  Get-NetAdapter | Format-Table Name, InterfaceDescription, Status -AutoSize');
   lines.push('  Read-Host "Натисніть Enter для виходу"');
   lines.push('  exit 1');
   lines.push('}');
+  lines.push('$AdapterName = $Adapter.Name');
+  lines.push('$DetectedIp = (Get-NetIPAddress -InterfaceIndex $Adapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike "169.254.*" } | Select-Object -First 1)');
+  lines.push('$DetectedGw = (Get-NetRoute -InterfaceIndex $Adapter.ifIndex -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue | Select-Object -First 1).NextHop');
+  lines.push('$DetectedDns = (Get-DnsClientServerAddress -InterfaceIndex $Adapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue).ServerAddresses -join ", "');
+  lines.push('Write-Ok "Виявлено активний адаптер: $AdapterName ($($Adapter.InterfaceDescription))"');
+  lines.push('if ($DetectedIp) { Write-Ok "Поточна мережа: $($DetectedIp.IPAddress)/$($DetectedIp.PrefixLength) | Шлюз: $DetectedGw | DNS: $DetectedDns" }');
   lines.push('');
 
   if (mode === 'rollback') {
@@ -159,21 +182,47 @@ export function generateWindowsPowerShell(
   }
   lines.push('');
 
-  // Private profile & firewall
-  if (network.options.setPrivateProfile) {
+  // Private profile, services, firewall & full printer permissions
+  if (network.options.setPrivateProfile || fullPrinterPerms) {
     lines.push('# 3. Приватний профіль мережі (для спільного доступу і принтерів)');
     lines.push('Set-NetConnectionProfile -InterfaceIndex $Adapter.ifIndex -NetworkCategory Private -ErrorAction SilentlyContinue');
     lines.push('Write-Ok "Профіль мережі змінено на Приватний (Private)."');
     lines.push('');
   }
 
-  if (network.options.enableDiscoveryFirewall) {
-    lines.push('# 4. Правила брандмауера для виявлення мережі та принтерів');
+  if (network.options.enableDiscoveryFirewall || fullPrinterPerms) {
+    lines.push('# 4. Правила брандмауера та порти для виявлення і підключення принтерів');
     lines.push('Enable-NetFirewallRule -DisplayGroup "File and Printer Sharing" -ErrorAction SilentlyContinue');
     lines.push('Enable-NetFirewallRule -DisplayGroup "Network Discovery" -ErrorAction SilentlyContinue');
     lines.push('Enable-NetFirewallRule -DisplayGroup "Спільний доступ до файлів і принтерів" -ErrorAction SilentlyContinue');
     lines.push('Enable-NetFirewallRule -DisplayGroup "Мережеве виявлення" -ErrorAction SilentlyContinue');
-    lines.push('Write-Ok "Правила брандмауера для принтерів увімкнено."');
+    lines.push('if (-not (Get-NetFirewallRule -DisplayName "NetworkMaster Printer TCP" -ErrorAction SilentlyContinue)) {');
+    lines.push('  New-NetFirewallRule -DisplayName "NetworkMaster Printer TCP" -Direction Outbound -Action Allow -Protocol TCP -RemotePort 9100,631,515,445 -Profile Any -ErrorAction SilentlyContinue | Out-Null');
+    lines.push('}');
+    lines.push('if (-not (Get-NetFirewallRule -DisplayName "NetworkMaster Printer Discovery UDP" -ErrorAction SilentlyContinue)) {');
+    lines.push('  New-NetFirewallRule -DisplayName "NetworkMaster Printer Discovery UDP" -Direction Outbound -Action Allow -Protocol UDP -RemotePort 3702,5353 -Profile Any -ErrorAction SilentlyContinue | Out-Null');
+    lines.push('  New-NetFirewallRule -DisplayName "NetworkMaster Printer Discovery UDP In" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 3702,5353 -Profile Private,Domain -ErrorAction SilentlyContinue | Out-Null');
+    lines.push('}');
+    lines.push('Write-Ok "Правила брандмауера та порти друку (9100, 631, 515, 445, 3702, 5353) дозволено."');
+    lines.push('');
+  }
+
+  if (fullPrinterPerms) {
+    lines.push('# 4b. Повне автоматичне налаштування дозволів та служб для мережевих принтерів');
+    lines.push('Write-Step "Налаштування служб виявлення, друку та політик Point and Print..."');
+    lines.push('$PrinterServices = @("Spooler", "FDResPub", "fdPHost", "SSDPSRV", "upnphost", "LanmanWorkstation", "LanmanServer")');
+    lines.push('foreach ($svc in $PrinterServices) {');
+    lines.push('  Set-Service -Name $svc -StartupType Automatic -ErrorAction SilentlyContinue');
+    lines.push('  Start-Service -Name $svc -ErrorAction SilentlyContinue');
+    lines.push('}');
+    lines.push('$PnPPath = "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint"');
+    lines.push('if (-not (Test-Path $PnPPath)) { New-Item -Path $PnPPath -Force | Out-Null }');
+    lines.push('Set-ItemProperty -Path $PnPPath -Name "RestrictDriverInstallationToAdministrators" -Value 0 -Type DWord -ErrorAction SilentlyContinue');
+    lines.push('Set-ItemProperty -Path $PnPPath -Name "NoWarningNoElevationOnInstall" -Value 1 -Type DWord -ErrorAction SilentlyContinue');
+    lines.push('Set-ItemProperty -Path $PnPPath -Name "UpdatePromptSettings" -Value 2 -Type DWord -ErrorAction SilentlyContinue');
+    lines.push('Set-ItemProperty -Path "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Print" -Name "RpcAuthnLevelPrivacyEnabled" -Value 0 -Type DWord -ErrorAction SilentlyContinue');
+    lines.push('Set-ItemProperty -Path "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\DriverSearching" -Name "SearchOrderConfig" -Value 1 -Type DWord -ErrorAction SilentlyContinue');
+    lines.push('Write-Ok "Усі системні дозволи для встановлення мережевих принтерів і драйверів налаштовано."');
     lines.push('');
   }
 
@@ -433,10 +482,24 @@ export function generateWindowsBatch(
     lines.push('netsh interface ipv4 set dnsservers name="%ADAPTER%" source=dhcp');
   }
 
-  if (network.options.enableDiscoveryFirewall) {
-    lines.push('echo [*] Дозвіл спільного доступу до принтерів у брандмауері...');
+  if (network.options.autoDetectNetwork !== false) {
+    lines.push(':: Автовиявлення активного мережевого адаптера');
+    lines.push('for /f "delims=" %%A in (\'powershell -NoProfile -Command "$r = Get-NetRoute -DestinationPrefix 0.0.0.0/0 -AddressFamily IPv4 -ErrorAction SilentlyContinue | Sort-Object RouteMetric,InterfaceMetric | Select-Object -First 1; if ($r) { (Get-NetAdapter -InterfaceIndex $r.InterfaceIndex).Name }"\') do set "ADAPTER=%%A"');
+    lines.push('echo [*] Виявлено активний адаптер: %ADAPTER%');
+  }
+
+  if (network.options.enableDiscoveryFirewall || network.options.configurePrinterPermissions !== false) {
+    lines.push('echo [*] Налаштування всіх дозволів для мережевих принтерів...');
+    lines.push('powershell -NoProfile -Command "Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private -ErrorAction SilentlyContinue" >nul 2>&1');
     lines.push('netsh advfirewall firewall set rule group="File and Printer Sharing" new enable=Yes >nul 2>&1');
     lines.push('netsh advfirewall firewall set rule group="Network Discovery" new enable=Yes >nul 2>&1');
+    lines.push('netsh advfirewall firewall add rule name="NetworkMaster Printer TCP" dir=out action=allow protocol=TCP remoteport=9100,631,515,445 >nul 2>&1');
+    lines.push('netsh advfirewall firewall add rule name="NetworkMaster Printer UDP" dir=out action=allow protocol=UDP remoteport=3702,5353 >nul 2>&1');
+    lines.push('for %%S in (Spooler FDResPub fdPHost SSDPSRV upnphost LanmanWorkstation LanmanServer) do (sc config %%S start= auto >nul 2>&1 & net start %%S >nul 2>&1)');
+    lines.push('reg add "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint" /v RestrictDriverInstallationToAdministrators /t REG_DWORD /d 0 /f >nul 2>&1');
+    lines.push('reg add "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint" /v NoWarningNoElevationOnInstall /t REG_DWORD /d 1 /f >nul 2>&1');
+    lines.push('reg add "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Print" /v RpcAuthnLevelPrivacyEnabled /t REG_DWORD /d 0 /f >nul 2>&1');
+    lines.push('reg add "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\DriverSearching" /v SearchOrderConfig /t REG_DWORD /d 1 /f >nul 2>&1');
   }
 
   if (network.options.flushDns) {
@@ -508,11 +571,15 @@ export function generateLinuxBash(
   lines.push('fi');
   lines.push('');
   lines.push(`IFACE='${iface}'`);
+  if (network.options.autoDetectNetwork !== false) {
+    lines.push('AUTO_IFACE="$(ip route show default 2>/dev/null | awk \'/default/ {print $5; exit}\' || true)"');
+    lines.push('if [[ -n "$AUTO_IFACE" ]]; then IFACE="$AUTO_IFACE"; fi');
+  }
   lines.push(`CON_NAME="$(nmcli -t -f NAME,DEVICE con show --active | awk -F: -v d="$IFACE" '$2==d {print $1; exit}')"`);
   lines.push('if [[ -z "$CON_NAME" ]]; then');
   lines.push('  CON_NAME="$IFACE"');
   lines.push('fi');
-  lines.push('echo "[*] Використовується підключення NetworkManager: $CON_NAME"');
+  lines.push('echo "[*] Використовується підключення NetworkManager: $CON_NAME ($IFACE)"');
   lines.push('');
 
   if (mode === 'rollback') {
@@ -575,6 +642,15 @@ export function generateLinuxBash(
     lines.push('  exit 1');
     lines.push('fi');
     lines.push('systemctl enable --now cups 2>/dev/null || true');
+    lines.push('systemctl enable --now avahi-daemon 2>/dev/null || true');
+    if (network.options.configurePrinterPermissions !== false) {
+      lines.push('if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then');
+      lines.push('  ufw allow 631/tcp >/dev/null 2>&1 || true');
+      lines.push('  ufw allow 9100/tcp >/dev/null 2>&1 || true');
+      lines.push('  ufw allow 5353/udp >/dev/null 2>&1 || true');
+      lines.push('fi');
+      lines.push('if [[ -n "${SUDO_USER:-}" ]]; then usermod -aG lpadmin "$SUDO_USER" 2>/dev/null || true; fi');
+    }
     lines.push('');
 
     activePrinters.forEach((printer) => {
