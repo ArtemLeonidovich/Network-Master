@@ -1,0 +1,76 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Steam atmospheric subtle gradient on dark canvas */
+  .dark .steam-canvas {
+    background-color: #1B2838;
+    background-image: radial-gradient(circle at 22% 0%, rgba(102, 192, 244, 0.08) 0%, rgba(27, 40, 56, 0) 48%);
+  }
+
+  .steam-canvas {
+    background-color: #E8EEF3;
+    background-image: radial-gradient(circle at 22% 0%, rgba(26, 159, 255, 0.06) 0%, rgba(232, 238, 243, 0) 48%);
+  }
+
+  /* Steam primary play/action button feel */
+  .steam-btn-primary {
+    background: linear-gradient(90deg, #06BFFF 0%, #2D73FF 100%);
+    color: #FFFFFF;
+  }
+  .steam-btn-primary:hover {
+    background: linear-gradient(90deg, #32C8FF 0%, #4384FF 100%);
+  }
+
+  .steam-btn-green {
+    background: linear-gradient(90deg, #75B022 0%, #588A1B 100%);
+    color: #D2EFA9;
+  }
+  .steam-btn-green:hover {
+    background: linear-gradient(90deg, #8ED629 0%, #6AA621 100%);
+    color: #FFFFFF;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Steam-style sleek scrollbars */
+.code-scroll::-webkit-scrollbar,
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+.code-scroll::-webkit-scrollbar-track,
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+.code-scroll::-webkit-scrollbar-thumb,
+::-webkit-scrollbar-thumb {
+  background-color: rgba(102, 192, 244, 0.22);
+  border-radius: 4px;
+}
+.code-scroll::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(102, 192, 244, 0.42);
+}

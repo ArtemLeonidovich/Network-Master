@@ -1,0 +1,6 @@
+{
+  "name": "МережМайстер",
+  "description": "Network Master v1.0.3 — швидке автоматичне налаштування локальної мережі та підключення мережевих принтерів. Developed by Artem Leonidovych.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

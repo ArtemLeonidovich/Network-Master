@@ -1,0 +1,570 @@
+import { useMemo } from 'react';
+import { AlertTriangle, CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { Lang, UI_TEXT } from '../i18n';
+import { HostEntry, NetworkConfig, TargetOS, ValidationIssue } from '../types';
+import {
+  COMMON_CIDR_OPTIONS,
+  DNS_PRESETS,
+  calculateSubnet,
+  isValidIPv4,
+} from '../utils/network';
+import { NETWORK_PRESETS } from '../utils/presets';
+
+interface NetworkViewProps {
+  lang: Lang;
+  config: NetworkConfig;
+  targetOS: TargetOS;
+  issues: ValidationIssue[];
+  onChange: (next: NetworkConfig) => void;
+}
+
+const PRESET_LABELS_EN: Record<string, { label: string; summary: string }> = {
+  'office-static': { label: 'Office Static', summary: '192.168.10.50/24 · DNS 1.1.1.1' },
+  'home-dhcp': { label: 'Home (DHCP)', summary: 'Auto IP · Cloudflare DNS' },
+  'lan-class-a': { label: 'Corporate 10.x', summary: '10.0.1.25/24 · DNS 9.9.9.9' },
+  'small-office': { label: 'Small Office 192.168.1.x', summary: '192.168.1.100/24 · GW .1' },
+};
+
+const DNS_LABELS_EN: Record<string, string> = {
+  cloudflare: 'Cloudflare',
+  google: 'Google',
+  quad9: 'Quad9 (security)',
+  clear: 'Clear',
+};
+
+export function NetworkView({ lang, config, targetOS, issues, onChange }: NetworkViewProps) {
+  const t = UI_TEXT[lang];
+  const subnet = useMemo(
+    () => (config.ipMode === 'static' ? calculateSubnet(config.ipAddress, config.subnetMask) : null),
+    [config.ipMode, config.ipAddress, config.subnetMask]
+  );
+
+  const issueFor = (field: string) => issues.find((i) => i.field === field);
+
+  const update = <K extends keyof NetworkConfig>(key: K, value: NetworkConfig[K]) => {
+    onChange({ ...config, [key]: value });
+  };
+
+  const updateOption = <K extends keyof NetworkConfig['options']>(
+    key: K,
+    value: NetworkConfig['options'][K]
+  ) => {
+    onChange({ ...config, options: { ...config.options, [key]: value } });
+  };
+
+  const addHost = () => {
+    const entry: HostEntry = {
+      id: `h-${Date.now()}`,
+      ip: config.ipMode === 'static' && subnet ? subnet.firstUsable : '192.168.1.10',
+      hostname: '',
+      comment: '',
+    };
+    update('hosts', [...config.hosts, entry]);
+  };
+
+  const updateHost = (id: string, patch: Partial<HostEntry>) => {
+    update(
+      'hosts',
+      config.hosts.map((h) => (h.id === id ? { ...h, ...patch } : h))
+    );
+  };
+
+  const removeHost = (id: string) => {
+    update(
+      'hosts',
+      config.hosts.filter((h) => h.id !== id)
+    );
+  };
+
+  const adapterSuggestions =
+    targetOS === 'windows'
+      ? ['Ethernet', 'Wi-Fi', 'Ethernet 2', lang === 'uk' ? 'Локальна мережа' : 'Local Area Connection']
+      : targetOS === 'linux'
+        ? ['eth0', 'enp3s0', 'ens33', 'wlan0']
+        : ['Ethernet', 'Wi-Fi', 'USB 10/100/1000 LAN'];
+
+  const optionsList = [
+    {
+      key: 'backupBeforeApply' as const,
+      title: lang === 'uk' ? 'Створити резервну копію поточних налаштувань' : 'Backup current network settings before applying',
+      desc: lang === 'uk' ? 'Збереже поточний стан інтерфейсів та список принтерів на робочий стіл.' : 'Exports current interface state and printer list to the Desktop.',
+      os: ['windows'],
+    },
+    {
+      key: 'setPrivateProfile' as const,
+      title: lang === 'uk' ? 'Перевести профіль мережі у «Приватний»' : 'Switch network profile to Private',
+      desc: lang === 'uk' ? 'Дозволяє знаходити інші комп’ютери та принтери в офісі чи вдома.' : 'Allows discovering other PCs and printers on your office or home LAN.',
+      os: ['windows'],
+    },
+    {
+      key: 'enableDiscoveryFirewall' as const,
+      title: lang === 'uk' ? 'Відкрити правила брандмауера для виявлення та друку' : 'Enable firewall rules for discovery & printing',
+      desc: lang === 'uk' ? 'Активує групи правил «File and Printer Sharing» та «Network Discovery».' : 'Enables "File and Printer Sharing" and "Network Discovery" firewall groups.',
+      os: ['windows'],
+    },
+    {
+      key: 'restartSpooler' as const,
+      title: lang === 'uk' ? 'Перезапустити службу диспетчера друку (Spooler)' : 'Restart Print Spooler service',
+      desc: lang === 'uk' ? 'Усуває завислі черги перед підключенням нових принтерів.' : 'Clears stalled print queues before adding new printers.',
+      os: ['windows'],
+    },
+    {
+      key: 'flushDns' as const,
+      title: lang === 'uk' ? 'Очистити кеш DNS після застосування' : 'Flush DNS cache after applying',
+      desc: lang === 'uk' ? 'Видаляє застарілі записи про IP-адреси серверів і принтерів.' : 'Removes stale IP mappings for servers and printers.',
+      os: ['windows', 'linux', 'macos'],
+    },
+    {
+      key: 'verifyConnectivity' as const,
+      title: lang === 'uk' ? 'Перевірити доступність шлюзу та DNS (ping)' : 'Verify gateway and DNS connectivity (ping)',
+      desc: lang === 'uk' ? 'Покаже результат перевірки зв’язку одразу після завершення.' : 'Runs quick ping checks right after configuration finishes.',
+      os: ['windows', 'linux', 'macos'],
+    },
+    {
+      key: 'resetWinsock' as const,
+      title: lang === 'uk' ? 'Скинути стек Winsock (потрібне перезавантаження)' : 'Reset Winsock stack (reboot required)',
+      desc: lang === 'uk' ? 'Рекомендовано лише при системних збоях мережевих підключень.' : 'Recommended only when troubleshooting broken network stacks.',
+      os: ['windows'],
+    },
+  ];
+
+  return (
+    <div className="space-y-8">
+      <section aria-label={t.quickTemplates}>
+        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-3">
+          <h2 className="text-sm font-semibold text-[#171A21] dark:text-white">
+            {t.quickTemplates}
+          </h2>
+          <p className="text-xs text-[#5B6E7F] dark:text-[#8F98A0]">{t.quickTemplatesHint}</p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {NETWORK_PRESETS.map((preset) => {
+            const loc = lang === 'en' ? PRESET_LABELS_EN[preset.id] || preset : preset;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => onChange({ ...config, ...preset.patch })}
+                className="text-left p-4 rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 hover:border-[#1A9FFF] dark:hover:border-blue-500 transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
+              >
+                <div className="text-sm font-semibold text-[#171A21] dark:text-white truncate">
+                  {loc.label}
+                </div>
+                <div className="mt-1 text-xs font-mono tabular-nums text-[#5B6E7F] dark:text-[#8F98A0] truncate">
+                  {loc.summary}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70">
+        <div className="px-6 py-5 border-b border-[#C5D2DF] dark:border-[#3A5A75]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold text-[#171A21] dark:text-white">
+              {t.ipv4Params}
+            </h2>
+            <p className="mt-0.5 text-xs text-[#5B6E7F] dark:text-[#8F98A0]">{t.ipv4Hint}</p>
+          </div>
+          <div
+            role="group"
+            aria-label="IP mode"
+            className="inline-flex p-1 rounded-lg bg-[#DCE5EE] dark:bg-[#101822] shrink-0"
+          >
+            <button
+              type="button"
+              onClick={() => update('ipMode', 'static')}
+              className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                config.ipMode === 'static'
+                  ? 'bg-white dark:bg-[#2A475E] text-[#171A21] dark:text-white shadow-sm'
+                  : 'text-[#4F6070] dark:text-[#B8C7D4] hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              {t.staticIp}
+            </button>
+            <button
+              type="button"
+              onClick={() => update('ipMode', 'dhcp')}
+              className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                config.ipMode === 'dhcp'
+                  ? 'bg-white dark:bg-[#2A475E] text-[#171A21] dark:text-white shadow-sm'
+                  : 'text-[#4F6070] dark:text-[#B8C7D4] hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              {t.dhcpAuto}
+            </button>
+          </div>
+        </div>
+
+        <div className="p-6 space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label htmlFor="adapter-name" className="block text-xs font-medium text-[#354656] dark:text-[#C7D5E0] mb-1.5">
+                {t.adapterName}
+              </label>
+              <input
+                id="adapter-name"
+                type="text"
+                value={config.adapterName}
+                onChange={(e) => update('adapterName', e.target.value)}
+                list="adapter-suggestions"
+                placeholder={targetOS === 'linux' ? 'eth0' : 'Ethernet'}
+                className={`w-full px-3.5 py-2.5 text-sm font-mono rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border transition-colors text-[#171A21] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 ${
+                  issueFor('adapterName')?.severity === 'error'
+                    ? 'border-red-500'
+                    : 'border-[#B4C4D4] dark:border-[#3A5A75] focus:border-[#66C0F4]'
+                }`}
+              />
+              <datalist id="adapter-suggestions">
+                {adapterSuggestions.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+              {issueFor('adapterName') ? (
+                <p className="mt-1.5 text-xs text-red-700 dark:text-red-400 flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  {issueFor('adapterName')?.message}
+                </p>
+              ) : (
+                <p className="mt-1.5 text-xs text-[#5B6E7F] dark:text-[#8F98A0]">
+                  {t.typicalValues}: {adapterSuggestions.slice(0, 3).join(' · ')}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="workgroup" className="block text-xs font-medium text-[#354656] dark:text-[#C7D5E0] mb-1.5">
+                {t.workgroup}
+              </label>
+              <input
+                id="workgroup"
+                type="text"
+                value={config.workgroup}
+                onChange={(e) => update('workgroup', e.target.value)}
+                placeholder="WORKGROUP"
+                className="w-full px-3.5 py-2.5 text-sm font-mono rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white focus:outline-none focus:border-[#66C0F4] focus:ring-2 focus:ring-blue-600/30"
+              />
+              <p className="mt-1.5 text-xs text-[#5B6E7F] dark:text-[#8F98A0]">{t.workgroupHint}</p>
+            </div>
+          </div>
+
+          {config.ipMode === 'static' && (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div>
+                  <label htmlFor="ip-address" className="block text-xs font-medium text-[#354656] dark:text-[#C7D5E0] mb-1.5">
+                    {t.ipAddress}
+                  </label>
+                  <input
+                    id="ip-address"
+                    type="text"
+                    value={config.ipAddress}
+                    onChange={(e) => update('ipAddress', e.target.value)}
+                    placeholder="192.168.10.50"
+                    className={`w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border text-[#171A21] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 ${
+                      issueFor('ipAddress')?.severity === 'error'
+                        ? 'border-red-500'
+                        : 'border-[#B4C4D4] dark:border-[#3A5A75] focus:border-[#66C0F4]'
+                    }`}
+                  />
+                  {issueFor('ipAddress') && (
+                    <p className="mt-1.5 text-xs text-red-700 dark:text-red-400 flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      {issueFor('ipAddress')?.message}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label htmlFor="subnet-mask" className="text-xs font-medium text-[#354656] dark:text-[#C7D5E0]">
+                      {t.subnetMask}
+                    </label>
+                    <select
+                      aria-label="CIDR"
+                      value={COMMON_CIDR_OPTIONS.some((o) => o.mask === config.subnetMask) ? config.subnetMask : ''}
+                      onChange={(e) => {
+                        if (e.target.value) update('subnetMask', e.target.value);
+                      }}
+                      className="text-xs font-mono text-[#1A75B8] dark:text-[#66C0F4] bg-transparent focus:outline-none cursor-pointer"
+                    >
+                      <option value="">CIDR...</option>
+                      {COMMON_CIDR_OPTIONS.map((o) => (
+                        <option key={o.cidr} value={o.mask} className="text-slate-900 bg-white dark:text-white dark:bg-[#2A475E]">
+                          /{o.cidr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <input
+                    id="subnet-mask"
+                    type="text"
+                    value={config.subnetMask}
+                    onChange={(e) => update('subnetMask', e.target.value)}
+                    placeholder="255.255.255.0"
+                    className={`w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border text-[#171A21] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 ${
+                      issueFor('subnetMask')?.severity === 'error'
+                        ? 'border-red-500'
+                        : 'border-[#B4C4D4] dark:border-[#3A5A75] focus:border-[#66C0F4]'
+                    }`}
+                  />
+                  {issueFor('subnetMask') && (
+                    <p className="mt-1.5 text-xs text-red-700 dark:text-red-400 flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      {issueFor('subnetMask')?.message}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label htmlFor="gateway" className="block text-xs font-medium text-[#354656] dark:text-[#C7D5E0] mb-1.5">
+                    {t.gateway}
+                  </label>
+                  <input
+                    id="gateway"
+                    type="text"
+                    value={config.gateway}
+                    onChange={(e) => update('gateway', e.target.value)}
+                    placeholder="192.168.10.1"
+                    className={`w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border text-[#171A21] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 ${
+                      issueFor('gateway')?.severity === 'error'
+                        ? 'border-red-500'
+                        : issueFor('gateway')?.severity === 'warning'
+                          ? 'border-amber-500'
+                          : 'border-[#B4C4D4] dark:border-[#3A5A75] focus:border-[#66C0F4]'
+                    }`}
+                  />
+                  {issueFor('gateway') && (
+                    <p className={`mt-1.5 text-xs flex items-center gap-1.5 ${issueFor('gateway')?.severity === 'error' ? 'text-red-700 dark:text-red-400' : 'text-amber-700 dark:text-amber-400'}`}>
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      {issueFor('gateway')?.message}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {subnet && (
+                <div className="pt-4 border-t border-slate-100 dark:border-[#3A5A75]/50 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#4F6070] dark:text-[#B8C7D4]">
+                  <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    {t.subnet} /{subnet.cidr}
+                  </span>
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
+                  <span>
+                    {t.networkAddr}: <strong className="font-mono tabular-nums text-[#171A21] dark:text-white">{subnet.networkAddress}</strong>
+                  </span>
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
+                  <span>
+                    {t.range}: <strong className="font-mono tabular-nums text-[#171A21] dark:text-white">{subnet.firstUsable} — {subnet.lastUsable}</strong>
+                  </span>
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
+                  <span>
+                    {t.hosts}: <strong className="font-mono tabular-nums text-[#171A21] dark:text-white">{subnet.usableHosts.toLocaleString(lang === 'uk' ? 'uk-UA' : 'en-US')}</strong>
+                  </span>
+                </div>
+              )}
+            </>
+          )}
+
+          <div className="pt-5 border-t border-[#C5D2DF] dark:border-[#3A5A75]/70 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[#171A21] dark:text-white">
+                {t.dnsServers} {config.ipMode === 'dhcp' && t.dnsDhcpNote}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {DNS_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => onChange({ ...config, dnsPrimary: preset.primary, dnsSecondary: preset.secondary })}
+                    className="px-2.5 py-1 text-xs font-medium rounded-md border border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0] hover:border-[#1A9FFF] hover:text-blue-700 dark:hover:text-blue-400 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    {lang === 'en' ? DNS_LABELS_EN[preset.id] || preset.label : preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div>
+                <label htmlFor="dns-primary" className="block text-xs font-medium text-[#354656] dark:text-[#C7D5E0] mb-1.5">
+                  {t.primaryDns}
+                </label>
+                <input
+                  id="dns-primary"
+                  type="text"
+                  value={config.dnsPrimary}
+                  onChange={(e) => update('dnsPrimary', e.target.value)}
+                  placeholder="1.1.1.1"
+                  className={`w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border text-[#171A21] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 ${
+                    issueFor('dnsPrimary') ? 'border-red-500' : 'border-[#B4C4D4] dark:border-[#3A5A75] focus:border-[#66C0F4]'
+                  }`}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="dns-secondary" className="block text-xs font-medium text-[#354656] dark:text-[#C7D5E0] mb-1.5">
+                  {t.secondaryDns}
+                </label>
+                <input
+                  id="dns-secondary"
+                  type="text"
+                  value={config.dnsSecondary}
+                  onChange={(e) => update('dnsSecondary', e.target.value)}
+                  placeholder="8.8.8.8"
+                  className={`w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border text-[#171A21] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 ${
+                    issueFor('dnsSecondary') ? 'border-red-500' : 'border-[#B4C4D4] dark:border-[#3A5A75] focus:border-[#66C0F4]'
+                  }`}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70">
+        <div className="px-6 py-5 border-b border-[#C5D2DF] dark:border-[#3A5A75]/70">
+          <h2 className="text-base font-semibold text-[#171A21] dark:text-white">{t.autoActions}</h2>
+          <p className="mt-0.5 text-xs text-[#5B6E7F] dark:text-[#8F98A0]">{t.autoActionsHint}</p>
+        </div>
+        <div className="divide-y divide-[#D8E2EC] dark:divide-[#3A5A75]/50">
+          {optionsList
+            .filter((item) => item.os.includes(targetOS))
+            .map((item) => (
+              <label key={item.key} className="flex items-start gap-4 px-6 py-4 cursor-pointer hover:bg-[#F4F7FA] dark:hover:bg-[#171A21]/40 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={config.options[item.key]}
+                  onChange={(e) => updateOption(item.key, e.target.checked)}
+                  className="mt-0.5 w-4 h-4 rounded border-[#B4C4D4] dark:border-slate-600 text-[#1A9FFF] focus:ring-[#1A9FFF]"
+                />
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-[#171A21] dark:text-white">{item.title}</span>
+                  <span className="block text-xs text-[#5B6E7F] dark:text-[#8F98A0] mt-0.5">{item.desc}</span>
+                </span>
+              </label>
+            ))}
+        </div>
+
+        {targetOS === 'windows' && (
+          <div className="px-6 py-5 border-t border-[#C5D2DF] dark:border-[#3A5A75]/70 space-y-4">
+            <label className="flex items-start gap-4 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={config.options.enableWifi}
+                onChange={(e) => updateOption('enableWifi', e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded border-[#B4C4D4] dark:border-slate-600 text-[#1A9FFF] focus:ring-[#1A9FFF]"
+              />
+              <span>
+                <span className="block text-sm font-medium text-[#171A21] dark:text-white">{t.addWifi}</span>
+                <span className="block text-xs text-[#5B6E7F] dark:text-[#8F98A0] mt-0.5">{t.wifiWarn}</span>
+              </span>
+            </label>
+
+            {config.options.enableWifi && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pl-8">
+                <div>
+                  <label className="block text-xs font-medium text-[#354656] dark:text-[#C7D5E0] mb-1.5">{t.wifiSsid}</label>
+                  <input
+                    type="text"
+                    value={config.options.wifiSsid}
+                    onChange={(e) => updateOption('wifiSsid', e.target.value)}
+                    placeholder="Office-WiFi"
+                    className="w-full px-3 py-2 text-sm rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white focus:outline-none focus:border-[#66C0F4]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#354656] dark:text-[#C7D5E0] mb-1.5">{t.encryption}</label>
+                  <select
+                    value={config.options.wifiSecurity}
+                    onChange={(e) => updateOption('wifiSecurity', e.target.value as 'WPA2' | 'WPA3' | 'OPEN')}
+                    className="w-full px-3 py-2 text-sm rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white focus:outline-none focus:border-[#66C0F4]"
+                  >
+                    <option value="WPA2">WPA2-Personal (AES)</option>
+                    <option value="WPA3">WPA3-Personal (SAE)</option>
+                    <option value="OPEN">{t.openNet}</option>
+                  </select>
+                </div>
+                {config.options.wifiSecurity !== 'OPEN' && (
+                  <div>
+                    <label className="block text-xs font-medium text-[#354656] dark:text-[#C7D5E0] mb-1.5">{t.wifiPass}</label>
+                    <input
+                      type="text"
+                      value={config.options.wifiPassword}
+                      onChange={(e) => updateOption('wifiPassword', e.target.value)}
+                      placeholder={t.wifiPassPlaceholder}
+                      className="w-full px-3 py-2 text-sm font-mono rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white focus:outline-none focus:border-[#66C0F4]"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70">
+        <div className="px-6 py-5 border-b border-[#C5D2DF] dark:border-[#3A5A75]/70 flex items-center justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold text-[#171A21] dark:text-white">{t.hostsTitle}</h2>
+            <p className="mt-0.5 text-xs text-[#5B6E7F] dark:text-[#8F98A0]">{t.hostsHint}</p>
+          </div>
+          <button
+            type="button"
+            onClick={addHost}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-[#B4C4D4] dark:border-[#3A5A75] text-[#354656] dark:text-[#C7D5E0] hover:bg-[#F4F7FA] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            {t.addEntry}
+          </button>
+        </div>
+
+        {config.hosts.length === 0 ? (
+          <div className="px-6 py-8 text-center text-xs text-[#5B6E7F] dark:text-[#8F98A0]">{t.noHosts}</div>
+        ) : (
+          <div className="divide-y divide-[#D8E2EC] dark:divide-[#3A5A75]/50">
+            {config.hosts.map((entry) => {
+              const badIp = entry.ip.trim() && !isValidIPv4(entry.ip);
+              return (
+                <div key={entry.id} className="px-6 py-3.5 grid grid-cols-1 md:grid-cols-[180px_1fr_1fr_auto] gap-3 items-center">
+                  <input
+                    type="text"
+                    value={entry.ip}
+                    onChange={(e) => updateHost(entry.id, { ip: e.target.value })}
+                    placeholder="192.168.10.10"
+                    className={`px-3 py-2 text-sm font-mono tabular-nums rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border text-[#171A21] dark:text-white focus:outline-none ${
+                      badIp ? 'border-red-500' : 'border-[#C5D2DF] dark:border-[#3A5A75] focus:border-[#66C0F4]'
+                    }`}
+                  />
+                  <input
+                    type="text"
+                    value={entry.hostname}
+                    onChange={(e) => updateHost(entry.id, { hostname: e.target.value })}
+                    placeholder="fileserver.local"
+                    className="px-3 py-2 text-sm font-mono rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-white focus:outline-none focus:border-[#66C0F4]"
+                  />
+                  <input
+                    type="text"
+                    value={entry.comment}
+                    onChange={(e) => updateHost(entry.id, { comment: e.target.value })}
+                    placeholder={t.commentPlaceholder}
+                    className="px-3 py-2 text-sm rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-white focus:outline-none focus:border-[#66C0F4]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeHost(entry.id)}
+                    aria-label="Delete"
+                    className="p-2 text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors justify-self-end"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

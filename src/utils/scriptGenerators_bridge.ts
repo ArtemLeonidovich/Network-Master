@@ -1,0 +1,1 @@
+export { generatePrinterDiscoveryScript } from './exeBuilder';
