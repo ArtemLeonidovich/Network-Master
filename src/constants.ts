@@ -1,5 +1,5 @@
 export const APP_NAME = 'Network Master';
-export const APP_VERSION = '1.0.7';
+export const APP_VERSION = '1.0.8';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,20 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.8',
+    date: '2026-12-26',
+    changes: {
+      uk: [
+        'У розділі «Оновлення та EXE» додано кнопку «Оновити програму», яка автоматично з’являється за наявності новішої версії (і у веб-версії, і в десктопному NetworkMaster.exe).',
+        'У десктопному застосунку додано точне порівняння версій (SemVer) та автоматичне завантаження і запуск оновленої версії програми.',
+      ],
+      en: [
+        'Added an "Update program" button in the Updates section that automatically appears whenever a newer version is available (in both the web app and desktop NetworkMaster.exe).',
+        'Added numeric SemVer comparison and automatic download & launch of the updated executable in the desktop app.',
+      ],
+    },
+  },
   {
     version: '1.0.7',
     date: '2026-12-26',

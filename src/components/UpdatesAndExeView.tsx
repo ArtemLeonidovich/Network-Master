@@ -184,7 +184,34 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
       } else {
         setExeNotice({
           kind: 'info',
-          text: t.exeNotPublishedYet(EXE_DOWNLOAD_FILENAME),
+          text: t.exeNotPublishedYet(
+            targetVersion
+              ? `${APP_NAME.replace(/\s+/g, '')} v${targetVersion}.exe`
+              : EXE_DOWNLOAD_FILENAME
+          ),
+        });
+      }
+    } finally {
+      setDownloadingExe(false);
+    }
+  };
+
+  const handleUpdateProgram = async (version: string, existingAsset?: ReleaseAsset) => {
+    setExeNotice(null);
+    setDownloadingExe(true);
+    try {
+      const asset = existingAsset ?? (await checkForUpdates());
+      const targetExeName = `${APP_NAME.replace(/\s+/g, '')} v${version.replace(/^v/i, '')}.exe`;
+      if (asset) {
+        const finalName = await triggerAssetDownload(asset, version);
+        setExeNotice({
+          kind: 'success',
+          text: t.exeReadyFromRelease(finalName, (asset.size / 1024).toFixed(0)),
+        });
+      } else {
+        setExeNotice({
+          kind: 'info',
+          text: t.exeNotPublishedYet(targetExeName),
         });
       }
     } finally {
@@ -322,16 +349,17 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
                 <div className="text-sm font-semibold text-[#171A21] dark:text-white">
                   {t.newVersionTitle(updateState.version)}
                 </div>
-                {updateState.exeAsset && (
-                  <button
-                    type="button"
-                    onClick={() => void triggerAssetDownload(updateState.exeAsset!, updateState.version)}
-                    className="steam-btn-green inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    {t.updateNow(`${APP_NAME.replace(/\s+/g, '')} v${updateState.version}.exe`)}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  disabled={downloadingExe}
+                  onClick={() =>
+                    void handleUpdateProgram(updateState.version, updateState.exeAsset)
+                  }
+                  className="steam-btn-green inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-md whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 shadow-sm"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {downloadingExe ? t.updatingProgram : t.updateNow(updateState.version)}
+                </button>
               </div>
               {updateState.notes && (
                 <p className="text-xs whitespace-pre-wrap text-[#4F6070] dark:text-[#C7D5E0] leading-relaxed">
