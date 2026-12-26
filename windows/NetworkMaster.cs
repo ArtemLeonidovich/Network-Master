@@ -1,4 +1,4 @@
-// Network Master v1.0.9 — Portable Windows Desktop Application
+// Network Master v1.0.10 — Portable Windows Desktop Application
 // Developed by Artem Leonidovych
 
 using System;
@@ -690,7 +690,7 @@ namespace NetworkMasterPortable
     public class MainForm : Form
     {
         private const string AppName = "Network Master";
-        private const string AppVersion = "1.0.9";
+        private const string AppVersion = "1.0.10";
         private const string AppAuthor = "Developed by Artem Leonidovych";
         private const string UpdateApi = "https://api.github.com/repos/ArtemLeonidovich/Network-Master/releases/latest";
         private const string LogoBase64 = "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";
@@ -714,7 +714,7 @@ namespace NetworkMasterPortable
         private string printerProtoFilter = "all";
         private string latestExeUrl = "";
         private string latestVersion = "";
-        private string latestExeName = "NetworkMaster v" + "1.0.9" + ".exe";
+        private string latestExeName = "NetworkMaster v" + "1.0.10" + ".exe";
         private bool routerUnlocked = false;
         private string currentShareRoot = "";
         private string currentBrowsePath = "";
@@ -1728,14 +1728,41 @@ namespace NetworkMasterPortable
             btnDownloadExe.Click += async (s, e) =>
             {
                 if (string.IsNullOrEmpty(latestExeUrl)) await CheckUpdatesAsync();
-                if (!string.IsNullOrEmpty(latestExeUrl))
+                string exactName = "NetworkMaster v" + AppVersion + ".exe";
+                if (!string.IsNullOrEmpty(latestExeUrl) && latestExeUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                 {
-                    Process.Start(latestExeUrl);
-                    lblExeNotice.Text = isEn ? "Downloading " + latestExeName + "..." : "Завантаження " + latestExeName + "...";
+                    using (SaveFileDialog sfd = new SaveFileDialog { Filter = "Application (*.exe)|*.exe", FileName = exactName, Title = isEn ? "Save " + exactName : "Зберегти " + exactName })
+                    {
+                        if (sfd.ShowDialog(this) != DialogResult.OK) return;
+                        btnDownloadExe.Enabled = false;
+                        lblExeNotice.Text = (isEn ? "Downloading " : "Завантаження ") + exactName + "...";
+                        try
+                        {
+                            string dlUrl = latestExeUrl;
+                            string destPath = sfd.FileName;
+                            await Task.Run(() =>
+                            {
+                                using (System.Net.WebClient wc = new System.Net.WebClient())
+                                {
+                                    wc.Headers.Add("User-Agent", "NetworkMaster/" + AppVersion);
+                                    wc.DownloadFile(dlUrl, destPath);
+                                }
+                            });
+                            lblExeNotice.Text = (isEn ? "Saved: " : "Збережено: ") + Path.GetFileName(sfd.FileName);
+                        }
+                        catch (Exception ex)
+                        {
+                            lblExeNotice.Text = (isEn ? "Download error: " : "Помилка завантаження: ") + ex.Message;
+                        }
+                        finally
+                        {
+                            btnDownloadExe.Enabled = true;
+                        }
+                    }
                 }
                 else
                 {
-                    lblExeNotice.Text = isEn ? "No newer EXE release published yet." : "Новий реліз " + latestExeName + " ще не опубліковано на сервері оновлень.";
+                    lblExeNotice.Text = isEn ? "No published EXE release available yet." : "Файл " + exactName + " ще не опубліковано на сервері оновлень.";
                 }
             };
             lblExeNotice = new Label { Location = new Point(20, 94), AutoSize = true, Font = new Font("Segoe UI", 8.5f), Tag = "muted" };
@@ -2067,8 +2094,8 @@ namespace NetworkMasterPortable
                 btnNetMapScan.Text = isEn ? "Scan devices" : "Сканувати пристрої";
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Added interactive connected-devices map directly on the Network tab with right-click context menu (display/copy IP, browse accessible SMB folders & files, open Web UI, add as printer).\r\nv1.0.8 — Added 'Update program' button in the Updates section with SemVer check and automatic download & launch.\r\nv1.0.7 — Fixed Windows taskbar icon, versioned EXE name, live LAN device scanner, SMB folder & file browser, and credential-gated Router settings.\r\nv1.0.6 — Added Network Master logo and EXE icon.\r\nv1.0.5 — Full desktop UI parity with web preview."
-                : "v" + AppVersion + " — Додано інтерактивну карту підключених пристроїв на вкладці «Мережа» з контекстним меню (показ і копіювання IP, перегляд мережевих папок і файлів, веб-панель, додавання принтера).\r\nv1.0.8 — Додано кнопку «Оновити програму» у розділі оновлень із точним порівнянням версій та автоматичним запуском нової версії.\r\nv1.0.7 — Виправлено іконку на панелі задач, версія у назві EXE, живе сканування пристроїв LAN, огляд SMB-папок і файлів та налаштування роутера за логіном/паролем.\r\nv1.0.6 — Додано логотип Network Master та іконку EXE.\r\nv1.0.5 — Повна відповідність десктопного інтерфейсу веб-попередньому перегляду.";
+                ? "v" + AppVersion + " — Fixed downloaded EXE filename so the browser and desktop Save dialog always match the current app version (NetworkMaster v" + AppVersion + ".exe).\r\nv1.0.9 — Added interactive connected-devices map directly on the Network tab with right-click context menu.\r\nv1.0.8 — Added 'Update program' button in the Updates section with SemVer check and automatic download & launch.\r\nv1.0.7 — Fixed Windows taskbar icon, versioned EXE name, live LAN device scanner, SMB folder & file browser, and credential-gated Router settings."
+                : "v" + AppVersion + " — Виправлено ім’я завантажуваного EXE-файлу: тепер діалог збереження у браузері та десктопній програмі завжди точно відповідає поточній версії (NetworkMaster v" + AppVersion + ".exe).\r\nv1.0.9 — Додано інтерактивну карту підключених пристроїв на вкладці «Мережа» з контекстним меню.\r\nv1.0.8 — Додано кнопку «Оновити програму» у розділі оновлень із точним порівнянням версій та автоматичним запуском нової версії.\r\nv1.0.7 — Виправлено іконку на панелі задач, версія у назві EXE, живе сканування пристроїв LAN, огляд SMB-папок і файлів та налаштування роутера за логіном/паролем.";
 
             RefreshHeaderMeta();
             RefreshGuide();

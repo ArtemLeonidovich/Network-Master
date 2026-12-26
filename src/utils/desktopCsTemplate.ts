@@ -1753,14 +1753,41 @@ __HOSTS_INIT__
             btnDownloadExe.Click += async (s, e) =>
             {
                 if (string.IsNullOrEmpty(latestExeUrl)) await CheckUpdatesAsync();
-                if (!string.IsNullOrEmpty(latestExeUrl))
+                string exactName = "NetworkMaster v" + AppVersion + ".exe";
+                if (!string.IsNullOrEmpty(latestExeUrl) && latestExeUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                 {
-                    Process.Start(latestExeUrl);
-                    lblExeNotice.Text = isEn ? "Downloading " + latestExeName + "..." : "Завантаження " + latestExeName + "...";
+                    using (SaveFileDialog sfd = new SaveFileDialog { Filter = "Application (*.exe)|*.exe", FileName = exactName, Title = isEn ? "Save " + exactName : "Зберегти " + exactName })
+                    {
+                        if (sfd.ShowDialog(this) != DialogResult.OK) return;
+                        btnDownloadExe.Enabled = false;
+                        lblExeNotice.Text = (isEn ? "Downloading " : "Завантаження ") + exactName + "...";
+                        try
+                        {
+                            string dlUrl = latestExeUrl;
+                            string destPath = sfd.FileName;
+                            await Task.Run(() =>
+                            {
+                                using (System.Net.WebClient wc = new System.Net.WebClient())
+                                {
+                                    wc.Headers.Add("User-Agent", "NetworkMaster/" + AppVersion);
+                                    wc.DownloadFile(dlUrl, destPath);
+                                }
+                            });
+                            lblExeNotice.Text = (isEn ? "Saved: " : "Збережено: ") + Path.GetFileName(sfd.FileName);
+                        }
+                        catch (Exception ex)
+                        {
+                            lblExeNotice.Text = (isEn ? "Download error: " : "Помилка завантаження: ") + ex.Message;
+                        }
+                        finally
+                        {
+                            btnDownloadExe.Enabled = true;
+                        }
+                    }
                 }
                 else
                 {
-                    lblExeNotice.Text = isEn ? "No newer EXE release published yet." : "Новий реліз " + latestExeName + " ще не опубліковано на сервері оновлень.";
+                    lblExeNotice.Text = isEn ? "No published EXE release available yet." : "Файл " + exactName + " ще не опубліковано на сервері оновлень.";
                 }
             };
             lblExeNotice = new Label { Location = new Point(20, 94), AutoSize = true, Font = new Font("Segoe UI", 8.5f), Tag = "muted" };
@@ -2092,8 +2119,8 @@ __HOSTS_INIT__
                 btnNetMapScan.Text = isEn ? "Scan devices" : "Сканувати пристрої";
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Added interactive connected-devices map directly on the Network tab with right-click context menu (display/copy IP, browse accessible SMB folders & files, open Web UI, add as printer).\r\nv1.0.8 — Added 'Update program' button in the Updates section with SemVer check and automatic download & launch.\r\nv1.0.7 — Fixed Windows taskbar icon, versioned EXE name, live LAN device scanner, SMB folder & file browser, and credential-gated Router settings.\r\nv1.0.6 — Added Network Master logo and EXE icon.\r\nv1.0.5 — Full desktop UI parity with web preview."
-                : "v" + AppVersion + " — Додано інтерактивну карту підключених пристроїв на вкладці «Мережа» з контекстним меню (показ і копіювання IP, перегляд мережевих папок і файлів, веб-панель, додавання принтера).\r\nv1.0.8 — Додано кнопку «Оновити програму» у розділі оновлень із точним порівнянням версій та автоматичним запуском нової версії.\r\nv1.0.7 — Виправлено іконку на панелі задач, версія у назві EXE, живе сканування пристроїв LAN, огляд SMB-папок і файлів та налаштування роутера за логіном/паролем.\r\nv1.0.6 — Додано логотип Network Master та іконку EXE.\r\nv1.0.5 — Повна відповідність десктопного інтерфейсу веб-попередньому перегляду.";
+                ? "v" + AppVersion + " — Fixed downloaded EXE filename so the browser and desktop Save dialog always match the current app version (NetworkMaster v" + AppVersion + ".exe).\r\nv1.0.9 — Added interactive connected-devices map directly on the Network tab with right-click context menu.\r\nv1.0.8 — Added 'Update program' button in the Updates section with SemVer check and automatic download & launch.\r\nv1.0.7 — Fixed Windows taskbar icon, versioned EXE name, live LAN device scanner, SMB folder & file browser, and credential-gated Router settings."
+                : "v" + AppVersion + " — Виправлено ім’я завантажуваного EXE-файлу: тепер діалог збереження у браузері та десктопній програмі завжди точно відповідає поточній версії (NetworkMaster v" + AppVersion + ".exe).\r\nv1.0.9 — Додано інтерактивну карту підключених пристроїв на вкладці «Мережа» з контекстним меню.\r\nv1.0.8 — Додано кнопку «Оновити програму» у розділі оновлень із точним порівнянням версій та автоматичним запуском нової версії.\r\nv1.0.7 — Виправлено іконку на панелі задач, версія у назві EXE, живе сканування пристроїв LAN, огляд SMB-папок і файлів та налаштування роутера за логіном/паролем.";
 
             RefreshHeaderMeta();
             RefreshGuide();

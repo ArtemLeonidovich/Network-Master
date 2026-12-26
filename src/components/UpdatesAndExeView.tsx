@@ -128,16 +128,32 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
     }
   }, [autoCheck, checkForUpdates]);
 
-  const resolveExeDownloadName = (asset: ReleaseAsset, versionOverride?: string): string => {
+  const resolveExeDownloadName = (versionOverride?: string): string => {
     const cleanVer = (versionOverride || APP_VERSION).replace(/^v/i, '').trim();
-    if (cleanVer) {
+    if (/^\d+\.\d+\.\d+$/.test(cleanVer)) {
       return `${APP_NAME.replace(/\s+/g, '')} v${cleanVer}.exe`;
     }
-    return asset.name || EXE_DOWNLOAD_FILENAME;
+    return EXE_DOWNLOAD_FILENAME;
   };
 
   const triggerAssetDownload = async (asset: ReleaseAsset, versionOverride?: string) => {
-    const downloadName = resolveExeDownloadName(asset, versionOverride);
+    const cleanVer = (versionOverride || APP_VERSION).replace(/^v/i, '').trim();
+    const downloadName = resolveExeDownloadName(cleanVer);
+    const proxyUrl = `/api/download-exe?version=${encodeURIComponent(cleanVer)}`;
+    try {
+      const checkRes = await fetch(proxyUrl, { method: 'HEAD' });
+      if (checkRes.ok) {
+        const link = document.createElement('a');
+        link.href = proxyUrl;
+        link.download = downloadName;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        return downloadName;
+      }
+    } catch {
+      // fall through to direct fetch
+    }
     try {
       const res = await fetch(asset.browser_download_url);
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -167,16 +183,14 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
     setDownloadingExe(true);
     try {
       let asset: ReleaseAsset | undefined;
-      let targetVersion: string | undefined;
       if (updateState.status === 'available' || updateState.status === 'up-to-date') {
         asset = updateState.exeAsset;
-        targetVersion = updateState.version;
       }
       if (!asset) {
         asset = await checkForUpdates();
       }
       if (asset) {
-        const finalName = await triggerAssetDownload(asset, targetVersion);
+        const finalName = await triggerAssetDownload(asset, APP_VERSION);
         setExeNotice({
           kind: 'success',
           text: t.exeReadyFromRelease(finalName, (asset.size / 1024).toFixed(0)),
@@ -184,11 +198,7 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
       } else {
         setExeNotice({
           kind: 'info',
-          text: t.exeNotPublishedYet(
-            targetVersion
-              ? `${APP_NAME.replace(/\s+/g, '')} v${targetVersion}.exe`
-              : EXE_DOWNLOAD_FILENAME
-          ),
+          text: t.exeNotPublishedYet(EXE_DOWNLOAD_FILENAME),
         });
       }
     } finally {
@@ -201,7 +211,7 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
     setDownloadingExe(true);
     try {
       const asset = existingAsset ?? (await checkForUpdates());
-      const targetExeName = `${APP_NAME.replace(/\s+/g, '')} v${version.replace(/^v/i, '')}.exe`;
+      const targetExeName = resolveExeDownloadName(version);
       if (asset) {
         const finalName = await triggerAssetDownload(asset, version);
         setExeNotice({
@@ -333,7 +343,7 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
               {updateState.exeAsset && (
                 <button
                   type="button"
-                  onClick={() => void triggerAssetDownload(updateState.exeAsset!, updateState.version)}
+                  onClick={() => void triggerAssetDownload(updateState.exeAsset!, APP_VERSION)}
                   className="steam-btn-green inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />

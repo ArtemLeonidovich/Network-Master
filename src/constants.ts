@@ -1,5 +1,5 @@
 export const APP_NAME = 'Network Master';
-export const APP_VERSION = '1.0.9';
+export const APP_VERSION = '1.0.10';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,18 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.10',
+    date: '2026-12-26',
+    changes: {
+      uk: [
+        'Виправлено нумерацію та назву завантажуваного EXE-файлу: тепер діалог збереження у браузері та десктопній програмі завжди точно відповідає поточній версії (NetworkMaster v1.0.10.exe без підміни пробілу на крапку).',
+      ],
+      en: [
+        'Fixed the downloaded EXE filename so the browser and desktop Save dialog always match the current app version (NetworkMaster v1.0.10.exe without replacing spaces with dots).',
+      ],
+    },
+  },
   {
     version: '1.0.9',
     date: '2026-12-26',
