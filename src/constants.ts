@@ -1,5 +1,5 @@
 export const APP_NAME = 'Network Master';
-export const APP_VERSION = '1.0.8';
+export const APP_VERSION = '1.0.9';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,20 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.9',
+    date: '2026-12-26',
+    changes: {
+      uk: [
+        'На вкладці «Мережа» додано інтерактивну карту всіх підключених пристроїв у темному стилі (Роутер / Шлюз, DNS, Комутатор LAN, Робоча станція, принтери та знайдені LAN-пристрої з іменами й IP).',
+        'Додано контекстне меню правою кнопкою миші на будь-якому пристрої: показ і копіювання IP-адреси, перехід до доступних мережевих папок та огляду файлів, відкриття веб-інтерфейсу й швидке додавання принтера.',
+      ],
+      en: [
+        'Added an interactive connected-devices map on the Network tab (Router / Gateway, DNS, LAN Switch, Workstation, printers, and discovered LAN devices with names and IPs).',
+        'Added a right-click context menu on every device to view & copy its IP address, jump to accessible shared folders and files, open its Web UI, or add it as a printer.',
+      ],
+    },
+  },
   {
     version: '1.0.8',
     date: '2026-12-26',

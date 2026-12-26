@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Dispatch, SetStateAction, useEffect, useMemo, useState } from 'react';
 import {
   ArrowUp,
   Check,
@@ -38,6 +38,16 @@ interface DevicesAndSharesViewProps {
   lang: Lang;
   network: NetworkConfig;
   targetOS: TargetOS;
+  devices: LanDevice[];
+  shares: NetworkShare[];
+  files: ShareFileEntry[];
+  subTab: 'devices' | 'shares';
+  selectedHost: string;
+  onDevicesChange: Dispatch<SetStateAction<LanDevice[]>>;
+  onSharesChange: Dispatch<SetStateAction<NetworkShare[]>>;
+  onFilesChange: Dispatch<SetStateAction<ShareFileEntry[]>>;
+  onSubTabChange: (tab: 'devices' | 'shares') => void;
+  onSelectedHostChange: (host: string) => void;
   onDownload: (content: string, filename: string) => void;
   onAddPrinter: (printer: NetworkPrinter) => void;
 }
@@ -51,26 +61,39 @@ export function DevicesAndSharesView({
   lang,
   network,
   targetOS,
+  devices,
+  shares,
+  files,
+  subTab,
+  selectedHost,
+  onDevicesChange: setDevices,
+  onSharesChange: setShares,
+  onFilesChange: setFiles,
+  onSubTabChange: setSubTab,
+  onSelectedHostChange: setSelectedHost,
   onDownload,
   onAddPrinter,
 }: DevicesAndSharesViewProps) {
   const isEn = lang === 'en';
-  const [subTab, setSubTab] = useState<'devices' | 'shares'>('devices');
   const [subnetPrefix, setSubnetPrefix] = useState(() => SAMPLE_PREFIX(network.ipAddress || network.gateway));
   const [scanInput, setScanInput] = useState('');
-  const [devices, setDevices] = useState<LanDevice[]>([]);
-  const [shares, setShares] = useState<NetworkShare[]>([]);
-  const [files, setFiles] = useState<ShareFileEntry[]>([]);
   const [deviceFilter, setDeviceFilter] = useState<'all' | LanDeviceType>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedHost, setSelectedHost] = useState('');
   const [selectedShare, setSelectedShare] = useState<NetworkShare | null>(null);
   const [currentPath, setCurrentPath] = useState('');
   const [shareScriptHost, setShareScriptHost] = useState(
-    () => network.hosts[0]?.ip || network.gateway || '192.168.1.10'
+    () => selectedHost || network.hosts[0]?.ip || network.gateway || '192.168.1.10'
   );
   const [shareScriptName, setShareScriptName] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (selectedHost) {
+      setShareScriptHost(sanitizeHostToken(selectedHost));
+      setSelectedShare(null);
+      setCurrentPath('');
+    }
+  }, [selectedHost]);
 
   const copyText = (text: string, id: string) => {
     void navigator.clipboard.writeText(text);

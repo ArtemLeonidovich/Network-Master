@@ -248,11 +248,223 @@ namespace NetworkMasterPortable
         public string Adapter = "Ethernet";
         public string Workgroup = "WORKGROUP";
         public List<PrinterEntry> Printers = new List<PrinterEntry>();
+        public List<LanDeviceRow> Devices = new List<LanDeviceRow>();
+
+        public event Action<string> CopyIpRequested;
+        public event Action<string> BrowseSharesRequested;
+        public event Action<string, string, int> AddPrinterRequested;
+        public event Action<string> OpenWebRequested;
+
+        private class MapItem
+        {
+            public string Name = "";
+            public string Ip = "";
+            public string DisplayAddress = "";
+            public string Subtitle = "";
+            public string Kind = "device";
+            public bool OutOfSubnet = false;
+            public string WebUrl = "";
+            public int PrinterPort = 9100;
+            public bool CanAddPrinter = false;
+        }
+
+        private class NodeHit
+        {
+            public Rectangle Bounds;
+            public MapItem Item;
+        }
+
+        private List<NodeHit> nodeHits = new List<NodeHit>();
+        private ContextMenuStrip ctxMenu;
+        private ToolTip mapTip;
+        private string lastTipText = "";
 
         public TopologyCanvas()
         {
             DoubleBuffered = true;
             ResizeRedraw = true;
+            Cursor = Cursors.Default;
+            ctxMenu = new ContextMenuStrip();
+            mapTip = new ToolTip();
+            this.MouseUp += OnCanvasMouseUp;
+            this.MouseMove += OnCanvasMouseMove;
+        }
+
+        private List<MapItem> BuildEndpointItems()
+        {
+            List<MapItem> items = new List<MapItem>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            string gw = (Gateway ?? "").Trim();
+            if (!string.IsNullOrEmpty(gw)) seen.Add(gw);
+            string myIp = (Ip ?? "").Trim();
+            if (!Dhcp && !string.IsNullOrEmpty(myIp)) seen.Add(myIp);
+
+            // Workstation card always first
+            MapItem ws = new MapItem
+            {
+                Name = IsEn ? "Workstation" : "Робоча станція",
+                Ip = Dhcp ? "" : myIp,
+                DisplayAddress = Dhcp ? "DHCP" : myIp,
+                Subtitle = Adapter + (string.IsNullOrEmpty(Workgroup) ? "" : " · " + Workgroup),
+                Kind = "workstation"
+            };
+            items.Add(ws);
+
+            // Enabled printers
+            foreach (var p in Printers)
+            {
+                if (!p.Enabled) continue;
+                string host = (p.Host ?? "").Trim();
+                if (string.IsNullOrEmpty(host) || seen.Contains(host)) continue;
+                seen.Add(host);
+                bool outSub = !Dhcp && SubnetCalc.IsValidIPv4(host) && !SubnetCalc.SameSubnet(host, Ip, Mask);
+                string safeHost = Regex.Replace(host, @"[^a-zA-Z0-9._-]", "");
+                items.Add(new MapItem
+                {
+                    Name = string.IsNullOrEmpty(p.Name) ? host : p.Name,
+                    Ip = safeHost,
+                    DisplayAddress = host + ":" + p.Port,
+                    Subtitle = p.Protocol.ToUpper() + (outSub ? (IsEn ? " · Out of subnet" : " · Поза підмережею") : ""),
+                    Kind = "printer",
+                    OutOfSubnet = outSub,
+                    WebUrl = string.IsNullOrEmpty(safeHost) ? "" : ("http://" + safeHost + "/"),
+                    PrinterPort = p.Port,
+                    CanAddPrinter = false
+                });
+            }
+
+            // All discovered LAN devices
+            foreach (var d in Devices)
+            {
+                string ip = (d.Ip ?? "").Trim();
+                if (string.IsNullOrEmpty(ip) || seen.Contains(ip)) continue;
+                seen.Add(ip);
+                bool outSub = !Dhcp && SubnetCalc.IsValidIPv4(ip) && !SubnetCalc.SameSubnet(ip, Ip, Mask);
+                string safeIp = Regex.Replace(ip, @"[^a-zA-Z0-9._-]", "");
+                int pPort = 9100;
+                if (d.Ports.Contains("631")) pPort = 631;
+                else if (d.Ports.Contains("515")) pPort = 515;
+                string sub = d.DeviceType;
+                if (d.IsPrinter) sub = pPort == 631 ? "IPP" : (pPort == 515 ? "LPR" : "RAW");
+                else if (d.HasSmb) sub = IsEn ? "PC · SMB" : "ПК · SMB";
+                string web = "";
+                if (d.Ports.Contains("443")) web = "https://" + safeIp + "/";
+                else if (d.Ports.Contains("80")) web = "http://" + safeIp + "/";
+
+                items.Add(new MapItem
+                {
+                    Name = (!string.IsNullOrEmpty(d.Hostname) && d.Hostname != ip) ? d.Hostname : ip,
+                    Ip = safeIp,
+                    DisplayAddress = d.IsPrinter ? (ip + ":" + pPort) : ip,
+                    Subtitle = sub,
+                    Kind = d.IsPrinter ? "printer" : "device",
+                    OutOfSubnet = outSub,
+                    WebUrl = web,
+                    PrinterPort = pPort,
+                    CanAddPrinter = !d.IsPrinter
+                });
+            }
+
+            return items;
+        }
+
+        public int CalculateRequiredHeight()
+        {
+            List<MapItem> items = BuildEndpointItems();
+            int rows = (items.Count + 3) / 4;
+            if (rows < 1) rows = 1;
+            return 162 + rows * 96 + 18;
+        }
+
+        private void OnCanvasMouseMove(object sender, MouseEventArgs e)
+        {
+            NodeHit hit = FindHit(e.Location);
+            Cursor = hit != null ? Cursors.Hand : Cursors.Default;
+            string nextTip = hit != null
+                ? (hit.Item.Name + " (" + hit.Item.DisplayAddress + ") — " + (IsEn ? "Right-click for actions" : "Правий клік для меню"))
+                : "";
+            if (nextTip != lastTipText)
+            {
+                lastTipText = nextTip;
+                mapTip.SetToolTip(this, nextTip);
+            }
+        }
+
+        private void OnCanvasMouseUp(object sender, MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Right) return;
+            NodeHit hit = FindHit(e.Location);
+            if (hit == null) return;
+            ShowNodeMenu(hit.Item, e.Location);
+        }
+
+        private NodeHit FindHit(Point pt)
+        {
+            for (int i = nodeHits.Count - 1; i >= 0; i--)
+            {
+                if (nodeHits[i].Bounds.Contains(pt)) return nodeHits[i];
+            }
+            return null;
+        }
+
+        private void ShowNodeMenu(MapItem item, Point loc)
+        {
+            ctxMenu.Items.Clear();
+            Color menuBg = DarkMode ? Color.FromArgb(23, 26, 33) : Color.White;
+            Color menuFg = DarkMode ? Color.FromArgb(227, 236, 243) : Color.FromArgb(23, 26, 33);
+            Color accentFg = DarkMode ? Color.FromArgb(102, 192, 244) : Color.FromArgb(26, 117, 184);
+            ctxMenu.BackColor = menuBg;
+            ctxMenu.ForeColor = menuFg;
+            ctxMenu.ShowImageMargin = false;
+
+            string ipText = !string.IsNullOrEmpty(item.Ip) ? item.Ip : item.DisplayAddress;
+            ToolStripMenuItem hdr = new ToolStripMenuItem(item.Name + "  —  " + ipText);
+            hdr.Enabled = false;
+            hdr.Font = new Font("Segoe UI", 8.8f, FontStyle.Bold);
+            hdr.ForeColor = accentFg;
+            ctxMenu.Items.Add(hdr);
+            ctxMenu.Items.Add(new ToolStripSeparator());
+
+            if (!string.IsNullOrEmpty(item.Ip))
+            {
+                string copyVal = item.Ip;
+                ToolStripMenuItem miCopy = new ToolStripMenuItem(IsEn ? "Copy IP: " + copyVal : "Копіювати IP: " + copyVal);
+                miCopy.ForeColor = menuFg;
+                miCopy.Click += (s, e) => { if (CopyIpRequested != null) CopyIpRequested(copyVal); };
+                ctxMenu.Items.Add(miCopy);
+            }
+
+            if (item.Kind != "dns" && !string.IsNullOrEmpty(item.Ip) && item.Ip != "DHCP")
+            {
+                string shareIp = item.Ip;
+                ToolStripMenuItem miShares = new ToolStripMenuItem(IsEn ? "Network folders & files" : "Мережеві папки та файли");
+                miShares.ForeColor = menuFg;
+                miShares.Click += (s, e) => { if (BrowseSharesRequested != null) BrowseSharesRequested(shareIp); };
+                ctxMenu.Items.Add(miShares);
+            }
+
+            if (!string.IsNullOrEmpty(item.WebUrl))
+            {
+                string url = item.WebUrl;
+                ToolStripMenuItem miWeb = new ToolStripMenuItem(IsEn ? "Open in browser (Web)" : "Відкрити у браузері (Web)");
+                miWeb.ForeColor = menuFg;
+                miWeb.Click += (s, e) => { if (OpenWebRequested != null) OpenWebRequested(url); };
+                ctxMenu.Items.Add(miWeb);
+            }
+
+            if (item.CanAddPrinter && !string.IsNullOrEmpty(item.Ip))
+            {
+                string pName = item.Name;
+                string pIp = item.Ip;
+                int pPort = item.PrinterPort;
+                ToolStripMenuItem miPrn = new ToolStripMenuItem(IsEn ? "Add as printer" : "Додати як принтер");
+                miPrn.ForeColor = menuFg;
+                miPrn.Click += (s, e) => { if (AddPrinterRequested != null) AddPrinterRequested(pName, pIp, pPort); };
+                ctxMenu.Items.Add(miPrn);
+            }
+
+            ctxMenu.Show(this, loc);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -260,11 +472,13 @@ namespace NetworkMasterPortable
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            nodeHits.Clear();
 
             Color bg = DarkMode ? Color.FromArgb(16, 24, 34) : Color.FromArgb(244, 247, 250);
             Color card = DarkMode ? Color.FromArgb(42, 71, 94) : Color.White;
             Color cardBorder = DarkMode ? Color.FromArgb(58, 90, 117) : Color.FromArgb(197, 210, 223);
             Color accent = DarkMode ? Color.FromArgb(102, 192, 244) : Color.FromArgb(26, 117, 184);
+            Color dotBlue = DarkMode ? Color.FromArgb(78, 168, 222) : Color.FromArgb(26, 117, 184);
             Color green = DarkMode ? Color.FromArgb(164, 208, 7) : Color.FromArgb(76, 107, 34);
             Color warn = Color.FromArgb(245, 158, 11);
             Color lineCol = DarkMode ? Color.FromArgb(74, 106, 134) : Color.FromArgb(148, 163, 184);
@@ -277,104 +491,128 @@ namespace NetworkMasterPortable
 
             using (Pen busPen = new Pen(lineCol, 2f))
             {
-                // Router box at top
-                Rectangle routerRect = new Rectangle(cx - 105, 18, 210, 56);
+                // Router / Gateway box at top
+                string gwRaw = (Gateway ?? "").Trim();
+                string gwDisp = Dhcp ? (string.IsNullOrEmpty(gwRaw) ? "DHCP" : gwRaw) : (string.IsNullOrEmpty(gwRaw) ? (IsEn ? "No gateway" : "Без шлюзу") : gwRaw);
+                string gwSafe = Regex.Replace(gwRaw, @"[^a-zA-Z0-9._-]", "");
+                Rectangle routerRect = new Rectangle(cx - 115, 16, 230, 56);
                 DrawNode(g, routerRect, card, accent, textMain, textMuted,
                     IsEn ? "Router / Gateway" : "Роутер / Шлюз",
-                    Dhcp ? "DHCP" : (string.IsNullOrEmpty(Gateway) ? (IsEn ? "No gateway" : "Без шлюзу") : Gateway),
-                    accent);
+                    gwDisp,
+                    dotBlue);
+                nodeHits.Add(new NodeHit
+                {
+                    Bounds = routerRect,
+                    Item = new MapItem
+                    {
+                        Name = IsEn ? "Router / Gateway" : "Роутер / Шлюз",
+                        Ip = gwSafe,
+                        DisplayAddress = gwDisp,
+                        Kind = "router",
+                        WebUrl = string.IsNullOrEmpty(gwSafe) ? "" : ("http://" + gwSafe + "/")
+                    }
+                });
 
                 // DNS node to the right
                 if (!string.IsNullOrWhiteSpace(DnsText))
                 {
-                    Rectangle dnsRect = new Rectangle(cx + 150, 24, 150, 44);
-                    g.DrawLine(busPen, routerRect.Right, 46, dnsRect.Left, 46);
-                    DrawNode(g, dnsRect, card, cardBorder, textMain, textMuted, "DNS", DnsText, accent);
+                    Rectangle dnsRect = new Rectangle(cx + 155, 22, 154, 44);
+                    g.DrawLine(busPen, routerRect.Right, 44, dnsRect.Left, 44);
+                    DrawNode(g, dnsRect, card, cardBorder, textMain, textMuted, "DNS", DnsText.Trim(), dotBlue);
+                    nodeHits.Add(new NodeHit
+                    {
+                        Bounds = dnsRect,
+                        Item = new MapItem { Name = "DNS", Ip = DnsText.Trim(), DisplayAddress = DnsText.Trim(), Kind = "dns" }
+                    });
                 }
 
-                // Vertical line to Switch bus
-                int busY = 114;
-                g.DrawLine(busPen, cx, routerRect.Bottom, cx, busY);
+                // Vertical line to Switch pill
+                int busY = 108;
+                g.DrawLine(busPen, cx, routerRect.Bottom, cx, busY - 14);
 
-                // Switch badge
-                Rectangle swRect = new Rectangle(cx - 75, busY - 14, 150, 28);
-                using (GraphicsPath sp = CardPanel.RoundedRect(swRect, 6))
-                using (SolidBrush sb = new SolidBrush(DarkMode ? Color.FromArgb(23, 26, 33) : Color.FromArgb(220, 229, 238)))
-                using (Pen spen = new Pen(accent, 1.2f))
+                Rectangle swRect = new Rectangle(cx - 82, busY - 14, 164, 28);
+                using (GraphicsPath sp = CardPanel.RoundedRect(swRect, 7))
+                using (SolidBrush sb = new SolidBrush(DarkMode ? Color.FromArgb(16, 24, 34) : Color.FromArgb(228, 236, 243)))
+                using (Pen spen = new Pen(dotBlue, 1.3f))
                 {
                     g.FillPath(sb, sp);
                     g.DrawPath(spen, sp);
                 }
-                using (Font f = new Font("Segoe UI", 8.5f, FontStyle.Bold))
+                using (Font f = new Font("Segoe UI", 8.8f, FontStyle.Bold))
                 using (SolidBrush tb = new SolidBrush(accent))
                 {
                     StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
                     g.DrawString(IsEn ? "LAN Switch" : "Комутатор LAN", f, tb, swRect, sf);
                 }
 
-                // Active printers (up to 5 on bottom row beside workstation)
-                List<PrinterEntry> active = new List<PrinterEntry>();
-                foreach (var p in Printers) if (p.Enabled) active.Add(p);
-                int showPrinters = Math.Min(5, active.Count);
-                int totalNodes = 1 + showPrinters;
-                int spacing = Math.Min(172, (w - 40) / Math.Max(1, totalNodes));
-                int startX = cx - ((totalNodes - 1) * spacing) / 2;
-                int nodeY = 166;
+                // Endpoint rows (4 cards per row max so nothing overlaps)
+                List<MapItem> items = BuildEndpointItems();
+                int perRow = 4;
+                int rowCount = (items.Count + perRow - 1) / perRow;
+                int prevBusBottomY = swRect.Bottom;
 
-                if (totalNodes > 1)
-                    g.DrawLine(busPen, startX, busY + 14, startX + (totalNodes - 1) * spacing, busY + 14);
-
-                // Workstation node
-                int wsX = startX;
-                g.DrawLine(busPen, wsX, busY + 14, wsX, nodeY);
-                Rectangle wsRect = new Rectangle(wsX - 74, nodeY, 148, 68);
-                DrawNode(g, wsRect, card, green, textMain, textMuted,
-                    IsEn ? "Workstation" : "Робоча станція",
-                    (Dhcp ? "DHCP" : Ip) + "\n" + Adapter + (string.IsNullOrEmpty(Workgroup) ? "" : " · " + Workgroup),
-                    green);
-
-                // Printer nodes
-                for (int i = 0; i < showPrinters; i++)
+                for (int r = 0; r < rowCount; r++)
                 {
-                    PrinterEntry pr = active[i];
-                    int px = startX + (i + 1) * spacing;
-                    bool outSub = !Dhcp && SubnetCalc.IsValidIPv4(pr.Host) && !SubnetCalc.SameSubnet(pr.Host, Ip, Mask);
-                    Color nodeAccent = outSub ? warn : accent;
-                    using (Pen pPen = new Pen(outSub ? warn : lineCol, 2f))
+                    int rowStart = r * perRow;
+                    int countInRow = Math.Min(perRow, items.Count - rowStart);
+                    int nodeY = 158 + r * 96;
+                    int rowBusY = nodeY - 18;
+                    int cardW = Math.Min(178, Math.Max(138, (w - 60 - (countInRow - 1) * 16) / countInRow));
+                    int totalW = countInRow * cardW + (countInRow - 1) * 16;
+                    int firstCenter = cx - totalW / 2 + cardW / 2;
+                    int step = cardW + 16;
+
+                    g.DrawLine(busPen, cx, prevBusBottomY, cx, rowBusY);
+                    if (countInRow > 1)
+                        g.DrawLine(busPen, firstCenter, rowBusY, firstCenter + (countInRow - 1) * step, rowBusY);
+
+                    for (int c = 0; c < countInRow; c++)
                     {
-                        if (outSub) pPen.DashStyle = DashStyle.Dash;
-                        g.DrawLine(pPen, px, busY + 14, px, nodeY);
+                        MapItem it = items[rowStart + c];
+                        int nx = firstCenter + c * step;
+                        bool isWs = it.Kind == "workstation";
+                        Color nBorder = isWs ? green : (it.OutOfSubnet ? warn : cardBorder);
+                        Color nDot = isWs ? green : (it.OutOfSubnet ? warn : dotBlue);
+
+                        using (Pen pPen = new Pen(it.OutOfSubnet ? warn : lineCol, 2f))
+                        {
+                            if (it.OutOfSubnet) pPen.DashStyle = DashStyle.Dash;
+                            g.DrawLine(pPen, nx, rowBusY, nx, nodeY);
+                        }
+
+                        Rectangle nRect = new Rectangle(nx - cardW / 2, nodeY, cardW, 74);
+                        string shortTitle = it.Name.Length > 20 ? it.Name.Substring(0, 19) + "…" : it.Name;
+                        DrawNode(g, nRect, card, nBorder, textMain, textMuted,
+                            shortTitle,
+                            it.DisplayAddress + "\n" + it.Subtitle,
+                            nDot);
+                        nodeHits.Add(new NodeHit { Bounds = nRect, Item = it });
                     }
-                    Rectangle prRect = new Rectangle(px - 74, nodeY, 148, 68);
-                    string shortName = pr.Name.Length > 18 ? pr.Name.Substring(0, 17) + "…" : pr.Name;
-                    DrawNode(g, prRect, card, outSub ? warn : cardBorder, textMain, textMuted,
-                        shortName,
-                        pr.Host + ":" + pr.Port + "\n" + pr.Protocol.ToUpper() + (outSub ? (IsEn ? " · Out of subnet" : " · Поза підмережею") : ""),
-                        nodeAccent);
+                    prevBusBottomY = rowBusY;
                 }
             }
         }
 
         private void DrawNode(Graphics g, Rectangle r, Color fill, Color border, Color textMain, Color textMuted, string title, string sub, Color dotColor)
         {
-            using (GraphicsPath path = CardPanel.RoundedRect(r, 8))
+            using (GraphicsPath path = CardPanel.RoundedRect(r, 9))
             using (SolidBrush br = new SolidBrush(fill))
-            using (Pen pen = new Pen(border, 1.4f))
+            using (Pen pen = new Pen(border, 1.5f))
             {
                 g.FillPath(br, path);
                 g.DrawPath(pen, path);
             }
             using (SolidBrush db = new SolidBrush(dotColor))
             {
-                g.FillEllipse(db, r.X + 10, r.Y + 11, 7, 7);
+                g.FillEllipse(db, r.X + 11, r.Y + 12, 7, 7);
             }
-            using (Font ft = new Font("Segoe UI", 8.5f, FontStyle.Bold))
+            using (Font ft = new Font("Segoe UI", 8.8f, FontStyle.Bold))
             using (Font fs = new Font("Consolas", 7.8f))
             using (SolidBrush bt = new SolidBrush(textMain))
             using (SolidBrush bs = new SolidBrush(textMuted))
             {
-                g.DrawString(title, ft, bt, r.X + 22, r.Y + 7);
-                g.DrawString(sub, fs, bs, new RectangleF(r.X + 10, r.Y + 27, r.Width - 18, r.Height - 30));
+                g.DrawString(title, ft, bt, r.X + 23, r.Y + 8);
+                g.DrawString(sub, fs, bs, new RectangleF(r.X + 11, r.Y + 30, r.Width - 20, r.Height - 33));
             }
         }
     }
@@ -552,6 +790,10 @@ __HOSTS_INIT__
         private Panel pnlRouterLockedBody;
 
         // Network controls
+        private Panel netMapScroll, topoScroll;
+        private TopologyCanvas netMapCanvas;
+        private Label lblNetMapTitle;
+        private Button btnNetMapScan;
         private TextBox txtAdapter, txtWorkgroup, txtIp, txtMask, txtGw, txtDns1, txtDns2, txtNetLog;
         private ComboBox cmbCidr;
         private Button btnModeStatic, btnModeDhcp, btnAutoDetect, btnApplyNet, btnRollbackNet;
@@ -905,6 +1147,21 @@ __HOSTS_INIT__
             pnlNetwork = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             contentHost.Controls.Add(pnlNetwork);
 
+            // Connected devices map card at top of Network tab
+            CardPanel cardMap = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 304), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblNetMapTitle = new Label { Text = "Підключені пристрої мережі (правий клік — IP і папки)", Location = new Point(16, 12), AutoSize = true, Font = new Font("Segoe UI", 9.6f, FontStyle.Bold), Tag = "title" };
+            btnNetMapScan = new Button { Text = "Сканувати пристрої", Location = new Point(706, 8), Size = new Size(162, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnNetMapScan.Click += async (s, e) => { await ScanLanDevicesAsync(); };
+            netMapScroll = new Panel { Location = new Point(10, 42), Size = new Size(864, 252), AutoScroll = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            netMapCanvas = new TopologyCanvas { Location = Point.Empty, Size = new Size(846, 250) };
+            WireTopologyEvents(netMapCanvas);
+            netMapScroll.Controls.Add(netMapCanvas);
+            netMapScroll.Resize += (s, e) => { if (netMapCanvas != null) netMapCanvas.Width = Math.Max(640, netMapScroll.ClientSize.Width - 2); };
+            cardMap.Controls.AddRange(new Control[] { lblNetMapTitle, btnNetMapScan, netMapScroll });
+            pnlNetwork.Controls.Add(cardMap);
+
+            int yOff = 320;
+
             // Quick templates row
             string[,] presets = new string[,]
             {
@@ -916,7 +1173,7 @@ __HOSTS_INIT__
             for (int i = 0; i < 4; i++)
             {
                 int idx = i;
-                CardPanel cp = new CardPanel { Location = new Point(4 + i * 224, 4), Size = new Size(212, 58), Cursor = Cursors.Hand };
+                CardPanel cp = new CardPanel { Location = new Point(4 + i * 224, yOff), Size = new Size(212, 58), Cursor = Cursors.Hand };
                 Label lt = new Label { Text = presets[idx, 0], Location = new Point(12, 10), AutoSize = true, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Tag = "title" };
                 Label ls = new Label { Text = presets[idx, 1], Location = new Point(12, 32), AutoSize = true, Font = new Font("Consolas", 8.2f), Tag = "muted" };
                 EventHandler applyPreset = (s, e) =>
@@ -940,7 +1197,7 @@ __HOSTS_INIT__
             }
 
             // IPv4 card
-            CardPanel cardNet = new CardPanel { Location = new Point(4, 74), Size = new Size(884, 212), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            CardPanel cardNet = new CardPanel { Location = new Point(4, yOff + 70), Size = new Size(884, 212), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             pnlNetwork.Controls.Add(cardNet);
 
             Label lNetTitle = new Label { Text = "IPv4 Interface Settings", Location = new Point(18, 14), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
@@ -1000,7 +1257,7 @@ __HOSTS_INIT__
             cardNet.Controls.AddRange(new Control[] { txtAdapter, txtWorkgroup, txtDns1, txtDns2, txtIp, txtMask, cmbCidr, txtGw, btnDnsCf, btnDnsG, lblSubnetSummary });
 
             // Automatic Actions & Permissions Card
-            CardPanel cardOpts = new CardPanel { Location = new Point(4, 298), Size = new Size(884, 148), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            CardPanel cardOpts = new CardPanel { Location = new Point(4, yOff + 294), Size = new Size(884, 148), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             pnlNetwork.Controls.Add(cardOpts);
             Label lOptTitle = new Label { Text = "Automatic Actions & Permissions", Location = new Point(18, 12), AutoSize = true, Font = new Font("Segoe UI", 10f, FontStyle.Bold), Tag = "title" };
             chkAutoDetect = new CheckBox { Location = new Point(18, 42), AutoSize = true, Checked = __OPT_AUTODETECT__ };
@@ -1014,23 +1271,23 @@ __HOSTS_INIT__
             cardOpts.Controls.AddRange(new Control[] { lOptTitle, chkAutoDetect, chkPrinterPerms, chkPrivateProf, chkFirewall, chkSpooler, chkFlushDns, chkVerifyPing, chkWinsock });
 
             // Action Buttons + Log Console
-            btnApplyNet = new Button { Location = new Point(4, 460), Size = new Size(250, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.6f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnApplyNet = new Button { Location = new Point(4, yOff + 456), Size = new Size(250, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.6f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnApplyNet.FlatAppearance.BorderSize = 0;
             btnApplyNet.Click += async (s, e) => await ApplyAllAsync();
 
-            btnRollbackNet = new Button { Location = new Point(266, 460), Size = new Size(170, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnRollbackNet = new Button { Location = new Point(266, yOff + 456), Size = new Size(170, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnRollbackNet.Click += async (s, e) => await RollbackAsync();
 
             txtNetLog = new TextBox
             {
-                Location = new Point(4, 510),
-                Size = new Size(884, 92),
+                Location = new Point(4, yOff + 506),
+                Size = new Size(884, 110),
                 Multiline = true,
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Vertical,
                 BorderStyle = BorderStyle.FixedSingle,
                 Font = new Font("Consolas", 8.6f),
-                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
             };
             pnlNetwork.Controls.AddRange(new Control[] { btnApplyNet, btnRollbackNet, txtNetLog });
             UpdateIpModeUI();
@@ -1441,8 +1698,12 @@ __HOSTS_INIT__
             pnlTopology = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             contentHost.Controls.Add(pnlTopology);
 
-            topoCanvas = new TopologyCanvas { Location = new Point(4, 4), Size = new Size(884, 256), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            pnlTopology.Controls.Add(topoCanvas);
+            topoScroll = new Panel { Location = new Point(4, 4), Size = new Size(884, 262), AutoScroll = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            topoCanvas = new TopologyCanvas { Location = Point.Empty, Size = new Size(866, 260) };
+            WireTopologyEvents(topoCanvas);
+            topoScroll.Controls.Add(topoCanvas);
+            topoScroll.Resize += (s, e) => { if (topoCanvas != null) topoCanvas.Width = Math.Max(640, topoScroll.ClientSize.Width - 2); };
+            pnlTopology.Controls.Add(topoScroll);
 
             CardPanel calcCard = new CardPanel { Location = new Point(4, 274), Size = new Size(884, 232), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             pnlTopology.Controls.Add(calcCard);
@@ -1568,7 +1829,7 @@ __HOSTS_INIT__
             UpdateNavStyles();
             RefreshHeaderMeta();
             if (key == "script") RefreshScript();
-            if (key == "topology") RefreshTopology();
+            if (key == "network" || key == "topology") RefreshTopology();
             if (key == "router") RefreshRouterScript();
         }
 
@@ -1663,6 +1924,13 @@ __HOSTS_INIT__
             UpdateNavStyles();
             UpdateOsButtons();
             if (topoCanvas != null) { topoCanvas.DarkMode = darkMode; topoCanvas.Invalidate(); }
+            if (netMapCanvas != null) { netMapCanvas.DarkMode = darkMode; netMapCanvas.Invalidate(); }
+            if (btnNetMapScan != null)
+            {
+                btnNetMapScan.BackColor = cNavActive;
+                btnNetMapScan.ForeColor = cAccent;
+                btnNetMapScan.FlatAppearance.BorderColor = cCardBorder;
+            }
         }
 
         private void PaintTree(Control root)
@@ -1700,7 +1968,7 @@ __HOSTS_INIT__
                 }
                 else if (c is Button && c.Parent is CardPanel)
                 {
-                    if (c != btnAutoDetect && c != btnModeStatic && c != btnModeDhcp && c != btnDownloadExe && c != btnCheckUpdates && c != btnUpdateApp)
+                    if (c != btnAutoDetect && c != btnModeStatic && c != btnModeDhcp && c != btnDownloadExe && c != btnCheckUpdates && c != btnUpdateApp && c != btnNetMapScan)
                     {
                         c.BackColor = cInput;
                         c.ForeColor = cText;
@@ -1818,9 +2086,14 @@ __HOSTS_INIT__
             if (string.IsNullOrEmpty(latestVersion))
                 lblUpdateStatus.Text = isEn ? "Current version: v" + AppVersion + " · Every change bumps +0.0.1" : "Поточна версія: v" + AppVersion + " · Кожна зміна +0.0.1";
 
+            if (lblNetMapTitle != null)
+                lblNetMapTitle.Text = isEn ? "Connected Network Devices (right-click for IP & folders)" : "Підключені пристрої мережі (правий клік — IP і папки)";
+            if (btnNetMapScan != null)
+                btnNetMapScan.Text = isEn ? "Scan devices" : "Сканувати пристрої";
+
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Added 'Update program' button in the Updates section with SemVer check and automatic download & launch.\r\nv1.0.7 — Fixed Windows taskbar icon, versioned EXE name, live LAN device scanner, SMB folder & file browser, and credential-gated Router settings.\r\nv1.0.6 — Added Network Master logo and EXE icon.\r\nv1.0.5 — Full desktop UI parity with web preview."
-                : "v" + AppVersion + " — Додано кнопку «Оновити програму» у розділі оновлень із точним порівнянням версій та автоматичним запуском нової версії.\r\nv1.0.7 — Виправлено іконку на панелі задач, версія у назві EXE, живе сканування пристроїв LAN, огляд SMB-папок і файлів та налаштування роутера за логіном/паролем.\r\nv1.0.6 — Додано логотип Network Master та іконку EXE.\r\nv1.0.5 — Повна відповідність десктопного інтерфейсу веб-попередньому перегляду.";
+                ? "v" + AppVersion + " — Added interactive connected-devices map directly on the Network tab with right-click context menu (display/copy IP, browse accessible SMB folders & files, open Web UI, add as printer).\r\nv1.0.8 — Added 'Update program' button in the Updates section with SemVer check and automatic download & launch.\r\nv1.0.7 — Fixed Windows taskbar icon, versioned EXE name, live LAN device scanner, SMB folder & file browser, and credential-gated Router settings.\r\nv1.0.6 — Added Network Master logo and EXE icon.\r\nv1.0.5 — Full desktop UI parity with web preview."
+                : "v" + AppVersion + " — Додано інтерактивну карту підключених пристроїв на вкладці «Мережа» з контекстним меню (показ і копіювання IP, перегляд мережевих папок і файлів, веб-панель, додавання принтера).\r\nv1.0.8 — Додано кнопку «Оновити програму» у розділі оновлень із точним порівнянням версій та автоматичним запуском нової версії.\r\nv1.0.7 — Виправлено іконку на панелі задач, версія у назві EXE, живе сканування пристроїв LAN, огляд SMB-папок і файлів та налаштування роутера за логіном/паролем.\r\nv1.0.6 — Додано логотип Network Master та іконку EXE.\r\nv1.0.5 — Повна відповідність десктопного інтерфейсу веб-попередньому перегляду.";
 
             RefreshHeaderMeta();
             RefreshGuide();
@@ -1897,20 +2170,81 @@ __HOSTS_INIT__
             return gridPrinters.SelectedRows[0].Tag as PrinterEntry;
         }
 
+        private void WireTopologyEvents(TopologyCanvas c)
+        {
+            c.CopyIpRequested += (ip) =>
+            {
+                try { Clipboard.SetText(ip); } catch { }
+                MessageBox.Show((isEn ? "Copied IP: " : "IP скопійовано: ") + ip, AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            };
+            c.BrowseSharesRequested += async (ip) =>
+            {
+                txtShareHost.Text = ip;
+                SwitchSection("devices");
+                await ScanHostSharesAsync(ip);
+            };
+            c.OpenWebRequested += (url) =>
+            {
+                if (!string.IsNullOrEmpty(url) && (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+                {
+                    try { Process.Start(url); } catch { }
+                }
+            };
+            c.AddPrinterRequested += (name, ip, port) =>
+            {
+                foreach (var ex in printers)
+                {
+                    if (string.Equals(ex.Host, ip, StringComparison.OrdinalIgnoreCase) && ex.Port == port) return;
+                }
+                string proto = port == 631 ? "ipp" : (port == 515 ? "lpr" : "raw");
+                printers.Add(new PrinterEntry { Name = name, Host = ip, Port = port, Protocol = proto, Driver = "Microsoft IPP Class Driver", UseWindowsUpdate = true, Enabled = true });
+                RefreshPrintersGrid(); RefreshTopology(); RefreshScript(); RefreshPageMeta();
+                MessageBox.Show((isEn ? "Added printer: " : "Додано принтер: ") + name, AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            };
+        }
+
+        private void SyncCanvas(TopologyCanvas c)
+        {
+            if (c == null) return;
+            c.DarkMode = darkMode;
+            c.IsEn = isEn;
+            c.Dhcp = ipDhcp;
+            c.Gateway = txtGw.Text.Trim();
+            c.DnsText = txtDns1.Text.Trim();
+            c.Ip = txtIp.Text.Trim();
+            c.Mask = txtMask.Text.Trim();
+            c.Adapter = txtAdapter.Text.Trim();
+            c.Workgroup = txtWorkgroup.Text.Trim();
+            c.Printers = printers;
+            c.Devices = lanDevices;
+            int reqH = c.CalculateRequiredHeight();
+            if (c == netMapCanvas)
+            {
+                int targetH = Math.Max(250, reqH);
+                if (c.Height != targetH) c.Height = targetH;
+                if (netMapScroll != null)
+                {
+                    int targetW = Math.Max(640, netMapScroll.ClientSize.Width - 2);
+                    if (c.Width != targetW) c.Width = targetW;
+                }
+            }
+            else if (c == topoCanvas)
+            {
+                int targetH = Math.Max(260, reqH);
+                if (c.Height != targetH) c.Height = targetH;
+                if (topoScroll != null)
+                {
+                    int targetW = Math.Max(640, topoScroll.ClientSize.Width - 2);
+                    if (c.Width != targetW) c.Width = targetW;
+                }
+            }
+            c.Invalidate();
+        }
+
         private void RefreshTopology()
         {
-            if (topoCanvas == null) return;
-            topoCanvas.DarkMode = darkMode;
-            topoCanvas.IsEn = isEn;
-            topoCanvas.Dhcp = ipDhcp;
-            topoCanvas.Gateway = txtGw.Text.Trim();
-            topoCanvas.DnsText = txtDns1.Text.Trim();
-            topoCanvas.Ip = txtIp.Text.Trim();
-            topoCanvas.Mask = txtMask.Text.Trim();
-            topoCanvas.Adapter = txtAdapter.Text.Trim();
-            topoCanvas.Workgroup = txtWorkgroup.Text.Trim();
-            topoCanvas.Printers = printers;
-            topoCanvas.Invalidate();
+            SyncCanvas(topoCanvas);
+            SyncCanvas(netMapCanvas);
         }
 
         private void RefreshCalc()
@@ -2545,6 +2879,7 @@ __HOSTS_INIT__
                 return;
             }
             btnScanLan.Enabled = false;
+            if (btnNetMapScan != null) btnNetMapScan.Enabled = false;
             txtDevStatus.Text = isEn ? "Scanning " + prefix + ".1-254..." : "Сканування " + prefix + ".1-254...";
             gridDevices.Rows.Clear();
             lanDevices.Clear();
@@ -2639,6 +2974,8 @@ __HOSTS_INIT__
             }
             txtDevStatus.Text = (isEn ? "Found devices: " : "Знайдено пристроїв: ") + lanDevices.Count;
             btnScanLan.Enabled = true;
+            if (btnNetMapScan != null) btnNetMapScan.Enabled = true;
+            RefreshTopology();
 
             // Automatically enumerate SMB shares from devices with port 445 open
             lanShares.Clear();

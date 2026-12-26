@@ -40,6 +40,7 @@ import { TopologyView } from './components/TopologyView';
 import { GuideView } from './components/GuideView';
 import { UpdatesAndExeView } from './components/UpdatesAndExeView';
 import { FlagGB, FlagUA } from './components/LanguageFlags';
+import { LanDevice, NetworkShare, ShareFileEntry } from './utils/networkTools';
 
 const STORAGE_KEYS = {
   network: 'network_master_network_v1',
@@ -99,6 +100,13 @@ export default function App() {
   });
 
   const [toast, setToast] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+
+  // Shared LAN discovery & SMB browsing state between Network tab map and Devices & Shares tab
+  const [lanDevices, setLanDevices] = useState<LanDevice[]>([]);
+  const [lanShares, setLanShares] = useState<NetworkShare[]>([]);
+  const [lanFiles, setLanFiles] = useState<ShareFileEntry[]>([]);
+  const [devicesSubTab, setDevicesSubTab] = useState<'devices' | 'shares'>('devices');
+  const [selectedShareHost, setSelectedShareHost] = useState('');
 
   const t = UI_TEXT[lang];
 
@@ -451,9 +459,35 @@ export default function App() {
             <NetworkView
               lang={lang}
               config={network}
+              printers={printers}
+              lanDevices={lanDevices}
               targetOS={targetOS}
               issues={issues}
               onChange={setNetwork}
+              onOpenDevices={() => {
+                setDevicesSubTab('devices');
+                setSection('devices');
+              }}
+              onBrowseShares={(ip) => {
+                setSelectedShareHost(ip);
+                setDevicesSubTab('shares');
+                setSection('devices');
+              }}
+              onCopyIp={(ip) => {
+                void navigator.clipboard.writeText(ip);
+                showToast(lang === 'en' ? `Copied IP: ${ip}` : `IP скопійовано: ${ip}`);
+              }}
+              onAddPrinter={(p) => {
+                setPrinters((prev) => {
+                  if (prev.some((x) => x.host === p.host && x.port === p.port)) return prev;
+                  return [...prev, p];
+                });
+                showToast(
+                  lang === 'en'
+                    ? `Added printer "${p.name}"`
+                    : `Принтер «${p.name}» додано до списку`
+                );
+              }}
             />
           )}
 
@@ -473,6 +507,16 @@ export default function App() {
               lang={lang}
               network={network}
               targetOS={targetOS}
+              devices={lanDevices}
+              shares={lanShares}
+              files={lanFiles}
+              subTab={devicesSubTab}
+              selectedHost={selectedShareHost}
+              onDevicesChange={setLanDevices}
+              onSharesChange={setLanShares}
+              onFilesChange={setLanFiles}
+              onSubTabChange={setDevicesSubTab}
+              onSelectedHostChange={setSelectedShareHost}
               onDownload={downloadFile}
               onAddPrinter={(p) => {
                 setPrinters((prev) => {

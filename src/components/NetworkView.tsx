@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Plus, Radar, Trash2 } from 'lucide-react';
 import { Lang, UI_TEXT } from '../i18n';
-import { HostEntry, NetworkConfig, TargetOS, ValidationIssue } from '../types';
+import { HostEntry, NetworkConfig, NetworkPrinter, TargetOS, ValidationIssue } from '../types';
 import {
   COMMON_CIDR_OPTIONS,
   DNS_PRESETS,
@@ -9,14 +9,22 @@ import {
   detectLocalNetworkPrefix,
   isValidIPv4,
 } from '../utils/network';
+import { LanDevice } from '../utils/networkTools';
 import { NETWORK_PRESETS } from '../utils/presets';
+import { NetworkDeviceMap } from './NetworkDeviceMap';
 
 interface NetworkViewProps {
   lang: Lang;
   config: NetworkConfig;
+  printers: NetworkPrinter[];
+  lanDevices: LanDevice[];
   targetOS: TargetOS;
   issues: ValidationIssue[];
   onChange: (next: NetworkConfig) => void;
+  onOpenDevices: () => void;
+  onBrowseShares: (ip: string) => void;
+  onCopyIp: (ip: string) => void;
+  onAddPrinter: (printer: NetworkPrinter) => void;
 }
 
 const PRESET_LABELS_EN: Record<string, { label: string; summary: string }> = {
@@ -33,7 +41,19 @@ const DNS_LABELS_EN: Record<string, string> = {
   clear: 'Clear',
 };
 
-export function NetworkView({ lang, config, targetOS, issues, onChange }: NetworkViewProps) {
+export function NetworkView({
+  lang,
+  config,
+  printers,
+  lanDevices,
+  targetOS,
+  issues,
+  onChange,
+  onOpenDevices,
+  onBrowseShares,
+  onCopyIp,
+  onAddPrinter,
+}: NetworkViewProps) {
   const t = UI_TEXT[lang];
   const [detecting, setDetecting] = useState(false);
   const [detectStatus, setDetectStatus] = useState<{ kind: 'success' | 'info'; text: string } | null>(null);
@@ -186,6 +206,17 @@ export function NetworkView({ lang, config, targetOS, issues, onChange }: Networ
 
   return (
     <div className="space-y-8">
+      <NetworkDeviceMap
+        lang={lang}
+        network={config}
+        printers={printers}
+        devices={lanDevices}
+        onOpenDevices={onOpenDevices}
+        onBrowseShares={onBrowseShares}
+        onCopyIp={onCopyIp}
+        onAddPrinter={onAddPrinter}
+      />
+
       <section aria-label={t.quickTemplates}>
         <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-3">
           <h2 className="text-sm font-semibold text-[#171A21] dark:text-white">
