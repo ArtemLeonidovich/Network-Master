@@ -6,7 +6,7 @@ export type IpMode = 'static' | 'dhcp';
 
 export type PrinterProtocol = 'raw' | 'ipp' | 'lpr' | 'smb';
 
-export type NavSection = 'network' | 'printers' | 'script' | 'topology' | 'guide' | 'updates';
+export type NavSection = 'network' | 'printers' | 'devices' | 'router' | 'script' | 'topology' | 'guide' | 'updates';
 
 export interface HostEntry {
   id: string;

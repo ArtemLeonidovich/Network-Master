@@ -1,5 +1,6 @@
 export const APP_NAME = 'Network Master';
-export const APP_VERSION = '1.0.5';
+export const APP_VERSION = '1.0.7';
+export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
 // Внутрішня адреса API перевірки оновлень (не відображається в інтерфейсі)
@@ -21,6 +22,38 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.7',
+    date: '2026-12-26',
+    changes: {
+      uk: [
+        'Виправлено відображення іконки програми на панелі задач Windows: додано повний набір розмірів (16, 24, 32, 48, 64, 128, 256 px), 32-бітний DIB формат і явне призначення іконок вікна та AppUserModelID.',
+        'Додано номер версії у назву завантажуваного виконуваного файлу (наприклад: NetworkMaster v1.0.7.exe).',
+        'Додано розділ «Пристрої та папки» для виявлення всіх підключених мережевих пристроїв у локальній мережі та перегляду доступних мережевих папок і файлів (у десктопній версії — нативно в реальному часі).',
+        'Додано розділ «Роутер» із параметрами Wi-Fi, LAN/DHCP і безпеки, доступними лише після введення логіну та паролю роутера (облікові дані не зберігаються на диску).',
+      ],
+      en: [
+        'Fixed the Windows taskbar icon by adding a full multi-size icon set (16, 24, 32, 48, 64, 128, 256 px), 32-bit DIB frames, explicit WM_SETICON assignment, and AppUserModelID.',
+        'Added the version number to the downloaded executable filename (e.g., NetworkMaster v1.0.7.exe).',
+        'Added the "Devices & Shares" section to discover all connected LAN devices and browse accessible network folders and files (live native support in the desktop app).',
+        'Added the "Router" section with Wi-Fi, LAN/DHCP, and security settings unlocked only after entering the router login and password (credentials are kept strictly in memory).',
+      ],
+    },
+  },
+  {
+    version: '1.0.6',
+    date: '2026-12-26',
+    changes: {
+      uk: [
+        'Додано фірмовий логотип Network Master біля назви програми у веб-інтерфейсі та десктопній версії.',
+        'Додано логотип як іконку вкладки браузера (favicon), іконку вікна десктопного застосунку та багаторозмірний ярлик NetworkMaster.ico для .exe файлу.',
+      ],
+      en: [
+        'Added the Network Master logo next to the app name in both the web and desktop interfaces.',
+        'Added the logo as the browser favicon, desktop window icon, and multi-resolution NetworkMaster.ico shortcut icon for the .exe file.',
+      ],
+    },
+  },
   {
     version: '1.0.5',
     date: '2026-12-26',

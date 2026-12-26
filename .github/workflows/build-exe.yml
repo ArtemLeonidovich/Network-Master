@@ -7,6 +7,7 @@ on:
       - master
     paths:
       - 'windows/NetworkMaster.cs'
+      - 'windows/NetworkMaster.ico'
       - 'src/constants.ts'
       - '.github/workflows/build-exe.yml'
     tags:
@@ -31,21 +32,23 @@ jobs:
           if ($content -match 'AppVersion\s*=\s*"([^"]+)"') {
             $ver = $Matches[1]
           } else {
-            $ver = "1.0.5"
+            $ver = "1.0.7"
           }
-          Write-Host "Detected version: v$ver"
+          $exeName = "NetworkMaster v$ver.exe"
+          Write-Host "Detected version: v$ver ($exeName)"
           "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "exe_name=$exeName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Compile NetworkMaster.exe
         shell: cmd
         run: |
-          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ /out:NetworkMaster.exe windows\NetworkMaster.cs /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ /win32icon:windows\NetworkMaster.ico /out:"${{ steps.meta.outputs.exe_name }}" windows\NetworkMaster.cs /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: NetworkMaster-Portable-Windows
-          path: NetworkMaster.exe
+          path: "${{ steps.meta.outputs.exe_name }}"
 
       - name: Publish NetworkMaster.exe release
         uses: softprops/action-gh-release@v2
@@ -53,5 +56,5 @@ jobs:
           tag_name: v${{ steps.meta.outputs.version }}
           name: Network Master v${{ steps.meta.outputs.version }}
           body: Portable Windows executable (no installation required). Developed by Artem Leonidovych.
-          files: NetworkMaster.exe
+          files: "${{ steps.meta.outputs.exe_name }}"
           make_latest: "true"

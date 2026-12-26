@@ -8,6 +8,8 @@ import {
   Package,
   Plus,
   Printer,
+  Radar,
+  Router,
   Share2,
   Trash2,
   Upload,
@@ -36,6 +38,8 @@ interface SidebarProps {
 const NAV_ICONS: Array<{ id: NavSection; icon: typeof Network }> = [
   { id: 'network', icon: Network },
   { id: 'printers', icon: Printer },
+  { id: 'devices', icon: Radar },
+  { id: 'router', icon: Router },
   { id: 'script', icon: FileCode2 },
   { id: 'topology', icon: Share2 },
   { id: 'guide', icon: BookOpen },
@@ -74,9 +78,16 @@ export function Sidebar({
   const content = (
     <div className="flex flex-col h-full bg-[#F4F7FA] dark:bg-[#171A21] border-r border-[#C5D2DF] dark:border-[#2A3F54]">
       <div className="h-16 px-5 flex items-center justify-between border-b border-[#C5D2DF] dark:border-[#2A3F54] shrink-0">
-        <span className="text-[15px] font-bold tracking-tight text-[#171A21] dark:text-white whitespace-nowrap shrink-0">
-          {APP_NAME}
-        </span>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <img
+            src="/assets/aistudio/Logo_54aff2ad.png"
+            alt="Network Master logo"
+            className="w-7 h-7 rounded-md shrink-0 object-contain"
+          />
+          <span className="text-[15px] font-bold tracking-tight text-[#171A21] dark:text-white whitespace-nowrap shrink-0">
+            {APP_NAME}
+          </span>
+        </div>
         <button
           type="button"
           onClick={onCloseMobile}

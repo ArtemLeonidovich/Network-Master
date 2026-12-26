@@ -33,6 +33,8 @@ import { generateScript } from './utils/scriptGenerators';
 import { Sidebar } from './components/Sidebar';
 import { NetworkView } from './components/NetworkView';
 import { PrintersView } from './components/PrintersView';
+import { DevicesAndSharesView } from './components/DevicesAndSharesView';
+import { RouterView } from './components/RouterView';
 import { ScriptView } from './components/ScriptView';
 import { TopologyView } from './components/TopologyView';
 import { GuideView } from './components/GuideView';
@@ -464,6 +466,30 @@ export default function App() {
               onChange={setPrinters}
               onDownload={downloadFile}
             />
+          )}
+
+          {section === 'devices' && (
+            <DevicesAndSharesView
+              lang={lang}
+              network={network}
+              targetOS={targetOS}
+              onDownload={downloadFile}
+              onAddPrinter={(p) => {
+                setPrinters((prev) => {
+                  if (prev.some((x) => x.host === p.host && x.port === p.port)) return prev;
+                  return [...prev, p];
+                });
+                showToast(
+                  lang === 'en'
+                    ? `Added printer "${p.name}"`
+                    : `Принтер «${p.name}» додано до списку`
+                );
+              }}
+            />
+          )}
+
+          {section === 'router' && (
+            <RouterView lang={lang} network={network} onDownload={downloadFile} />
           )}
 
           {section === 'script' && (

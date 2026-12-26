@@ -6,6 +6,8 @@ export const UI_TEXT = {
     nav: {
       network: 'Мережа',
       printers: 'Принтери',
+      devices: 'Пристрої та папки',
+      router: 'Роутер',
       script: 'Готовий скрипт',
       topology: 'Топологія і підмережа',
       guide: 'Інструкція',
@@ -47,6 +49,14 @@ export const UI_TEXT = {
       printers: {
         title: 'Мережеві принтери',
         subtitle: 'Додайте принтери або виявіть їх у мережі з автоматичним встановленням драйверів',
+      },
+      devices: {
+        title: 'Пристрої та мережеві папки',
+        subtitle: 'Виявлення всіх підключених пристроїв у локальній мережі та огляд доступних SMB-папок і файлів',
+      },
+      router: {
+        title: 'Налаштування роутера',
+        subtitle: 'Керування Wi-Fi, LAN/DHCP і безпекою роутера після введення логіну та паролю',
       },
       script: {
         title: 'Готовий скрипт автоналаштування',
@@ -206,13 +216,14 @@ export const UI_TEXT = {
     },
     // UpdatesAndExeView
     portableTitle: 'Portable Windows застосунок (без встановлення)',
-    portableHint: 'Завантаження виконуваного файлу NetworkMaster.exe для Windows 10/11 без інсталяції.',
-    downloadExeBtn: 'Завантажити NetworkMaster.exe',
+    portableHint: (exeName: string) =>
+      `Завантаження виконуваного файлу ${exeName} для Windows 10/11 без інсталяції.`,
+    downloadExeBtn: (exeName: string) => `Завантажити ${exeName}`,
     searchingExe: 'Підготовка файлу...',
     exeReadyFromRelease: (name: string, kb: string) =>
       `Завантажується виконуваний файл ${name} (${kb} КБ).`,
-    exeNotPublishedYet:
-      'Файл NetworkMaster.exe ще не опубліковано на сервері оновлень. Щойно реліз буде доступний, завантаження почнеться автоматично.',
+    exeNotPublishedYet: (exeName: string) =>
+      `Файл ${exeName} ще не опубліковано на сервері оновлень. Щойно реліз буде доступний, завантаження почнеться автоматично.`,
     updatesTitle: 'Оновлення програми',
     updatesHint: 'Автоматична перевірка наявності нової версії Network Master та пряме завантаження оновлення',
     checkUpdates: 'Перевірити оновлення',
@@ -242,6 +253,8 @@ export const UI_TEXT = {
     nav: {
       network: 'Network',
       printers: 'Printers',
+      devices: 'Devices & Shares',
+      router: 'Router',
       script: 'Generated Script',
       topology: 'Topology & Subnet',
       guide: 'Guide',
@@ -281,6 +294,14 @@ export const UI_TEXT = {
       printers: {
         title: 'Network Printers',
         subtitle: 'Add printers manually or discover them on the LAN with automatic driver installation',
+      },
+      devices: {
+        title: 'Devices & Network Shares',
+        subtitle: 'Discover all connected devices in the local network and browse accessible SMB folders and files',
+      },
+      router: {
+        title: 'Router Configuration',
+        subtitle: 'Configure Wi-Fi, LAN/DHCP, and security settings after entering the router login and password',
       },
       script: {
         title: 'Ready Automation Script',
@@ -435,13 +456,14 @@ export const UI_TEXT = {
       classWord: 'Class',
     },
     portableTitle: 'Portable Windows App (no install)',
-    portableHint: 'Download the standalone NetworkMaster.exe executable for Windows 10/11 without installation.',
-    downloadExeBtn: 'Download NetworkMaster.exe',
+    portableHint: (exeName: string) =>
+      `Download the standalone ${exeName} executable for Windows 10/11 without installation.`,
+    downloadExeBtn: (exeName: string) => `Download ${exeName}`,
     searchingExe: 'Preparing file...',
     exeReadyFromRelease: (name: string, kb: string) =>
       `Downloading executable ${name} (${kb} KB).`,
-    exeNotPublishedYet:
-      'NetworkMaster.exe has not been published on the update server yet. Once a binary release is available, it will download automatically.',
+    exeNotPublishedYet: (exeName: string) =>
+      `${exeName} has not been published on the update server yet. Once a binary release is available, it will download automatically.`,
     updatesTitle: 'Application Updates',
     updatesHint: 'Automatically check for new Network Master versions and download updates directly',
     checkUpdates: 'Check for updates',

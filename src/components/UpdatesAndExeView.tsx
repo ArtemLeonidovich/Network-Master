@@ -11,6 +11,7 @@ import {
   APP_NAME,
   APP_VERSION,
   CHANGELOG,
+  EXE_DOWNLOAD_FILENAME,
   UPDATE_CHECK_ENDPOINT,
   compareSemver,
 } from '../constants';
@@ -127,13 +128,38 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
     }
   }, [autoCheck, checkForUpdates]);
 
-  const triggerAssetDownload = (asset: ReleaseAsset) => {
-    const link = document.createElement('a');
-    link.href = asset.browser_download_url;
-    link.download = asset.name;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const resolveExeDownloadName = (asset: ReleaseAsset, versionOverride?: string): string => {
+    const cleanVer = (versionOverride || APP_VERSION).replace(/^v/i, '').trim();
+    if (cleanVer) {
+      return `${APP_NAME.replace(/\s+/g, '')} v${cleanVer}.exe`;
+    }
+    return asset.name || EXE_DOWNLOAD_FILENAME;
+  };
+
+  const triggerAssetDownload = async (asset: ReleaseAsset, versionOverride?: string) => {
+    const downloadName = resolveExeDownloadName(asset, versionOverride);
+    try {
+      const res = await fetch(asset.browser_download_url);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = downloadName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      return downloadName;
+    } catch {
+      const link = document.createElement('a');
+      link.href = asset.browser_download_url;
+      link.download = downloadName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      return downloadName;
+    }
   };
 
   const handleDownloadExe = async () => {
@@ -141,22 +167,24 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
     setDownloadingExe(true);
     try {
       let asset: ReleaseAsset | undefined;
+      let targetVersion: string | undefined;
       if (updateState.status === 'available' || updateState.status === 'up-to-date') {
         asset = updateState.exeAsset;
+        targetVersion = updateState.version;
       }
       if (!asset) {
         asset = await checkForUpdates();
       }
       if (asset) {
-        triggerAssetDownload(asset);
+        const finalName = await triggerAssetDownload(asset, targetVersion);
         setExeNotice({
           kind: 'success',
-          text: t.exeReadyFromRelease(asset.name, (asset.size / 1024).toFixed(0)),
+          text: t.exeReadyFromRelease(finalName, (asset.size / 1024).toFixed(0)),
         });
       } else {
         setExeNotice({
           kind: 'info',
-          text: t.exeNotPublishedYet,
+          text: t.exeNotPublishedYet(EXE_DOWNLOAD_FILENAME),
         });
       }
     } finally {
@@ -175,7 +203,7 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
               {t.portableTitle}
             </h2>
             <p className="mt-1 text-xs text-[#4F6070] dark:text-[#B8C7D4]">
-              {t.portableHint}
+              {t.portableHint(EXE_DOWNLOAD_FILENAME)}
             </p>
           </div>
           <span className="text-xs font-mono tabular-nums text-[#4F6070] dark:text-[#8F98A0] shrink-0">
@@ -191,7 +219,7 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
             className="steam-btn-green inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold rounded-lg transition-all disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
           >
             <Download className="w-4 h-4" />
-            {downloadingExe ? t.searchingExe : t.downloadExeBtn}
+            {downloadingExe ? t.searchingExe : t.downloadExeBtn(EXE_DOWNLOAD_FILENAME)}
           </button>
 
           {exeNotice && (
@@ -278,7 +306,7 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
               {updateState.exeAsset && (
                 <button
                   type="button"
-                  onClick={() => triggerAssetDownload(updateState.exeAsset!)}
+                  onClick={() => void triggerAssetDownload(updateState.exeAsset!, updateState.version)}
                   className="steam-btn-green inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
@@ -297,11 +325,11 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
                 {updateState.exeAsset && (
                   <button
                     type="button"
-                    onClick={() => triggerAssetDownload(updateState.exeAsset!)}
+                    onClick={() => void triggerAssetDownload(updateState.exeAsset!, updateState.version)}
                     className="steam-btn-green inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    {t.updateNow(updateState.exeAsset.name)}
+                    {t.updateNow(`${APP_NAME.replace(/\s+/g, '')} v${updateState.version}.exe`)}
                   </button>
                 )}
               </div>

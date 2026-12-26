@@ -1,5 +1,6 @@
 import { APP_AUTHOR, APP_NAME, APP_VERSION, UPDATE_CHECK_ENDPOINT } from '../constants';
 import { NetworkConfig, NetworkPrinter } from '../types';
+import { LOGO_ICO_BASE64, LOGO_PNG_BASE64 } from './logoAsset';
 
 function csEscape(str: string): string {
   return str
@@ -36,6 +37,7 @@ using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -77,6 +79,26 @@ namespace NetworkMasterPortable
         public string Gateway = "";
         public string Dns1 = "1.1.1.1";
         public string Dns2 = "8.8.8.8";
+    }
+
+    public class LanDeviceRow
+    {
+        public string Ip = "";
+        public string Mac = "-";
+        public string Hostname = "";
+        public string Ports = "";
+        public string DeviceType = "other";
+        public int LatencyMs = 0;
+        public bool HasSmb = false;
+        public bool IsPrinter = false;
+    }
+
+    public class ShareRow
+    {
+        public string Host = "";
+        public string Name = "";
+        public string Comment = "";
+        public string UncPath { get { return "\\\\" + Host + "\\" + Name; } }
     }
 
     public class CardPanel : Panel
@@ -460,6 +482,17 @@ namespace NetworkMasterPortable
         private const string AppVersion = "__APP_VERSION__";
         private const string AppAuthor = "__APP_AUTHOR__";
         private const string UpdateApi = "__UPDATE_API__";
+        private const string LogoBase64 = "__LOGO_BASE64__";
+        private const string IconIcoBase64 = "__ICON_ICO_BASE64__";
+        private Image appLogoImage;
+        private Icon appIconBig;
+        private Icon appIconSmall;
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        private const int WM_SETICON = 0x0080;
+        private const int ICON_SMALL = 0;
+        private const int ICON_BIG = 1;
 
         private bool darkMode = true;
         private bool isEn = false;
@@ -469,7 +502,12 @@ namespace NetworkMasterPortable
         private string scriptMode = "apply";
         private string printerProtoFilter = "all";
         private string latestExeUrl = "";
-        private string latestExeName = "NetworkMaster.exe";
+        private string latestExeName = "NetworkMaster v" + "__APP_VERSION__" + ".exe";
+        private bool routerUnlocked = false;
+        private string currentShareRoot = "";
+        private string currentBrowsePath = "";
+        private List<LanDeviceRow> lanDevices = new List<LanDeviceRow>();
+        private List<ShareRow> lanShares = new List<ShareRow>();
 
         private List<PrinterEntry> printers = new List<PrinterEntry>
         {
@@ -495,7 +533,22 @@ __HOSTS_INIT__
         private Button btnProfSave, btnProfDel;
 
         // View panels
-        private Panel pnlNetwork, pnlPrinters, pnlScript, pnlTopology, pnlGuide, pnlUpdates;
+        private Panel pnlNetwork, pnlPrinters, pnlDevices, pnlRouter, pnlScript, pnlTopology, pnlGuide, pnlUpdates;
+
+        // Devices & Shares controls
+        private TextBox txtScanPrefix, txtShareHost, txtCurrentPath, txtDevStatus;
+        private DataGridView gridDevices, gridFiles;
+        private ListBox lstShares;
+        private Button btnScanLan, btnListShares, btnBrowseUp, btnOpenExplorer, btnCopyUnc, btnDevAddPrinter, btnDevOpenWeb;
+
+        // Router controls (credentials held in memory only)
+        private TextBox txtRouterIp, txtRouterPort, txtRouterLogin, txtRouterPass, txtRouterScript;
+        private ComboBox cmbRouterVendor, cmbRouterProto, cmbRouterSec;
+        private TextBox txtRwSsid24, txtRwSsid5, txtRwWifiPass, txtRwLanIp, txtRwLanMask, txtRwDhcpStart, txtRwDhcpEnd, txtRwDns1, txtRwDns2;
+        private CheckBox chkRwDhcp, chkRwUpnp, chkRwRemote, chkRwHideSsid, chkRwIncludePass;
+        private Button btnRouterUnlock, btnRouterLock, btnRouterTest, btnRouterWeb, btnRouterCopy, btnRouterSave;
+        private Label lblRouterStatus;
+        private Panel pnlRouterLockedBody;
 
         // Network controls
         private TextBox txtAdapter, txtWorkgroup, txtIp, txtMask, txtGw, txtDns1, txtDns2, txtNetLog;
@@ -544,15 +597,20 @@ __HOSTS_INIT__
         {
             DoubleBuffered = true;
             Text = AppName + " v" + AppVersion;
+            ShowIcon = true;
+            ShowInTaskbar = true;
             Size = new Size(1220, 790);
             MinimumSize = new Size(1020, 680);
             StartPosition = FormStartPosition.CenterScreen;
             Font = new Font("Segoe UI", 9.2f);
 
+            LoadAppLogo();
             LoadProfiles();
             BuildShell();
             BuildNetworkView();
             BuildPrintersView();
+            BuildDevicesView();
+            BuildRouterView();
             BuildScriptView();
             BuildTopologyView();
             BuildGuideView();
@@ -565,8 +623,21 @@ __HOSTS_INIT__
             RefreshPrintersGrid();
             RefreshTopology();
             RefreshScript();
+            RefreshRouterScript();
             AppendLog(AppName + " v" + AppVersion + " — " + AppAuthor);
             DetectActiveNetwork(true);
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            ApplyWindowIcons();
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            ApplyWindowIcons();
         }
 
         private void ComputeThemeColors()
@@ -641,20 +712,11 @@ __HOSTS_INIT__
             logoBox.Paint += (s, e) =>
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                using (GraphicsPath p = CardPanel.RoundedRect(new Rectangle(0, 0, 33, 33), 8))
-                using (LinearGradientBrush br = new LinearGradientBrush(new Rectangle(0, 0, 34, 34), Color.FromArgb(26, 159, 255), Color.FromArgb(0, 102, 204), 45f))
+                e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                e.Graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                if (appLogoImage != null)
                 {
-                    e.Graphics.FillPath(br, p);
-                }
-                using (Pen wp = new Pen(Color.White, 1.8f))
-                using (SolidBrush wb = new SolidBrush(Color.White))
-                {
-                    e.Graphics.DrawLine(wp, 17, 9, 10, 23);
-                    e.Graphics.DrawLine(wp, 17, 9, 24, 23);
-                    e.Graphics.DrawLine(wp, 10, 23, 24, 23);
-                    e.Graphics.FillEllipse(wb, 14, 6, 6, 6);
-                    e.Graphics.FillEllipse(wb, 7, 20, 6, 6);
-                    e.Graphics.FillEllipse(wb, 21, 20, 6, 6);
+                    e.Graphics.DrawImage(appLogoImage, new Rectangle(0, 0, 34, 34));
                 }
             };
             sidebar.Controls.Add(logoBox);
@@ -664,39 +726,39 @@ __HOSTS_INIT__
             Label lblAuthorSide = new Label { Text = AppAuthor, Font = new Font("Segoe UI", 7.4f), Location = new Point(18, 58), AutoSize = true, Tag = "muted" };
             sidebar.Controls.AddRange(new Control[] { lblBrand, lblBrandSub, lblAuthorSide });
 
-            string[] keys = new string[] { "network", "printers", "script", "topology", "guide", "updates" };
-            int ny = 92;
+            string[] keys = new string[] { "network", "printers", "devices", "router", "script", "topology", "guide", "updates" };
+            int ny = 84;
             foreach (string k in keys)
             {
                 string key = k;
                 Button nb = new Button
                 {
                     Location = new Point(12, ny),
-                    Size = new Size(228, 38),
+                    Size = new Size(228, 33),
                     FlatStyle = FlatStyle.Flat,
                     TextAlign = ContentAlignment.MiddleLeft,
                     Padding = new Padding(12, 0, 8, 0),
-                    Font = new Font("Segoe UI", 9.3f, FontStyle.Bold),
+                    Font = new Font("Segoe UI", 9f, FontStyle.Bold),
                     Cursor = Cursors.Hand
                 };
                 nb.FlatAppearance.BorderSize = 0;
                 nb.Click += (s, e) => SwitchSection(key);
                 sidebar.Controls.Add(nb);
                 navButtons[key] = nb;
-                ny += 42;
+                ny += 35;
             }
 
             // Saved profiles area at bottom
-            lblProfilesTitle = new Label { Location = new Point(18, 370), AutoSize = true, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Tag = "muted" };
-            btnProfSave = new Button { Location = new Point(14, 394), Size = new Size(110, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f) };
+            lblProfilesTitle = new Label { Location = new Point(18, 378), AutoSize = true, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Tag = "muted" };
+            btnProfSave = new Button { Location = new Point(14, 400), Size = new Size(110, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f) };
             btnProfSave.Click += (s, e) => SaveCurrentProfile();
-            btnProfDel = new Button { Location = new Point(128, 394), Size = new Size(110, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f) };
+            btnProfDel = new Button { Location = new Point(128, 400), Size = new Size(110, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f) };
             btnProfDel.Click += (s, e) => DeleteSelectedProfile();
 
             lstProfiles = new ListBox
             {
-                Location = new Point(14, 428),
-                Size = new Size(224, 150),
+                Location = new Point(14, 434),
+                Size = new Size(224, 146),
                 BorderStyle = BorderStyle.FixedSingle,
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left,
                 Font = new Font("Segoe UI", 8.6f)
@@ -1090,6 +1152,248 @@ __HOSTS_INIT__
             pnlPrinters.Controls.AddRange(new Control[] { btnInstallPrinters, btnDefaultPrinter, btnEditPrinter, btnDelPrinter });
         }
 
+        private void BuildDevicesView()
+        {
+            pnlDevices = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+            contentHost.Controls.Add(pnlDevices);
+
+            // Top scanner toolbar card
+            CardPanel scanCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 62), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            Label lPref = MakeFieldLabel("Subnet (/24):", 16, 22);
+            string defPref = "192.168.1";
+            string[] ipOct = txtIp.Text.Split('.');
+            if (ipOct.Length == 4) defPref = ipOct[0] + "." + ipOct[1] + "." + ipOct[2];
+            txtScanPrefix = MakeInput(defPref, 98, 18, 120);
+            btnScanLan = new Button { Location = new Point(228, 15), Size = new Size(176, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.6f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnScanLan.FlatAppearance.BorderSize = 0;
+            btnScanLan.Click += async (s, e) => await ScanLanDevicesAsync();
+
+            btnDevAddPrinter = new Button { Location = new Point(414, 15), Size = new Size(140, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnDevAddPrinter.Click += (s, e) => AddSelectedDeviceAsPrinter();
+
+            btnDevOpenWeb = new Button { Location = new Point(562, 15), Size = new Size(110, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnDevOpenWeb.Click += (s, e) => OpenSelectedDeviceWeb();
+
+            txtDevStatus = new TextBox { Location = new Point(682, 19), Size = new Size(188, 24), ReadOnly = true, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8f), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            scanCard.Controls.AddRange(new Control[] { lPref, txtScanPrefix, btnScanLan, btnDevAddPrinter, btnDevOpenWeb, txtDevStatus });
+            pnlDevices.Controls.Add(scanCard);
+
+            // Connected LAN devices grid
+            gridDevices = new DataGridView
+            {
+                Location = new Point(4, 76),
+                Size = new Size(884, 196),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                ReadOnly = true,
+                RowHeadersVisible = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                MultiSelect = false,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                BorderStyle = BorderStyle.FixedSingle,
+                EnableHeadersVisualStyles = false
+            };
+            gridDevices.Columns.Add(new DataGridViewTextBoxColumn { Name = "Ip", HeaderText = "IP", FillWeight = 20 });
+            gridDevices.Columns.Add(new DataGridViewTextBoxColumn { Name = "Host", HeaderText = "Hostname", FillWeight = 28 });
+            gridDevices.Columns.Add(new DataGridViewTextBoxColumn { Name = "Mac", HeaderText = "MAC", FillWeight = 22 });
+            gridDevices.Columns.Add(new DataGridViewTextBoxColumn { Name = "Type", HeaderText = "Type", FillWeight = 16 });
+            gridDevices.Columns.Add(new DataGridViewTextBoxColumn { Name = "Ports", HeaderText = "Open Ports", FillWeight = 24 });
+            gridDevices.Columns.Add(new DataGridViewTextBoxColumn { Name = "Ping", HeaderText = "ms", FillWeight = 10 });
+            gridDevices.SelectionChanged += (s, e) =>
+            {
+                if (gridDevices.SelectedRows.Count > 0)
+                {
+                    LanDeviceRow row = gridDevices.SelectedRows[0].Tag as LanDeviceRow;
+                    if (row != null) txtShareHost.Text = row.Ip;
+                }
+            };
+            gridDevices.DoubleClick += async (s, e) => await ScanHostSharesAsync(txtShareHost.Text.Trim());
+            pnlDevices.Controls.Add(gridDevices);
+
+            // Network Shares & File Browser card
+            CardPanel shareBar = new CardPanel { Location = new Point(4, 282), Size = new Size(884, 48), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            Label lSh = MakeFieldLabel("Host / IP:", 16, 15);
+            txtShareHost = MakeInput(txtGw.Text.Trim(), 78, 11, 148);
+            btnListShares = new Button { Location = new Point(236, 9), Size = new Size(160, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnListShares.FlatAppearance.BorderSize = 0;
+            btnListShares.Click += async (s, e) => await ScanHostSharesAsync(txtShareHost.Text.Trim());
+            btnBrowseUp = MakeMiniBtn("..", 406, 10, 44);
+            btnBrowseUp.Click += (s, e) => BrowseShareUp();
+            txtCurrentPath = MakeInput("", 456, 11, 224);
+            txtCurrentPath.ReadOnly = true;
+            btnOpenExplorer = new Button { Location = new Point(688, 9), Size = new Size(106, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnOpenExplorer.Click += (s, e) => OpenCurrentPathInExplorer();
+            btnCopyUnc = new Button { Location = new Point(800, 9), Size = new Size(74, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnCopyUnc.Click += (s, e) => { if (!string.IsNullOrEmpty(txtCurrentPath.Text)) Clipboard.SetText(txtCurrentPath.Text); };
+            shareBar.Controls.AddRange(new Control[] { lSh, txtShareHost, btnListShares, btnBrowseUp, txtCurrentPath, btnOpenExplorer, btnCopyUnc });
+            pnlDevices.Controls.Add(shareBar);
+
+            // Split view: accessible shares list + live file browser grid
+            lstShares = new ListBox
+            {
+                Location = new Point(4, 338),
+                Size = new Size(256, 238),
+                BorderStyle = BorderStyle.FixedSingle,
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left,
+                Font = new Font("Consolas", 8.8f)
+            };
+            lstShares.SelectedIndexChanged += (s, e) =>
+            {
+                if (lstShares.SelectedIndex >= 0 && lstShares.SelectedIndex < lanShares.Count)
+                {
+                    ShareRow sr = lanShares[lstShares.SelectedIndex];
+                    currentShareRoot = sr.UncPath;
+                    ListUncDirectory(sr.UncPath);
+                }
+            };
+            pnlDevices.Controls.Add(lstShares);
+
+            gridFiles = new DataGridView
+            {
+                Location = new Point(268, 338),
+                Size = new Size(620, 238),
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                ReadOnly = true,
+                RowHeadersVisible = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                MultiSelect = false,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                BorderStyle = BorderStyle.FixedSingle,
+                EnableHeadersVisualStyles = false
+            };
+            gridFiles.Columns.Add(new DataGridViewTextBoxColumn { Name = "Name", HeaderText = "Name", FillWeight = 46 });
+            gridFiles.Columns.Add(new DataGridViewTextBoxColumn { Name = "Size", HeaderText = "Size", FillWeight = 20 });
+            gridFiles.Columns.Add(new DataGridViewTextBoxColumn { Name = "Modified", HeaderText = "Modified", FillWeight = 28 });
+            gridFiles.DoubleClick += (s, e) => OpenSelectedFileOrFolder();
+            pnlDevices.Controls.Add(gridFiles);
+        }
+
+        private void BuildRouterView()
+        {
+            pnlRouter = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+            contentHost.Controls.Add(pnlRouter);
+
+            // Credential Gate Card (Router settings remain locked until login & password entered)
+            CardPanel authCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 128), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            Label lAuthTitle = new Label { Text = "Router Authentication (in-memory only)", Location = new Point(18, 12), AutoSize = true, Font = new Font("Segoe UI", 10f, FontStyle.Bold), Tag = "title" };
+            authCard.Controls.Add(lAuthTitle);
+
+            authCard.Controls.Add(MakeFieldLabel("Router IP", 18, 38));
+            txtRouterIp = MakeInput(string.IsNullOrEmpty(txtGw.Text) ? "192.168.1.1" : txtGw.Text.Trim(), 18, 56, 152);
+            authCard.Controls.Add(MakeFieldLabel("Protocol", 180, 38));
+            cmbRouterProto = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(180, 56), Size = new Size(80, 26) };
+            cmbRouterProto.Items.AddRange(new object[] { "http", "https" });
+            cmbRouterProto.SelectedIndex = 0;
+            cmbRouterProto.SelectedIndexChanged += (s, e) => { txtRouterPort.Text = cmbRouterProto.SelectedItem.ToString() == "https" ? "443" : "80"; RefreshRouterScript(); };
+            authCard.Controls.Add(MakeFieldLabel("Port", 268, 38));
+            txtRouterPort = MakeInput("80", 268, 56, 62);
+            authCard.Controls.Add(MakeFieldLabel("Firmware", 340, 38));
+            cmbRouterVendor = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(340, 56), Size = new Size(138, 26) };
+            cmbRouterVendor.Items.AddRange(new object[] { "openwrt", "mikrotik", "tplink", "asus", "keenetic" });
+            cmbRouterVendor.SelectedIndex = 0;
+            cmbRouterVendor.SelectedIndexChanged += (s, e) => RefreshRouterScript();
+
+            authCard.Controls.Add(MakeFieldLabel("Login", 490, 38));
+            txtRouterLogin = MakeInput("", 490, 56, 152);
+            authCard.Controls.Add(MakeFieldLabel("Password", 652, 38));
+            txtRouterPass = MakeInput("", 652, 56, 168);
+            txtRouterPass.UseSystemPasswordChar = true;
+
+            btnRouterUnlock = new Button { Location = new Point(18, 88), Size = new Size(188, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnRouterUnlock.FlatAppearance.BorderSize = 0;
+            btnRouterUnlock.Click += (s, e) => UnlockRouterSettings();
+
+            btnRouterLock = new Button { Location = new Point(214, 88), Size = new Size(158, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand, Enabled = false };
+            btnRouterLock.Click += (s, e) => LockRouterSettings();
+
+            btnRouterTest = new Button { Location = new Point(380, 88), Size = new Size(146, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.4f, FontStyle.Bold), Cursor = Cursors.Hand, Enabled = false };
+            btnRouterTest.Click += async (s, e) => await TestRouterAuthAsync();
+
+            btnRouterWeb = new Button { Location = new Point(534, 88), Size = new Size(132, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.4f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnRouterWeb.Click += (s, e) => OpenRouterWebAdmin();
+
+            lblRouterStatus = new Label { Location = new Point(676, 94), Size = new Size(196, 22), Font = new Font("Segoe UI", 8.2f), Tag = "accent" };
+
+            authCard.Controls.AddRange(new Control[] { txtRouterIp, cmbRouterProto, txtRouterPort, cmbRouterVendor, txtRouterLogin, txtRouterPass, btnRouterUnlock, btnRouterLock, btnRouterTest, btnRouterWeb, lblRouterStatus });
+            pnlRouter.Controls.Add(authCard);
+
+            // Locked settings container
+            pnlRouterLockedBody = new Panel { Location = new Point(4, 140), Size = new Size(884, 436), Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right, Enabled = false };
+            pnlRouter.Controls.Add(pnlRouterLockedBody);
+
+            CardPanel cfgCard = new CardPanel { Location = new Point(0, 0), Size = new Size(884, 212), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            Label lCfg = new Label { Text = "Wi-Fi, LAN, DHCP & Security", Location = new Point(18, 12), AutoSize = true, Font = new Font("Segoe UI", 10f, FontStyle.Bold), Tag = "title" };
+            cfgCard.Controls.Add(lCfg);
+
+            cfgCard.Controls.Add(MakeFieldLabel("SSID 2.4 GHz", 18, 38));
+            txtRwSsid24 = MakeInput("Office-WiFi-2.4G", 18, 56, 196);
+            cfgCard.Controls.Add(MakeFieldLabel("SSID 5 GHz", 226, 38));
+            txtRwSsid5 = MakeInput("Office-WiFi-5G", 226, 56, 196);
+            cfgCard.Controls.Add(MakeFieldLabel("Security", 434, 38));
+            cmbRouterSec = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(434, 56), Size = new Size(146, 26) };
+            cmbRouterSec.Items.AddRange(new object[] { "WPA2+WPA3", "WPA3-SAE", "WPA2-PSK" });
+            cmbRouterSec.SelectedIndex = 0;
+            cfgCard.Controls.Add(MakeFieldLabel("New Wi-Fi Password", 592, 38));
+            txtRwWifiPass = MakeInput("", 592, 56, 268);
+            txtRwWifiPass.UseSystemPasswordChar = true;
+
+            cfgCard.Controls.Add(MakeFieldLabel("LAN IP", 18, 92));
+            txtRwLanIp = MakeInput("192.168.1.1", 18, 110, 146);
+            cfgCard.Controls.Add(MakeFieldLabel("LAN Mask", 176, 92));
+            txtRwLanMask = MakeInput("255.255.255.0", 176, 110, 146);
+            cfgCard.Controls.Add(MakeFieldLabel("DHCP Start", 334, 92));
+            txtRwDhcpStart = MakeInput("192.168.1.100", 334, 110, 132);
+            cfgCard.Controls.Add(MakeFieldLabel("DHCP End", 478, 92));
+            txtRwDhcpEnd = MakeInput("192.168.1.220", 478, 110, 132);
+            cfgCard.Controls.Add(MakeFieldLabel("DNS 1", 622, 92));
+            txtRwDns1 = MakeInput("1.1.1.1", 622, 110, 114);
+            cfgCard.Controls.Add(MakeFieldLabel("DNS 2", 746, 92));
+            txtRwDns2 = MakeInput("8.8.8.8", 746, 110, 114);
+
+            chkRwDhcp = new CheckBox { Location = new Point(18, 148), AutoSize = true, Checked = true, Text = "Enable DHCP" };
+            chkRwUpnp = new CheckBox { Location = new Point(160, 148), AutoSize = true, Checked = false, Text = "Enable UPnP" };
+            chkRwRemote = new CheckBox { Location = new Point(296, 148), AutoSize = true, Checked = false, Text = "Allow remote admin" };
+            chkRwHideSsid = new CheckBox { Location = new Point(470, 148), AutoSize = true, Checked = false, Text = "Hide SSID" };
+            chkRwIncludePass = new CheckBox { Location = new Point(18, 178), AutoSize = true, Checked = false, Text = "Include passwords when copying/saving script" };
+
+            EventHandler rwChanged = (s, e) => RefreshRouterScript();
+            txtRwSsid24.TextChanged += rwChanged; txtRwSsid5.TextChanged += rwChanged; txtRwWifiPass.TextChanged += rwChanged;
+            txtRwLanIp.TextChanged += rwChanged; txtRwLanMask.TextChanged += rwChanged;
+            txtRwDhcpStart.TextChanged += rwChanged; txtRwDhcpEnd.TextChanged += rwChanged;
+            txtRwDns1.TextChanged += rwChanged; txtRwDns2.TextChanged += rwChanged;
+            cmbRouterSec.SelectedIndexChanged += rwChanged;
+            chkRwDhcp.CheckedChanged += rwChanged; chkRwUpnp.CheckedChanged += rwChanged;
+            chkRwRemote.CheckedChanged += rwChanged; chkRwHideSsid.CheckedChanged += rwChanged;
+
+            cfgCard.Controls.AddRange(new Control[] { txtRwSsid24, txtRwSsid5, cmbRouterSec, txtRwWifiPass, txtRwLanIp, txtRwLanMask, txtRwDhcpStart, txtRwDhcpEnd, txtRwDns1, txtRwDns2, chkRwDhcp, chkRwUpnp, chkRwRemote, chkRwHideSsid, chkRwIncludePass });
+            pnlRouterLockedBody.Controls.Add(cfgCard);
+
+            btnRouterCopy = new Button { Location = new Point(0, 222), Size = new Size(140, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnRouterCopy.Click += (s, e) => { Clipboard.SetText(BuildRouterScriptText(chkRwIncludePass.Checked)); };
+            btnRouterSave = new Button { Location = new Point(150, 222), Size = new Size(160, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnRouterSave.FlatAppearance.BorderSize = 0;
+            btnRouterSave.Click += (s, e) => SaveRouterScript();
+
+            txtRouterScript = new TextBox
+            {
+                Location = new Point(0, 262),
+                Size = new Size(884, 168),
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Both,
+                WordWrap = false,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Consolas", 8.8f),
+                BackColor = Color.FromArgb(16, 24, 34),
+                ForeColor = Color.FromArgb(209, 224, 238),
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
+            };
+            pnlRouterLockedBody.Controls.AddRange(new Control[] { btnRouterCopy, btnRouterSave, txtRouterScript });
+        }
+
         private void BuildScriptView()
         {
             pnlScript = new Panel { Dock = DockStyle.Fill };
@@ -1194,7 +1498,7 @@ __HOSTS_INIT__
                 }
                 else
                 {
-                    lblExeNotice.Text = isEn ? "No newer EXE release published yet." : "Новий реліз NetworkMaster.exe ще не опубліковано на сервері оновлень.";
+                    lblExeNotice.Text = isEn ? "No newer EXE release published yet." : "Новий реліз " + latestExeName + " ще не опубліковано на сервері оновлень.";
                 }
             };
             lblExeNotice = new Label { Location = new Point(20, 94), AutoSize = true, Font = new Font("Segoe UI", 8.5f), Tag = "muted" };
@@ -1251,6 +1555,8 @@ __HOSTS_INIT__
             activeSection = key;
             pnlNetwork.Visible = key == "network";
             pnlPrinters.Visible = key == "printers";
+            pnlDevices.Visible = key == "devices";
+            pnlRouter.Visible = key == "router";
             pnlScript.Visible = key == "script";
             pnlTopology.Visible = key == "topology";
             pnlGuide.Visible = key == "guide";
@@ -1259,6 +1565,7 @@ __HOSTS_INIT__
             RefreshHeaderMeta();
             if (key == "script") RefreshScript();
             if (key == "topology") RefreshTopology();
+            if (key == "router") RefreshRouterScript();
         }
 
         private void ApplyTheme()
@@ -1311,18 +1618,38 @@ __HOSTS_INIT__
             btnDownloadExe.BackColor = cGreen; btnDownloadExe.ForeColor = Color.White;
             btnCheckUpdates.BackColor = cPrimary; btnCheckUpdates.ForeColor = Color.White;
 
-            // Grid theme
-            gridPrinters.BackgroundColor = cInput;
-            gridPrinters.GridColor = cCardBorder;
-            gridPrinters.ColumnHeadersDefaultCellStyle.BackColor = cChrome;
-            gridPrinters.ColumnHeadersDefaultCellStyle.ForeColor = cTextMuted;
-            gridPrinters.DefaultCellStyle.BackColor = cCard;
-            gridPrinters.DefaultCellStyle.ForeColor = cText;
-            gridPrinters.DefaultCellStyle.SelectionBackColor = cPrimary;
-            gridPrinters.DefaultCellStyle.SelectionForeColor = Color.White;
+            // Grid themes
+            DataGridView[] grids = new DataGridView[] { gridPrinters, gridDevices, gridFiles };
+            foreach (var g in grids)
+            {
+                if (g == null) continue;
+                g.BackgroundColor = cInput;
+                g.GridColor = cCardBorder;
+                g.ColumnHeadersDefaultCellStyle.BackColor = cChrome;
+                g.ColumnHeadersDefaultCellStyle.ForeColor = cTextMuted;
+                g.DefaultCellStyle.BackColor = cCard;
+                g.DefaultCellStyle.ForeColor = cText;
+                g.DefaultCellStyle.SelectionBackColor = cPrimary;
+                g.DefaultCellStyle.SelectionForeColor = Color.White;
+            }
+            if (lstShares != null) { lstShares.BackColor = cInput; lstShares.ForeColor = cText; }
+            btnScanLan.BackColor = cPrimary; btnScanLan.ForeColor = Color.White;
+            btnListShares.BackColor = cGreen; btnListShares.ForeColor = Color.White;
+            btnDevAddPrinter.BackColor = cCard; btnDevAddPrinter.ForeColor = cText; btnDevAddPrinter.FlatAppearance.BorderColor = cCardBorder;
+            btnDevOpenWeb.BackColor = cCard; btnDevOpenWeb.ForeColor = cAccent; btnDevOpenWeb.FlatAppearance.BorderColor = cCardBorder;
+            btnOpenExplorer.BackColor = cCard; btnOpenExplorer.ForeColor = cText; btnOpenExplorer.FlatAppearance.BorderColor = cCardBorder;
+            btnCopyUnc.BackColor = cCard; btnCopyUnc.ForeColor = cText; btnCopyUnc.FlatAppearance.BorderColor = cCardBorder;
+            btnRouterUnlock.BackColor = cPrimary; btnRouterUnlock.ForeColor = Color.White;
+            btnRouterLock.BackColor = cCard; btnRouterLock.ForeColor = Color.FromArgb(248, 113, 113); btnRouterLock.FlatAppearance.BorderColor = cCardBorder;
+            btnRouterTest.BackColor = cCard; btnRouterTest.ForeColor = cAccent; btnRouterTest.FlatAppearance.BorderColor = cCardBorder;
+            btnRouterWeb.BackColor = cCard; btnRouterWeb.ForeColor = cAccent; btnRouterWeb.FlatAppearance.BorderColor = cCardBorder;
+            btnRouterCopy.BackColor = cCard; btnRouterCopy.ForeColor = cText; btnRouterCopy.FlatAppearance.BorderColor = cCardBorder;
+            btnRouterSave.BackColor = cGreen; btnRouterSave.ForeColor = Color.White;
 
             txtScriptPreview.BackColor = Color.FromArgb(16, 24, 34);
             txtScriptPreview.ForeColor = Color.FromArgb(209, 224, 238);
+            txtRouterScript.BackColor = Color.FromArgb(16, 24, 34);
+            txtRouterScript.ForeColor = Color.FromArgb(209, 224, 238);
             txtGuideBody.BackColor = cCard; txtGuideBody.ForeColor = cText;
             txtChangelog.BackColor = cInput; txtChangelog.ForeColor = cText;
             txtNetLog.BackColor = cInput; txtNetLog.ForeColor = cText;
@@ -1344,7 +1671,7 @@ __HOSTS_INIT__
                     cp.BorderColor = cCardBorder;
                     cp.Invalidate();
                 }
-                else if (c is TextBox && c != txtScriptPreview)
+                else if (c is TextBox && c != txtScriptPreview && c != txtRouterScript)
                 {
                     c.BackColor = cInput;
                     c.ForeColor = cText;
@@ -1422,10 +1749,27 @@ __HOSTS_INIT__
             foreach (var p in printers) if (p.Enabled) activeP++;
             navButtons["network"].Text = isEn ? "Network" : "Мережа";
             navButtons["printers"].Text = (isEn ? "Printers" : "Принтери") + "   (" + activeP + "/" + printers.Count + ")";
+            navButtons["devices"].Text = isEn ? "Devices & Shares" : "Пристрої та папки";
+            navButtons["router"].Text = isEn ? "Router" : "Роутер";
             navButtons["script"].Text = isEn ? "Generated Script" : "Готовий скрипт";
             navButtons["topology"].Text = isEn ? "Topology & Subnet" : "Топологія і підмережа";
             navButtons["guide"].Text = isEn ? "Guide" : "Інструкція";
             navButtons["updates"].Text = isEn ? "Updates & EXE" : "Оновлення та EXE";
+
+            btnScanLan.Text = isEn ? "Scan all LAN devices" : "Сканувати мережу";
+            btnDevAddPrinter.Text = isEn ? "+ Add as printer" : "+ Як принтер";
+            btnDevOpenWeb.Text = isEn ? "Open Web" : "Веб-інтерфейс";
+            btnListShares.Text = isEn ? "Find shared folders" : "Знайти папки";
+            btnOpenExplorer.Text = isEn ? "Open Explorer" : "У Провіднику";
+            btnCopyUnc.Text = isEn ? "Copy" : "Копія";
+
+            btnRouterUnlock.Text = isEn ? "Unlock router settings" : "Розблокувати роутер";
+            btnRouterLock.Text = isEn ? "Lock & clear" : "Заблокувати і очистити";
+            btnRouterTest.Text = isEn ? "Test auth" : "Перевірити доступ";
+            btnRouterWeb.Text = isEn ? "Open Web Admin" : "Веб-панель";
+            btnRouterCopy.Text = isEn ? "Copy script" : "Копіювати";
+            btnRouterSave.Text = isEn ? "Save script" : "Зберегти скрипт";
+            chkRwIncludePass.Text = isEn ? "Include passwords when copying/saving" : "Включити паролі при копіюванні/збереженні";
 
             lblProfilesTitle.Text = isEn ? "SAVED PROFILES" : "ЗБЕРЕЖЕНІ ПРОФІЛІ";
             btnProfSave.Text = isEn ? "Save" : "Зберегти";
@@ -1462,14 +1806,14 @@ __HOSTS_INIT__
             btnScrSave.Text = isEn ? "Save" : "Зберегти";
             btnScrRun.Text = isEn ? "Run now" : "Запустити";
 
-            btnDownloadExe.Text = isEn ? "Download NetworkMaster.exe" : "Завантажити NetworkMaster.exe";
+            btnDownloadExe.Text = (isEn ? "Download " : "Завантажити ") + "NetworkMaster v" + AppVersion + ".exe";
             btnCheckUpdates.Text = isEn ? "Check for updates" : "Перевірити оновлення";
             chkAutoCheck.Text = isEn ? "Auto-check for updates on launch" : "Автоперевірка оновлень при відкритті";
             lblUpdateStatus.Text = isEn ? "Current version: v" + AppVersion + " · Every change bumps +0.0.1" : "Поточна версія: v" + AppVersion + " · Кожна зміна +0.0.1";
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Full desktop UI parity with web preview (sidebar, 6 sections, Dark/Light themes, UA/EN flags, topology diagram, subnet calculator, saved profiles).\r\nv1.0.4 — LAN auto-detection & complete automatic printer permissions setup.\r\nv1.0.3 — Ukrainian / English flag switcher.\r\nv1.0.2 — Network printer discovery & Windows Update driver installation.\r\nv1.0.1 — Network Master rebrand & Dark theme."
-                : "v" + AppVersion + " — Повна відповідність десктопного інтерфейсу попередньому перегляду (бічна панель, 6 розділів, теми Dark/Світла, прапорці UA/EN, топологія, калькулятор підмережі, профілі).\r\nv1.0.4 — Автовиявлення локальної мережі та повне автоналаштування дозволів для принтерів.\r\nv1.0.3 — Перемикач мови з прапорцями UA / EN.\r\nv1.0.2 — Виявлення мережевих принтерів і драйвери з Windows Update.\r\nv1.0.1 — Перейменування в Network Master і темна тема.";
+                ? "v" + AppVersion + " — Fixed Windows taskbar icon (multi-size 16..256 DIB ICO + WM_SETICON + AppUserModelID), versioned EXE name, live LAN device scanner, live SMB shared folder & file browser, and credential-gated Router settings.\r\nv1.0.6 — Added Network Master logo and EXE icon.\r\nv1.0.5 — Full desktop UI parity with web preview.\r\nv1.0.4 — LAN auto-detection & complete automatic printer permissions setup.\r\nv1.0.3 — Ukrainian / English flag switcher.\r\nv1.0.2 — Network printer discovery & Windows Update driver installation."
+                : "v" + AppVersion + " — Виправлено іконку на панелі задач, додано версію в назву EXE (NetworkMaster v" + AppVersion + ".exe), живе сканування пристроїв LAN, огляд мережевих папок і файлів та налаштування роутера за логіном/паролем.\r\nv1.0.6 — Додано логотип Network Master та іконку EXE.\r\nv1.0.5 — Повна відповідність десктопного інтерфейсу веб-попередньому перегляду.\r\nv1.0.4 — Автовиявлення локальної мережі та повне автоналаштування дозволів для принтерів.\r\nv1.0.3 — Перемикач мови з прапорцями UA / EN.\r\nv1.0.2 — Виявлення мережевих принтерів і драйвери з Windows Update.";
 
             RefreshHeaderMeta();
             RefreshGuide();
@@ -1482,10 +1826,12 @@ __HOSTS_INIT__
             string sub = "";
             if (activeSection == "network") sub = isEn ? "Configure IPv4, DNS, auto-detection, and automatic printer permissions" : "Вкажіть параметри IPv4, DNS, автовиявлення та дозволи для принтерів";
             else if (activeSection == "printers") sub = isEn ? "Add printers manually or discover them on the LAN with Windows Update drivers" : "Додайте принтери вручну або виявіть їх у мережі з драйверами Windows Update";
+            else if (activeSection == "devices") sub = isEn ? "Scan all connected LAN devices and browse accessible shared folders and files natively" : "Виявлення всіх пристроїв локальної мережі та живий огляд доступних SMB-папок і файлів";
+            else if (activeSection == "router") sub = isEn ? "Configure Wi-Fi, LAN/DHCP, and security options after entering router credentials" : "Керування Wi-Fi, LAN/DHCP і безпекою роутера після введення логіну та паролю";
             else if (activeSection == "script") sub = isEn ? "Copy, save, or execute the automation script directly" : "Скопіюйте, збережіть або запустіть згенерований скрипт";
             else if (activeSection == "topology") sub = isEn ? "Visual network diagram and IPv4 subnet calculator" : "Візуальна схема локальної мережі та калькулятор підмережі";
             else if (activeSection == "guide") sub = isEn ? "Step-by-step instructions and troubleshooting FAQ" : "Покрокова інструкція для Windows, Linux і macOS";
-            else if (activeSection == "updates") sub = isEn ? "Portable EXE download, background updates, and changelog" : "Завантаження NetworkMaster.exe, перевірка оновлень та історія версій";
+            else if (activeSection == "updates") sub = isEn ? "Portable EXE download, background updates, and changelog" : "Завантаження NetworkMaster v" + AppVersion + ".exe, перевірка оновлень та історія версій";
 
             lblBreadcrumb.Text = AppName + "  /  " + title;
             lblPageTitle.Text = title;
@@ -2065,6 +2411,7 @@ __HOSTS_INIT__
                         if (m.Success)
                         {
                             string latest = m.Groups[1].Value.TrimStart('v', 'V');
+                            latestExeName = "NetworkMaster v" + latest + ".exe";
                             Invoke(new Action(() =>
                             {
                                 lblUpdateStatus.Text = latest == AppVersion
@@ -2084,13 +2431,458 @@ __HOSTS_INIT__
             });
             btnCheckUpdates.Enabled = true;
         }
+
+        private async Task ScanLanDevicesAsync()
+        {
+            string prefix = (txtScanPrefix.Text ?? "").Trim().TrimEnd('.');
+            string[] parts = prefix.Split('.');
+            if (parts.Length == 4) prefix = parts[0] + "." + parts[1] + "." + parts[2];
+            string[] octets = prefix.Split('.');
+            bool validPrefix = octets.Length == 3;
+            if (validPrefix)
+            {
+                for (int oi = 0; oi < 3; oi++)
+                {
+                    int val;
+                    if (!int.TryParse(octets[oi], out val) || val < 0 || val > 255) { validPrefix = false; break; }
+                }
+            }
+            if (!validPrefix)
+            {
+                MessageBox.Show(isEn ? "Enter a valid /24 subnet prefix (e.g., 192.168.1)." : "Введіть коректний префікс підмережі (наприклад, 192.168.1).", AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            btnScanLan.Enabled = false;
+            txtDevStatus.Text = isEn ? "Scanning " + prefix + ".1-254..." : "Сканування " + prefix + ".1-254...";
+            gridDevices.Rows.Clear();
+            lanDevices.Clear();
+            string gwIp = txtGw.Text.Trim();
+            List<LanDeviceRow> found = new List<LanDeviceRow>();
+            object locker = new object();
+
+            await Task.Run(() =>
+            {
+                Dictionary<string, string> arpMap = new Dictionary<string, string>();
+                try
+                {
+                    string arpOut = RunCmd("arp", "-a");
+                    foreach (Match m in Regex.Matches(arpOut, @"(\d{1,3}(?:\.\d{1,3}){3})\s+([0-9a-fA-F]{2}(?:-[0-9a-fA-F]{2}){5})"))
+                    {
+                        arpMap[m.Groups[1].Value] = m.Groups[2].Value.Replace('-', ':').ToUpper();
+                    }
+                }
+                catch { }
+
+                int[] probePorts = new int[] { 22, 80, 443, 445, 515, 631, 3389, 9100 };
+                Parallel.For(1, 255, new ParallelOptions { MaxDegreeOfParallelism = 48 }, i =>
+                {
+                    string ip = prefix + "." + i;
+                    bool alive = false;
+                    int lat = 0;
+                    try
+                    {
+                        using (Ping ping = new Ping())
+                        {
+                            PingReply rep = ping.Send(ip, 220);
+                            if (rep != null && rep.Status == IPStatus.Success) { alive = true; lat = (int)rep.RoundtripTime; }
+                        }
+                    }
+                    catch { }
+
+                    List<int> openPorts = new List<int>();
+                    foreach (int p in probePorts)
+                    {
+                        try
+                        {
+                            using (TcpClient tcp = new TcpClient())
+                            {
+                                IAsyncResult ar = tcp.BeginConnect(ip, p, null, null);
+                                if (ar.AsyncWaitHandle.WaitOne(110) && tcp.Connected)
+                                {
+                                    tcp.EndConnect(ar);
+                                    openPorts.Add(p);
+                                    alive = true;
+                                }
+                            }
+                        }
+                        catch { }
+                    }
+                    if (!alive) return;
+
+                    string host = ip;
+                    try { string hn = Dns.GetHostEntry(ip).HostName; if (!string.IsNullOrEmpty(hn)) host = hn; } catch { }
+                    string mac = arpMap.ContainsKey(ip) ? arpMap[ip] : "-";
+                    bool hasSmb = openPorts.Contains(445);
+                    bool isPrinter = openPorts.Contains(9100) || openPorts.Contains(631) || openPorts.Contains(515);
+                    string dtype = "Other";
+                    if (ip == gwIp) dtype = "Router";
+                    else if (isPrinter) dtype = "Printer";
+                    else if (hasSmb || openPorts.Contains(3389)) dtype = "PC / Server";
+                    else if (openPorts.Contains(80) || openPorts.Contains(443)) dtype = "Web";
+                    else if (openPorts.Contains(22)) dtype = "SSH";
+
+                    List<string> pStr = new List<string>();
+                    foreach (int op in openPorts) pStr.Add(op.ToString());
+                    LanDeviceRow row = new LanDeviceRow { Ip = ip, Mac = mac, Hostname = host, Ports = string.Join(", ", pStr.ToArray()), DeviceType = dtype, LatencyMs = lat, HasSmb = hasSmb, IsPrinter = isPrinter };
+                    lock (locker) found.Add(row);
+                });
+
+                found.Sort((a, b) =>
+                {
+                    string[] pa = a.Ip.Split('.'); string[] pb = b.Ip.Split('.');
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int ia = int.Parse(pa[k]); int ib = int.Parse(pb[k]);
+                        if (ia != ib) return ia.CompareTo(ib);
+                    }
+                    return 0;
+                });
+            });
+
+            lanDevices = found;
+            foreach (var r in lanDevices)
+            {
+                int idx = gridDevices.Rows.Add(r.Ip, r.Hostname, r.Mac, r.DeviceType, r.Ports, r.LatencyMs);
+                gridDevices.Rows[idx].Tag = r;
+            }
+            txtDevStatus.Text = (isEn ? "Found devices: " : "Знайдено пристроїв: ") + lanDevices.Count;
+            btnScanLan.Enabled = true;
+
+            // Automatically enumerate SMB shares from devices with port 445 open
+            lanShares.Clear();
+            lstShares.Items.Clear();
+            foreach (var r in lanDevices)
+            {
+                if (r.HasSmb) await AppendHostSharesAsync(r.Ip);
+            }
+        }
+
+        private async Task ScanHostSharesAsync(string host)
+        {
+            string safe = Regex.Replace(host ?? "", @"[^a-zA-Z0-9._-]", "");
+            if (string.IsNullOrEmpty(safe)) return;
+            lanShares.Clear();
+            lstShares.Items.Clear();
+            gridFiles.Rows.Clear();
+            txtCurrentPath.Text = "";
+            txtDevStatus.Text = (isEn ? "Checking shares on " : "Пошук папок на ") + safe + "...";
+            await AppendHostSharesAsync(safe);
+            txtDevStatus.Text = (isEn ? "Shared folders: " : "Доступних папок: ") + lanShares.Count;
+        }
+
+        private async Task AppendHostSharesAsync(string host)
+        {
+            List<ShareRow> discovered = new List<ShareRow>();
+            await Task.Run(() =>
+            {
+                try
+                {
+                    string output = RunCmd("net", "view \\\\" + host);
+                    foreach (string rawLine in output.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        Match m = Regex.Match(rawLine, @"^(.+?)\s+Disk\s*(.*)$");
+                        if (m.Success)
+                        {
+                            string sName = m.Groups[1].Value.Trim();
+                            string sComm = m.Groups[2].Value.Trim();
+                            if (!string.IsNullOrEmpty(sName))
+                                discovered.Add(new ShareRow { Host = host, Name = sName, Comment = sComm });
+                        }
+                    }
+                }
+                catch { }
+            });
+            foreach (var sr in discovered)
+            {
+                bool exists = false;
+                foreach (var ex in lanShares) if (ex.UncPath.Equals(sr.UncPath, StringComparison.OrdinalIgnoreCase)) { exists = true; break; }
+                if (!exists)
+                {
+                    lanShares.Add(sr);
+                    lstShares.Items.Add(sr.UncPath + (string.IsNullOrEmpty(sr.Comment) ? "" : "  (" + sr.Comment + ")"));
+                }
+            }
+        }
+
+        private void ListUncDirectory(string path)
+        {
+            gridFiles.Rows.Clear();
+            currentBrowsePath = path;
+            txtCurrentPath.Text = path;
+            try
+            {
+                DirectoryInfo di = new DirectoryInfo(path);
+                foreach (DirectoryInfo sub in di.GetDirectories())
+                {
+                    int ri = gridFiles.Rows.Add("[DIR] " + sub.Name, isEn ? "Folder" : "Папка", sub.LastWriteTime.ToString("yyyy-MM-dd HH:mm"));
+                    gridFiles.Rows[ri].Tag = sub.FullName;
+                }
+                foreach (FileInfo fi in di.GetFiles())
+                {
+                    string sz = fi.Length < 1024 ? fi.Length + " B" : (fi.Length < 1048576 ? (fi.Length / 1024.0).ToString("0.0") + " KB" : (fi.Length / 1048576.0).ToString("0.0") + " MB");
+                    int ri = gridFiles.Rows.Add(fi.Name, sz, fi.LastWriteTime.ToString("yyyy-MM-dd HH:mm"));
+                    gridFiles.Rows[ri].Tag = fi.FullName;
+                }
+            }
+            catch (Exception ex)
+            {
+                txtDevStatus.Text = (isEn ? "Access error: " : "Немає доступу: ") + ex.Message;
+            }
+        }
+
+        private void BrowseShareUp()
+        {
+            if (string.IsNullOrEmpty(currentBrowsePath) || string.IsNullOrEmpty(currentShareRoot)) return;
+            if (currentBrowsePath.TrimEnd('\\').Equals(currentShareRoot.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return;
+            DirectoryInfo parent = Directory.GetParent(currentBrowsePath);
+            if (parent != null && parent.FullName.Length >= currentShareRoot.Length) ListUncDirectory(parent.FullName);
+        }
+
+        private void OpenSelectedFileOrFolder()
+        {
+            if (gridFiles.SelectedRows.Count == 0) return;
+            string full = gridFiles.SelectedRows[0].Tag as string;
+            if (string.IsNullOrEmpty(full)) return;
+            if (Directory.Exists(full)) ListUncDirectory(full);
+            else if (File.Exists(full)) { try { Process.Start("explorer.exe", "/select,\"" + full + "\""); } catch { } }
+        }
+
+        private void OpenCurrentPathInExplorer()
+        {
+            if (string.IsNullOrEmpty(txtCurrentPath.Text)) return;
+            try { Process.Start("explorer.exe", "\"" + txtCurrentPath.Text + "\""); } catch { }
+        }
+
+        private void AddSelectedDeviceAsPrinter()
+        {
+            if (gridDevices.SelectedRows.Count == 0) return;
+            LanDeviceRow r = gridDevices.SelectedRows[0].Tag as LanDeviceRow;
+            if (r == null) return;
+            int port = r.Ports.Contains("631") ? 631 : (r.Ports.Contains("515") ? 515 : 9100);
+            string proto = port == 631 ? "ipp" : (port == 515 ? "lpr" : "raw");
+            printers.Add(new PrinterEntry { Name = r.Hostname, Host = r.Ip, Port = port, Protocol = proto, Driver = "Microsoft IPP Class Driver", UseWindowsUpdate = true, Enabled = true });
+            RefreshPrintersGrid(); RefreshTopology(); RefreshScript(); RefreshPageMeta();
+            MessageBox.Show((isEn ? "Added printer: " : "Додано принтер: ") + r.Hostname, AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private void OpenSelectedDeviceWeb()
+        {
+            if (gridDevices.SelectedRows.Count == 0) return;
+            LanDeviceRow r = gridDevices.SelectedRows[0].Tag as LanDeviceRow;
+            if (r == null) return;
+            string url = r.Ports.Contains("443") ? "https://" + r.Ip + "/" : "http://" + r.Ip + "/";
+            try { Process.Start(url); } catch { }
+        }
+
+        private void UnlockRouterSettings()
+        {
+            if (string.IsNullOrWhiteSpace(txtRouterLogin.Text) || string.IsNullOrEmpty(txtRouterPass.Text))
+            {
+                MessageBox.Show(isEn ? "Enter both router login and password to unlock settings." : "Щоб відкрити налаштування роутера, введіть і логін, і пароль.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            routerUnlocked = true;
+            pnlRouterLockedBody.Enabled = true;
+            btnRouterLock.Enabled = true;
+            btnRouterTest.Enabled = true;
+            lblRouterStatus.Text = isEn ? "Unlocked (memory only)" : "Розблоковано";
+            RefreshRouterScript();
+        }
+
+        private void LockRouterSettings()
+        {
+            routerUnlocked = false;
+            txtRouterPass.Text = "";
+            txtRwWifiPass.Text = "";
+            chkRwIncludePass.Checked = false;
+            pnlRouterLockedBody.Enabled = false;
+            btnRouterLock.Enabled = false;
+            btnRouterTest.Enabled = false;
+            lblRouterStatus.Text = isEn ? "Locked" : "Заблоковано";
+            RefreshRouterScript();
+        }
+
+        private void OpenRouterWebAdmin()
+        {
+            string host = Regex.Replace(txtRouterIp.Text ?? "", @"[^a-zA-Z0-9._-]", "");
+            if (string.IsNullOrEmpty(host)) return;
+            string proto = cmbRouterProto.SelectedItem.ToString() == "https" ? "https" : "http";
+            int port = 80;
+            int.TryParse(txtRouterPort.Text, out port);
+            if (port < 1 || port > 65535) port = proto == "https" ? 443 : 80;
+            string url = proto + "://" + host + ":" + port + "/";
+            try { Process.Start(url); } catch { }
+        }
+
+        private async Task TestRouterAuthAsync()
+        {
+            string host = Regex.Replace(txtRouterIp.Text ?? "", @"[^a-zA-Z0-9._-]", "");
+            string proto = cmbRouterProto.SelectedItem.ToString() == "https" ? "https" : "http";
+            int port = 80;
+            int.TryParse(txtRouterPort.Text, out port);
+            if (port < 1 || port > 65535) port = proto == "https" ? 443 : 80;
+            string login = txtRouterLogin.Text.Trim();
+            string pass = txtRouterPass.Text;
+            string url = proto + "://" + host + ":" + port + "/";
+            lblRouterStatus.Text = isEn ? "Checking..." : "Перевірка...";
+            await Task.Run(() =>
+            {
+                try
+                {
+                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+                    req.Timeout = 4000;
+                    string tok = Convert.ToBase64String(Encoding.ASCII.GetBytes(login + ":" + pass));
+                    req.Headers["Authorization"] = "Basic " + tok;
+                    using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                    {
+                        Invoke(new Action(() => { lblRouterStatus.Text = "HTTP " + (int)resp.StatusCode + " OK"; }));
+                    }
+                }
+                catch (WebException wex)
+                {
+                    HttpWebResponse hr = wex.Response as HttpWebResponse;
+                    string msg = hr != null ? "HTTP " + (int)hr.StatusCode : (isEn ? "Unreachable" : "Немає зв'язку");
+                    Invoke(new Action(() => { lblRouterStatus.Text = msg; }));
+                }
+                catch
+                {
+                    Invoke(new Action(() => { lblRouterStatus.Text = isEn ? "Check failed" : "Помилка перевірки"; }));
+                }
+            });
+        }
+
+        private string BuildRouterScriptText(bool includeSecret)
+        {
+            string vendor = cmbRouterVendor.SelectedItem == null ? "openwrt" : cmbRouterVendor.SelectedItem.ToString();
+            string gw = Regex.Replace(txtRouterIp.Text ?? "", @"[^a-zA-Z0-9._-]", "");
+            if (string.IsNullOrEmpty(gw)) gw = "192.168.1.1";
+            string user = Regex.Replace(txtRouterLogin.Text ?? "", @"[^a-zA-Z0-9._-]", "");
+            if (string.IsNullOrEmpty(user)) user = "admin";
+            string authPass = includeSecret ? txtRouterPass.Text : "********";
+            string wifiPass = includeSecret ? txtRwWifiPass.Text : "********";
+
+            StringBuilder sb = new StringBuilder();
+            if (vendor == "mikrotik")
+            {
+                sb.AppendLine("# " + AppName + " v" + AppVersion + " — MikroTik RouterOS");
+                sb.AppendLine("# ssh " + user + "@" + gw + "  (password: " + authPass + ")");
+                sb.AppendLine("/ip address set [find interface=bridge] address=" + txtRwLanIp.Text.Trim() + "/24");
+                sb.AppendLine("/ip pool set [find name=default-dhcp] ranges=" + txtRwDhcpStart.Text.Trim() + "-" + txtRwDhcpEnd.Text.Trim());
+                sb.AppendLine("/ip dhcp-server set [find name=defconf] disabled=" + (chkRwDhcp.Checked ? "no" : "yes"));
+                sb.AppendLine("/ip dns set servers=" + txtRwDns1.Text.Trim() + (string.IsNullOrWhiteSpace(txtRwDns2.Text) ? "" : "," + txtRwDns2.Text.Trim()) + " allow-remote-requests=yes");
+                sb.AppendLine("/interface wireless set [find default-name=wlan1] ssid=\"" + txtRwSsid24.Text.Replace("\"", "\\\"") + "\" hide-ssid=" + (chkRwHideSsid.Checked ? "yes" : "no"));
+                sb.AppendLine("/ip upnp set enabled=" + (chkRwUpnp.Checked ? "yes" : "no"));
+                sb.AppendLine("/ip service set www disabled=" + (chkRwRemote.Checked ? "no" : "yes"));
+                return sb.ToString();
+            }
+            sb.AppendLine("#!/usr/bin/env bash");
+            sb.AppendLine("# " + AppName + " v" + AppVersion + " — Router Config (" + vendor.ToUpper() + ")");
+            sb.AppendLine("# ssh " + user + "@" + gw + "  (password: " + authPass + ")");
+            sb.AppendLine("uci set network.lan.ipaddr='" + txtRwLanIp.Text.Trim().Replace("'", "") + "'");
+            sb.AppendLine("uci set network.lan.netmask='" + txtRwLanMask.Text.Trim().Replace("'", "") + "'");
+            sb.AppendLine("uci set dhcp.lan.ignore='" + (chkRwDhcp.Checked ? "0" : "1") + "'");
+            sb.AppendLine("uci set network.lan.dns='" + txtRwDns1.Text.Trim() + " " + txtRwDns2.Text.Trim() + "'");
+            sb.AppendLine("uci set wireless.default_radio0.ssid='" + txtRwSsid24.Text.Replace("'", "") + "'");
+            sb.AppendLine("uci set wireless.default_radio0.key='" + wifiPass.Replace("'", "") + "'");
+            sb.AppendLine("uci set wireless.default_radio0.hidden='" + (chkRwHideSsid.Checked ? "1" : "0") + "'");
+            sb.AppendLine("uci set upnpd.config.enabled='" + (chkRwUpnp.Checked ? "1" : "0") + "'");
+            sb.AppendLine("uci commit && /etc/init.d/network reload && wifi reload");
+            return sb.ToString();
+        }
+
+        private void RefreshRouterScript()
+        {
+            if (txtRouterScript == null) return;
+            txtRouterScript.Text = BuildRouterScriptText(false);
+        }
+
+        private void SaveRouterScript()
+        {
+            if (!routerUnlocked) return;
+            string ext = cmbRouterVendor.SelectedItem.ToString() == "mikrotik" ? "rsc" : "sh";
+            using (SaveFileDialog sfd = new SaveFileDialog { FileName = "router_config." + ext, Filter = "Script (*." + ext + ")|*." + ext + "|All (*.*)|*.*" })
+            {
+                if (sfd.ShowDialog(this) == DialogResult.OK)
+                {
+                    File.WriteAllText(sfd.FileName, BuildRouterScriptText(chkRwIncludePass.Checked), new UTF8Encoding(false));
+                }
+            }
+        }
+
+        private void LoadAppLogo()
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(LogoBase64))
+                {
+                    byte[] bytes = Convert.FromBase64String(LogoBase64);
+                    using (MemoryStream ms = new MemoryStream(bytes))
+                    {
+                        using (Image tmp = Image.FromStream(ms))
+                        {
+                            appLogoImage = new Bitmap(tmp);
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                if (!string.IsNullOrEmpty(IconIcoBase64))
+                {
+                    byte[] icoBytes = Convert.FromBase64String(IconIcoBase64);
+                    using (MemoryStream msBig = new MemoryStream(icoBytes))
+                    {
+                        appIconBig = new Icon(msBig, new Size(48, 48));
+                    }
+                    using (MemoryStream msSmall = new MemoryStream(icoBytes))
+                    {
+                        appIconSmall = new Icon(msSmall, new Size(16, 16));
+                    }
+                    using (MemoryStream msMain = new MemoryStream(icoBytes))
+                    {
+                        this.Icon = new Icon(msMain);
+                    }
+                    return;
+                }
+            }
+            catch { }
+
+            try
+            {
+                Icon exeIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                if (exeIcon != null)
+                {
+                    this.Icon = exeIcon;
+                    appIconBig = exeIcon;
+                    appIconSmall = exeIcon;
+                }
+            }
+            catch { }
+        }
+
+        private void ApplyWindowIcons()
+        {
+            try
+            {
+                if (!IsHandleCreated) return;
+                if (appIconBig != null) SendMessage(this.Handle, WM_SETICON, new IntPtr(ICON_BIG), appIconBig.Handle);
+                if (appIconSmall != null) SendMessage(this.Handle, WM_SETICON, new IntPtr(ICON_SMALL), appIconSmall.Handle);
+            }
+            catch { }
+        }
     }
 
     static class Program
     {
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern int SetCurrentProcessExplicitAppUserModelID(string appID);
+
         [STAThread]
         static void Main()
         {
+            try { SetCurrentProcessExplicitAppUserModelID("ArtemLeonidovych.NetworkMaster"); } catch { }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MainForm());
@@ -2121,5 +2913,7 @@ __HOSTS_INIT__
     .replace(/__OPT_SPOOLER__/g, network.options.restartSpooler ? 'true' : 'false')
     .replace(/__OPT_FLUSHDNS__/g, network.options.flushDns ? 'true' : 'false')
     .replace(/__OPT_PING__/g, network.options.verifyConnectivity ? 'true' : 'false')
-    .replace(/__OPT_WINSOCK__/g, network.options.resetWinsock ? 'true' : 'false');
+    .replace(/__OPT_WINSOCK__/g, network.options.resetWinsock ? 'true' : 'false')
+    .replace(/__LOGO_BASE64__/g, LOGO_PNG_BASE64)
+    .replace(/__ICON_ICO_BASE64__/g, LOGO_ICO_BASE64);
 }
