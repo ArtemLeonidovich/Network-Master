@@ -1,5 +1,5 @@
 export const APP_NAME = 'Network Master';
-export const APP_VERSION = '1.0.4';
+export const APP_VERSION = '1.0.5';
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
 // Внутрішня адреса API перевірки оновлень (не відображається в інтерфейсі)
@@ -21,6 +21,20 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.5',
+    date: '2026-12-26',
+    changes: {
+      uk: [
+        'Повністю перероблено інтерфейс десктопної версії (NetworkMaster.exe): тепер він точно відповідає веб-попередньому перегляду — бічна навігація, усі 6 розділів (Мережа, Принтери, Готовий скрипт, Топологія і підмережа, Інструкція, Оновлення та EXE), перемикач тем Dark / Світла, перемикач мови UA / EN з прапорцями, вибір ОС Windows / Linux / macOS та збережені профілі.',
+        'У десктопній версії додано графічну схему топології мережі, калькулятор підмережі, генератор скриптів із режимом відкату та діалог додавання принтерів.',
+      ],
+      en: [
+        'Completely rebuilt the desktop UI (NetworkMaster.exe) to match the web preview: sidebar navigation, all 6 sections (Network, Printers, Generated Script, Topology & Subnet, Guide, Updates & EXE), Dark / Light theme switcher, UA / EN language toggle with flags, OS selector, and saved profiles.',
+        'Added the graphical network topology diagram, live subnet calculator, script generator with rollback mode, and add-printer dialog to the desktop app.',
+      ],
+    },
+  },
   {
     version: '1.0.4',
     date: '2026-12-26',

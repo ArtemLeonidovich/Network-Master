@@ -31,7 +31,7 @@ jobs:
           if ($content -match 'AppVersion\s*=\s*"([^"]+)"') {
             $ver = $Matches[1]
           } else {
-            $ver = "1.0.4"
+            $ver = "1.0.5"
           }
           Write-Host "Detected version: v$ver"
           "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append

@@ -1,0 +1,2125 @@
+import { APP_AUTHOR, APP_NAME, APP_VERSION, UPDATE_CHECK_ENDPOINT } from '../constants';
+import { NetworkConfig, NetworkPrinter } from '../types';
+
+function csEscape(str: string): string {
+  return str
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, '')
+    .replace(/\n/g, ' ');
+}
+
+export function buildDesktopCSharpSource(
+  network: NetworkConfig,
+  printers: NetworkPrinter[]
+): string {
+  const activePrinters = printers.map(
+    (p) =>
+      `        new PrinterEntry { Name = "${csEscape(p.name)}", Location = "${csEscape(p.location)}", Host = "${csEscape(p.host)}", Port = ${p.port || 9100}, Protocol = "${csEscape(p.protocol)}", Queue = "${csEscape(p.queueName)}", Driver = "${csEscape(p.driver || 'Microsoft IPP Class Driver')}", IsDefault = ${p.isDefault ? 'true' : 'false'}, UseWindowsUpdate = ${p.autoDriverWindowsUpdate !== false ? 'true' : 'false'}, Enabled = ${p.enabled ? 'true' : 'false'} }`
+  );
+
+  const hostsInit = network.hosts.map(
+    (h) =>
+      `        new HostRow { Ip = "${csEscape(h.ip)}", Hostname = "${csEscape(h.hostname)}", Comment = "${csEscape(h.comment)}" }`
+  );
+
+  // Use String.raw so C# backslashes (\s, \\, \", HKLM:\...) stay exact without double-escaping bugs.
+  const template = String.raw`// __APP_NAME__ v__APP_VERSION__ — Portable Windows Desktop Application
+// __APP_AUTHOR__
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Security.Principal;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace NetworkMasterPortable
+{
+    public class PrinterEntry
+    {
+        public string Name = "";
+        public string Location = "";
+        public string Host = "";
+        public int Port = 9100;
+        public string Protocol = "raw";
+        public string Queue = "";
+        public string Driver = "Microsoft IPP Class Driver";
+        public bool IsDefault = false;
+        public bool UseWindowsUpdate = true;
+        public bool Enabled = true;
+    }
+
+    public class HostRow
+    {
+        public string Ip = "";
+        public string Hostname = "";
+        public string Comment = "";
+    }
+
+    public class SavedProfile
+    {
+        public string Name = "";
+        public string TargetOS = "windows";
+        public string Adapter = "Ethernet";
+        public string Workgroup = "WORKGROUP";
+        public bool Dhcp = false;
+        public string Ip = "";
+        public string Mask = "255.255.255.0";
+        public string Gateway = "";
+        public string Dns1 = "1.1.1.1";
+        public string Dns2 = "8.8.8.8";
+    }
+
+    public class CardPanel : Panel
+    {
+        public Color FillColor = Color.FromArgb(35, 58, 78);
+        public Color BorderColor = Color.FromArgb(58, 90, 117);
+        public int Radius = 10;
+
+        public CardPanel()
+        {
+            DoubleBuffered = true;
+            ResizeRedraw = true;
+            BackColor = Color.Transparent;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            Rectangle rect = new Rectangle(0, 0, Math.Max(1, Width - 1), Math.Max(1, Height - 1));
+            using (GraphicsPath path = RoundedRect(rect, Radius))
+            {
+                using (SolidBrush br = new SolidBrush(FillColor))
+                {
+                    e.Graphics.FillPath(br, path);
+                }
+                using (Pen pen = new Pen(BorderColor, 1f))
+                {
+                    e.Graphics.DrawPath(pen, path);
+                }
+            }
+        }
+
+        public static GraphicsPath RoundedRect(Rectangle b, int r)
+        {
+            int d = r * 2;
+            GraphicsPath p = new GraphicsPath();
+            if (d > b.Width) d = b.Width;
+            if (d > b.Height) d = b.Height;
+            p.AddArc(b.X, b.Y, d, d, 180, 90);
+            p.AddArc(b.Right - d, b.Y, d, d, 270, 90);
+            p.AddArc(b.Right - d, b.Bottom - d, d, d, 0, 90);
+            p.AddArc(b.X, b.Bottom - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+    }
+
+    public static class SubnetCalc
+    {
+        public static bool IsValidIPv4(string ip)
+        {
+            if (string.IsNullOrWhiteSpace(ip)) return false;
+            string[] parts = ip.Trim().Split('.');
+            if (parts.Length != 4) return false;
+            for (int i = 0; i < 4; i++)
+            {
+                int n;
+                if (!int.TryParse(parts[i], out n)) return false;
+                if (n < 0 || n > 255) return false;
+                if (n.ToString() != parts[i]) return false;
+            }
+            return true;
+        }
+
+        public static uint IpToInt(string ip)
+        {
+            string[] p = ip.Trim().Split('.');
+            return (uint)((int.Parse(p[0]) << 24) + (int.Parse(p[1]) << 16) + (int.Parse(p[2]) << 8) + int.Parse(p[3]));
+        }
+
+        public static string IntToIp(uint v)
+        {
+            return ((v >> 24) & 255) + "." + ((v >> 16) & 255) + "." + ((v >> 8) & 255) + "." + (v & 255);
+        }
+
+        public static bool IsValidMask(string mask)
+        {
+            if (!IsValidIPv4(mask)) return false;
+            uint m = IpToInt(mask);
+            if (m == 0) return false;
+            uint inv = ~m;
+            return ((inv + 1) & inv) == 0;
+        }
+
+        public static int MaskToCidr(string mask)
+        {
+            if (!IsValidMask(mask)) return 24;
+            uint m = IpToInt(mask);
+            int c = 0;
+            while ((m & 0x80000000u) != 0)
+            {
+                c++;
+                m <<= 1;
+            }
+            return c;
+        }
+
+        public static bool SameSubnet(string a, string b, string mask)
+        {
+            if (!IsValidIPv4(a) || !IsValidIPv4(b) || !IsValidMask(mask)) return false;
+            uint m = IpToInt(mask);
+            return (IpToInt(a) & m) == (IpToInt(b) & m);
+        }
+
+        public static string GetInfoSummary(string ip, string mask, bool isEn)
+        {
+            if (!IsValidIPv4(ip) || !IsValidMask(mask)) return "";
+            uint ipInt = IpToInt(ip);
+            uint mInt = IpToInt(mask);
+            int cidr = MaskToCidr(mask);
+            uint net = ipInt & mInt;
+            uint bcast = net | (~mInt);
+            long usable = (long)(1UL << (32 - cidr)) - 2;
+            if (cidr == 31) usable = 2;
+            if (cidr == 32) usable = 1;
+            uint first = cidr >= 31 ? net : net + 1;
+            uint last = cidr >= 31 ? bcast : bcast - 1;
+            if (isEn)
+                return "Subnet /" + cidr + "  ·  Network: " + IntToIp(net) + "  ·  Range: " + IntToIp(first) + " — " + IntToIp(last) + "  ·  Hosts: " + usable;
+            return "Підмережа /" + cidr + "  ·  Мережа: " + IntToIp(net) + "  ·  Діапазон: " + IntToIp(first) + " — " + IntToIp(last) + "  ·  Хостів: " + usable;
+        }
+
+        public static string GetClassLabel(string ip, bool isEn)
+        {
+            string[] p = ip.Trim().Split('.');
+            int a = int.Parse(p[0]);
+            int b = int.Parse(p[1]);
+            string cls = "A";
+            if (a >= 128 && a <= 191) cls = "B";
+            else if (a >= 192 && a <= 223) cls = "C";
+            else if (a >= 224 && a <= 239) cls = "D";
+            bool priv = a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
+            if (isEn) return "Class " + cls + " · " + (priv ? "Private (RFC 1918)" : "Public");
+            return "Клас " + cls + " · " + (priv ? "Приватна (RFC 1918)" : "Публічна");
+        }
+    }
+
+    public class TopologyCanvas : Panel
+    {
+        public bool DarkMode = true;
+        public bool IsEn = false;
+        public bool Dhcp = false;
+        public string Gateway = "";
+        public string DnsText = "";
+        public string Ip = "";
+        public string Mask = "255.255.255.0";
+        public string Adapter = "Ethernet";
+        public string Workgroup = "WORKGROUP";
+        public List<PrinterEntry> Printers = new List<PrinterEntry>();
+
+        public TopologyCanvas()
+        {
+            DoubleBuffered = true;
+            ResizeRedraw = true;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            Color bg = DarkMode ? Color.FromArgb(16, 24, 34) : Color.FromArgb(244, 247, 250);
+            Color card = DarkMode ? Color.FromArgb(42, 71, 94) : Color.White;
+            Color cardBorder = DarkMode ? Color.FromArgb(58, 90, 117) : Color.FromArgb(197, 210, 223);
+            Color accent = DarkMode ? Color.FromArgb(102, 192, 244) : Color.FromArgb(26, 117, 184);
+            Color green = DarkMode ? Color.FromArgb(164, 208, 7) : Color.FromArgb(76, 107, 34);
+            Color warn = Color.FromArgb(245, 158, 11);
+            Color lineCol = DarkMode ? Color.FromArgb(74, 106, 134) : Color.FromArgb(148, 163, 184);
+            Color textMain = DarkMode ? Color.White : Color.FromArgb(23, 26, 33);
+            Color textMuted = DarkMode ? Color.FromArgb(184, 199, 212) : Color.FromArgb(79, 96, 112);
+
+            g.Clear(bg);
+            int w = Math.Max(600, Width);
+            int cx = w / 2;
+
+            using (Pen busPen = new Pen(lineCol, 2f))
+            {
+                // Router box at top
+                Rectangle routerRect = new Rectangle(cx - 105, 18, 210, 56);
+                DrawNode(g, routerRect, card, accent, textMain, textMuted,
+                    IsEn ? "Router / Gateway" : "Роутер / Шлюз",
+                    Dhcp ? "DHCP" : (string.IsNullOrEmpty(Gateway) ? (IsEn ? "No gateway" : "Без шлюзу") : Gateway),
+                    accent);
+
+                // DNS node to the right
+                if (!string.IsNullOrWhiteSpace(DnsText))
+                {
+                    Rectangle dnsRect = new Rectangle(cx + 150, 24, 150, 44);
+                    g.DrawLine(busPen, routerRect.Right, 46, dnsRect.Left, 46);
+                    DrawNode(g, dnsRect, card, cardBorder, textMain, textMuted, "DNS", DnsText, accent);
+                }
+
+                // Vertical line to Switch bus
+                int busY = 114;
+                g.DrawLine(busPen, cx, routerRect.Bottom, cx, busY);
+
+                // Switch badge
+                Rectangle swRect = new Rectangle(cx - 75, busY - 14, 150, 28);
+                using (GraphicsPath sp = CardPanel.RoundedRect(swRect, 6))
+                using (SolidBrush sb = new SolidBrush(DarkMode ? Color.FromArgb(23, 26, 33) : Color.FromArgb(220, 229, 238)))
+                using (Pen spen = new Pen(accent, 1.2f))
+                {
+                    g.FillPath(sb, sp);
+                    g.DrawPath(spen, sp);
+                }
+                using (Font f = new Font("Segoe UI", 8.5f, FontStyle.Bold))
+                using (SolidBrush tb = new SolidBrush(accent))
+                {
+                    StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                    g.DrawString(IsEn ? "LAN Switch" : "Комутатор LAN", f, tb, swRect, sf);
+                }
+
+                // Active printers (up to 5 on bottom row beside workstation)
+                List<PrinterEntry> active = new List<PrinterEntry>();
+                foreach (var p in Printers) if (p.Enabled) active.Add(p);
+                int showPrinters = Math.Min(5, active.Count);
+                int totalNodes = 1 + showPrinters;
+                int spacing = Math.Min(172, (w - 40) / Math.Max(1, totalNodes));
+                int startX = cx - ((totalNodes - 1) * spacing) / 2;
+                int nodeY = 166;
+
+                if (totalNodes > 1)
+                    g.DrawLine(busPen, startX, busY + 14, startX + (totalNodes - 1) * spacing, busY + 14);
+
+                // Workstation node
+                int wsX = startX;
+                g.DrawLine(busPen, wsX, busY + 14, wsX, nodeY);
+                Rectangle wsRect = new Rectangle(wsX - 74, nodeY, 148, 68);
+                DrawNode(g, wsRect, card, green, textMain, textMuted,
+                    IsEn ? "Workstation" : "Робоча станція",
+                    (Dhcp ? "DHCP" : Ip) + "\n" + Adapter + (string.IsNullOrEmpty(Workgroup) ? "" : " · " + Workgroup),
+                    green);
+
+                // Printer nodes
+                for (int i = 0; i < showPrinters; i++)
+                {
+                    PrinterEntry pr = active[i];
+                    int px = startX + (i + 1) * spacing;
+                    bool outSub = !Dhcp && SubnetCalc.IsValidIPv4(pr.Host) && !SubnetCalc.SameSubnet(pr.Host, Ip, Mask);
+                    Color nodeAccent = outSub ? warn : accent;
+                    using (Pen pPen = new Pen(outSub ? warn : lineCol, 2f))
+                    {
+                        if (outSub) pPen.DashStyle = DashStyle.Dash;
+                        g.DrawLine(pPen, px, busY + 14, px, nodeY);
+                    }
+                    Rectangle prRect = new Rectangle(px - 74, nodeY, 148, 68);
+                    string shortName = pr.Name.Length > 18 ? pr.Name.Substring(0, 17) + "…" : pr.Name;
+                    DrawNode(g, prRect, card, outSub ? warn : cardBorder, textMain, textMuted,
+                        shortName,
+                        pr.Host + ":" + pr.Port + "\n" + pr.Protocol.ToUpper() + (outSub ? (IsEn ? " · Out of subnet" : " · Поза підмережею") : ""),
+                        nodeAccent);
+                }
+            }
+        }
+
+        private void DrawNode(Graphics g, Rectangle r, Color fill, Color border, Color textMain, Color textMuted, string title, string sub, Color dotColor)
+        {
+            using (GraphicsPath path = CardPanel.RoundedRect(r, 8))
+            using (SolidBrush br = new SolidBrush(fill))
+            using (Pen pen = new Pen(border, 1.4f))
+            {
+                g.FillPath(br, path);
+                g.DrawPath(pen, path);
+            }
+            using (SolidBrush db = new SolidBrush(dotColor))
+            {
+                g.FillEllipse(db, r.X + 10, r.Y + 11, 7, 7);
+            }
+            using (Font ft = new Font("Segoe UI", 8.5f, FontStyle.Bold))
+            using (Font fs = new Font("Consolas", 7.8f))
+            using (SolidBrush bt = new SolidBrush(textMain))
+            using (SolidBrush bs = new SolidBrush(textMuted))
+            {
+                g.DrawString(title, ft, bt, r.X + 22, r.Y + 7);
+                g.DrawString(sub, fs, bs, new RectangleF(r.X + 10, r.Y + 27, r.Width - 18, r.Height - 30));
+            }
+        }
+    }
+
+    public class AddPrinterDialog : Form
+    {
+        public PrinterEntry Result;
+        private TextBox txtName, txtLoc, txtHost, txtPort, txtQueue, txtDriver;
+        private ComboBox cmbProto;
+        private CheckBox chkDef, chkWu;
+
+        public AddPrinterDialog(PrinterEntry existing, bool dark, bool isEn)
+        {
+            Color bg = dark ? Color.FromArgb(27, 40, 56) : Color.FromArgb(232, 238, 243);
+            Color inp = dark ? Color.FromArgb(16, 24, 34) : Color.White;
+            Color fg = dark ? Color.White : Color.FromArgb(23, 26, 33);
+            Color muted = dark ? Color.FromArgb(184, 199, 212) : Color.FromArgb(79, 96, 112);
+
+            Text = existing == null ? (isEn ? "New Network Printer" : "Новий мережевий принтер") : (isEn ? "Edit Printer" : "Редагування принтера");
+            Size = new Size(460, 420);
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            StartPosition = FormStartPosition.CenterParent;
+            BackColor = bg;
+            ForeColor = fg;
+            Font = new Font("Segoe UI", 9f);
+
+            int y = 16;
+            txtName = AddField(isEn ? "Printer name" : "Назва принтера", existing != null ? existing.Name : "", ref y, inp, fg, muted);
+            txtLoc = AddField(isEn ? "Location (optional)" : "Розташування (необов'язково)", existing != null ? existing.Location : "", ref y, inp, fg, muted);
+
+            Controls.Add(new Label { Text = isEn ? "IP address or host" : "IP-адреса або хост", ForeColor = muted, Location = new Point(20, y), AutoSize = true });
+            Controls.Add(new Label { Text = isEn ? "Protocol" : "Протокол", ForeColor = muted, Location = new Point(235, y), AutoSize = true });
+            Controls.Add(new Label { Text = isEn ? "Port" : "Порт", ForeColor = muted, Location = new Point(350, y), AutoSize = true });
+            y += 18;
+            txtHost = new TextBox { Text = existing != null ? existing.Host : "192.168.1.210", Location = new Point(20, y), Size = new Size(205, 25), BackColor = inp, ForeColor = fg, BorderStyle = BorderStyle.FixedSingle };
+            cmbProto = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(235, y), Size = new Size(105, 25), BackColor = inp, ForeColor = fg };
+            cmbProto.Items.AddRange(new object[] { "raw", "ipp", "lpr", "smb" });
+            cmbProto.SelectedItem = existing != null ? existing.Protocol : "raw";
+            txtPort = new TextBox { Text = (existing != null ? existing.Port : 9100).ToString(), Location = new Point(350, y), Size = new Size(72, 25), BackColor = inp, ForeColor = fg, BorderStyle = BorderStyle.FixedSingle };
+            cmbProto.SelectedIndexChanged += (s, e) =>
+            {
+                string pr = cmbProto.SelectedItem.ToString();
+                txtPort.Text = pr == "ipp" ? "631" : (pr == "lpr" ? "515" : (pr == "smb" ? "445" : "9100"));
+            };
+            Controls.AddRange(new Control[] { txtHost, cmbProto, txtPort });
+            y += 34;
+
+            txtQueue = AddField(isEn ? "Queue / Share name (optional)" : "Черга / Спільний ресурс (необов'язково)", existing != null ? existing.Queue : "", ref y, inp, fg, muted);
+            txtDriver = AddField(isEn ? "Driver" : "Драйвер", existing != null ? existing.Driver : "Microsoft IPP Class Driver", ref y, inp, fg, muted);
+
+            chkDef = new CheckBox { Text = isEn ? "Set as default printer" : "Встановити за замовчуванням", Checked = existing != null && existing.IsDefault, Location = new Point(20, y), AutoSize = true, ForeColor = fg };
+            y += 24;
+            chkWu = new CheckBox { Text = isEn ? "Fetch driver from Windows Update automatically" : "Автоматично підтягувати драйвер з Windows Update", Checked = existing == null || existing.UseWindowsUpdate, Location = new Point(20, y), AutoSize = true, ForeColor = fg };
+            Controls.AddRange(new Control[] { chkDef, chkWu });
+            y += 36;
+
+            Button btnCancel = new Button { Text = isEn ? "Cancel" : "Скасувати", Location = new Point(216, y), Size = new Size(96, 32), FlatStyle = FlatStyle.Flat, BackColor = inp, ForeColor = fg };
+            btnCancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
+            Button btnOk = new Button { Text = isEn ? "Save" : "Зберегти", Location = new Point(322, y), Size = new Size(100, 32), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(26, 159, 255), ForeColor = Color.White };
+            btnOk.FlatAppearance.BorderSize = 0;
+            btnOk.Click += (s, e) =>
+            {
+                if (string.IsNullOrWhiteSpace(txtName.Text) || string.IsNullOrWhiteSpace(txtHost.Text))
+                {
+                    MessageBox.Show(isEn ? "Please fill printer name and host/IP." : "Вкажіть назву та IP-адресу принтера.", "Network Master", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                int portNum;
+                if (!int.TryParse(txtPort.Text, out portNum) || portNum < 1 || portNum > 65535) portNum = 9100;
+                Result = new PrinterEntry
+                {
+                    Name = txtName.Text.Trim(),
+                    Location = txtLoc.Text.Trim(),
+                    Host = txtHost.Text.Trim(),
+                    Protocol = cmbProto.SelectedItem.ToString(),
+                    Port = portNum,
+                    Queue = txtQueue.Text.Trim(),
+                    Driver = string.IsNullOrWhiteSpace(txtDriver.Text) ? "Microsoft IPP Class Driver" : txtDriver.Text.Trim(),
+                    IsDefault = chkDef.Checked,
+                    UseWindowsUpdate = chkWu.Checked,
+                    Enabled = existing == null || existing.Enabled
+                };
+                DialogResult = DialogResult.OK;
+                Close();
+            };
+            Controls.AddRange(new Control[] { btnCancel, btnOk });
+        }
+
+        private TextBox AddField(string label, string val, ref int y, Color inp, Color fg, Color muted)
+        {
+            Controls.Add(new Label { Text = label, ForeColor = muted, Location = new Point(20, y), AutoSize = true });
+            y += 18;
+            TextBox tb = new TextBox { Text = val, Location = new Point(20, y), Size = new Size(402, 25), BackColor = inp, ForeColor = fg, BorderStyle = BorderStyle.FixedSingle };
+            Controls.Add(tb);
+            y += 34;
+            return tb;
+        }
+    }
+
+    public class MainForm : Form
+    {
+        private const string AppName = "__APP_NAME__";
+        private const string AppVersion = "__APP_VERSION__";
+        private const string AppAuthor = "__APP_AUTHOR__";
+        private const string UpdateApi = "__UPDATE_API__";
+
+        private bool darkMode = true;
+        private bool isEn = false;
+        private string targetOS = "windows";
+        private string activeSection = "network";
+        private string scriptFormat = "ps1";
+        private string scriptMode = "apply";
+        private string printerProtoFilter = "all";
+        private string latestExeUrl = "";
+        private string latestExeName = "NetworkMaster.exe";
+
+        private List<PrinterEntry> printers = new List<PrinterEntry>
+        {
+__PRINTERS_INIT__
+        };
+        private List<HostRow> hosts = new List<HostRow>
+        {
+__HOSTS_INIT__
+        };
+        private List<SavedProfile> profiles = new List<SavedProfile>();
+
+        // Theme colors
+        private Color cChrome, cCanvas, cCard, cCardBorder, cInput, cText, cTextMuted, cAccent, cPrimary, cGreen, cNavActive;
+
+        // Shell controls
+        private Panel sidebar, topBar, pageHeader, contentHost, logoBox;
+        private Label lblBrandSub, lblBreadcrumb, lblPageTitle, lblPageSubtitle, lblPageMeta;
+        private Button btnLangUa, btnLangEn, btnTheme, btnQuickDownload;
+        private Button btnOsWin, btnOsLinux, btnOsMac;
+        private Dictionary<string, Button> navButtons = new Dictionary<string, Button>();
+        private ListBox lstProfiles;
+        private Label lblProfilesTitle;
+        private Button btnProfSave, btnProfDel;
+
+        // View panels
+        private Panel pnlNetwork, pnlPrinters, pnlScript, pnlTopology, pnlGuide, pnlUpdates;
+
+        // Network controls
+        private TextBox txtAdapter, txtWorkgroup, txtIp, txtMask, txtGw, txtDns1, txtDns2, txtNetLog;
+        private ComboBox cmbCidr;
+        private Button btnModeStatic, btnModeDhcp, btnAutoDetect, btnApplyNet, btnRollbackNet;
+        private Label lblSubnetSummary;
+        private CheckBox chkAutoDetect, chkPrinterPerms, chkPrivateProf, chkFirewall, chkSpooler, chkFlushDns, chkVerifyPing, chkWinsock;
+        private bool ipDhcp = __IP_DHCP__;
+
+        // Printers controls
+        private TextBox txtPrinterSearch;
+        private DataGridView gridPrinters;
+        private Label lblPrinterCount;
+        private Button btnScanPrinters, btnAddPrinter, btnEditPrinter, btnDelPrinter, btnDefaultPrinter, btnInstallPrinters;
+
+        // Script controls
+        private TextBox txtScriptPreview;
+        private Button btnScrApply, btnScrRollback, btnScrPs1, btnScrBat, btnScrCopy, btnScrSave, btnScrRun;
+        private Label lblScrMeta;
+
+        // Topology controls
+        private TopologyCanvas topoCanvas;
+        private TextBox txtCalcIp, txtCalcMask;
+        private Label lblCalcResult;
+
+        // Guide controls
+        private TextBox txtGuideBody;
+
+        // Updates controls
+        private Button btnDownloadExe, btnCheckUpdates;
+        private CheckBox chkAutoCheck;
+        private Label lblUpdateStatus, lblExeNotice;
+        private TextBox txtChangelog;
+
+        private string ProfilesPath
+        {
+            get
+            {
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NetworkMaster");
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                return Path.Combine(dir, "profiles.txt");
+            }
+        }
+
+        public MainForm()
+        {
+            DoubleBuffered = true;
+            Text = AppName + " v" + AppVersion;
+            Size = new Size(1220, 790);
+            MinimumSize = new Size(1020, 680);
+            StartPosition = FormStartPosition.CenterScreen;
+            Font = new Font("Segoe UI", 9.2f);
+
+            LoadProfiles();
+            BuildShell();
+            BuildNetworkView();
+            BuildPrintersView();
+            BuildScriptView();
+            BuildTopologyView();
+            BuildGuideView();
+            BuildUpdatesView();
+
+            ApplyTheme();
+            ApplyLanguage();
+            SwitchSection("network");
+            UpdateSubnetLabel();
+            RefreshPrintersGrid();
+            RefreshTopology();
+            RefreshScript();
+            AppendLog(AppName + " v" + AppVersion + " — " + AppAuthor);
+            DetectActiveNetwork(true);
+        }
+
+        private void ComputeThemeColors()
+        {
+            if (darkMode)
+            {
+                cChrome = Color.FromArgb(23, 26, 33);
+                cCanvas = Color.FromArgb(27, 40, 56);
+                cCard = Color.FromArgb(35, 58, 78);
+                cCardBorder = Color.FromArgb(58, 90, 117);
+                cInput = Color.FromArgb(16, 24, 34);
+                cText = Color.FromArgb(199, 213, 224);
+                cTextMuted = Color.FromArgb(143, 152, 160);
+                cAccent = Color.FromArgb(102, 192, 244);
+                cPrimary = Color.FromArgb(26, 159, 255);
+                cGreen = Color.FromArgb(92, 126, 16);
+                cNavActive = Color.FromArgb(42, 71, 94);
+            }
+            else
+            {
+                cChrome = Color.FromArgb(244, 247, 250);
+                cCanvas = Color.FromArgb(232, 238, 243);
+                cCard = Color.White;
+                cCardBorder = Color.FromArgb(197, 210, 223);
+                cInput = Color.FromArgb(244, 247, 250);
+                cText = Color.FromArgb(23, 26, 33);
+                cTextMuted = Color.FromArgb(79, 96, 112);
+                cAccent = Color.FromArgb(26, 117, 184);
+                cPrimary = Color.FromArgb(26, 130, 220);
+                cGreen = Color.FromArgb(76, 107, 34);
+                cNavActive = Color.FromArgb(215, 226, 236);
+            }
+        }
+
+        private Bitmap MakeFlagBitmap(bool ukraine)
+        {
+            Bitmap bmp = new Bitmap(18, 12);
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                if (ukraine)
+                {
+                    g.FillRectangle(new SolidBrush(Color.FromArgb(0, 87, 183)), 0, 0, 18, 6);
+                    g.FillRectangle(new SolidBrush(Color.FromArgb(255, 215, 0)), 0, 6, 18, 6);
+                }
+                else
+                {
+                    g.FillRectangle(new SolidBrush(Color.FromArgb(1, 33, 105)), 0, 0, 18, 12);
+                    using (Pen wp = new Pen(Color.White, 2.2f))
+                    {
+                        g.DrawLine(wp, 0, 0, 18, 12);
+                        g.DrawLine(wp, 18, 0, 0, 12);
+                        g.DrawLine(wp, 9, 0, 9, 12);
+                        g.DrawLine(wp, 0, 6, 18, 6);
+                    }
+                    using (Pen rp = new Pen(Color.FromArgb(200, 16, 46), 1.3f))
+                    {
+                        g.DrawLine(rp, 9, 0, 9, 12);
+                        g.DrawLine(rp, 0, 6, 18, 6);
+                    }
+                }
+            }
+            return bmp;
+        }
+
+        private void BuildShell()
+        {
+            // Left Sidebar
+            sidebar = new Panel { Dock = DockStyle.Left, Width = 252 };
+            Controls.Add(sidebar);
+
+            logoBox = new Panel { Location = new Point(18, 18), Size = new Size(34, 34), BackColor = Color.Transparent };
+            logoBox.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (GraphicsPath p = CardPanel.RoundedRect(new Rectangle(0, 0, 33, 33), 8))
+                using (LinearGradientBrush br = new LinearGradientBrush(new Rectangle(0, 0, 34, 34), Color.FromArgb(26, 159, 255), Color.FromArgb(0, 102, 204), 45f))
+                {
+                    e.Graphics.FillPath(br, p);
+                }
+                using (Pen wp = new Pen(Color.White, 1.8f))
+                using (SolidBrush wb = new SolidBrush(Color.White))
+                {
+                    e.Graphics.DrawLine(wp, 17, 9, 10, 23);
+                    e.Graphics.DrawLine(wp, 17, 9, 24, 23);
+                    e.Graphics.DrawLine(wp, 10, 23, 24, 23);
+                    e.Graphics.FillEllipse(wb, 14, 6, 6, 6);
+                    e.Graphics.FillEllipse(wb, 7, 20, 6, 6);
+                    e.Graphics.FillEllipse(wb, 21, 20, 6, 6);
+                }
+            };
+            sidebar.Controls.Add(logoBox);
+
+            Label lblBrand = new Label { Text = AppName, Font = new Font("Segoe UI", 12f, FontStyle.Bold), Location = new Point(60, 16), AutoSize = true, Tag = "title" };
+            lblBrandSub = new Label { Text = "v" + AppVersion + " · Portable", Font = new Font("Consolas", 8f), Location = new Point(61, 38), AutoSize = true, Tag = "accent" };
+            Label lblAuthorSide = new Label { Text = AppAuthor, Font = new Font("Segoe UI", 7.4f), Location = new Point(18, 58), AutoSize = true, Tag = "muted" };
+            sidebar.Controls.AddRange(new Control[] { lblBrand, lblBrandSub, lblAuthorSide });
+
+            string[] keys = new string[] { "network", "printers", "script", "topology", "guide", "updates" };
+            int ny = 92;
+            foreach (string k in keys)
+            {
+                string key = k;
+                Button nb = new Button
+                {
+                    Location = new Point(12, ny),
+                    Size = new Size(228, 38),
+                    FlatStyle = FlatStyle.Flat,
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    Padding = new Padding(12, 0, 8, 0),
+                    Font = new Font("Segoe UI", 9.3f, FontStyle.Bold),
+                    Cursor = Cursors.Hand
+                };
+                nb.FlatAppearance.BorderSize = 0;
+                nb.Click += (s, e) => SwitchSection(key);
+                sidebar.Controls.Add(nb);
+                navButtons[key] = nb;
+                ny += 42;
+            }
+
+            // Saved profiles area at bottom
+            lblProfilesTitle = new Label { Location = new Point(18, 370), AutoSize = true, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Tag = "muted" };
+            btnProfSave = new Button { Location = new Point(14, 394), Size = new Size(110, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f) };
+            btnProfSave.Click += (s, e) => SaveCurrentProfile();
+            btnProfDel = new Button { Location = new Point(128, 394), Size = new Size(110, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f) };
+            btnProfDel.Click += (s, e) => DeleteSelectedProfile();
+
+            lstProfiles = new ListBox
+            {
+                Location = new Point(14, 428),
+                Size = new Size(224, 150),
+                BorderStyle = BorderStyle.FixedSingle,
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left,
+                Font = new Font("Segoe UI", 8.6f)
+            };
+            lstProfiles.DoubleClick += (s, e) => LoadSelectedProfile();
+            RefreshProfilesList();
+            sidebar.Controls.AddRange(new Control[] { lblProfilesTitle, btnProfSave, btnProfDel, lstProfiles });
+
+            // Right main area container
+            Panel rightHost = new Panel { Dock = DockStyle.Fill };
+            Controls.Add(rightHost);
+            rightHost.BringToFront();
+
+            // Top header bar
+            topBar = new Panel { Dock = DockStyle.Top, Height = 60 };
+            rightHost.Controls.Add(topBar);
+
+            lblBreadcrumb = new Label { Location = new Point(24, 20), AutoSize = true, Font = new Font("Segoe UI", 9.8f, FontStyle.Bold) };
+            topBar.Controls.Add(lblBreadcrumb);
+
+            btnLangUa = new Button
+            {
+                Text = " UA",
+                Image = MakeFlagBitmap(true),
+                ImageAlign = ContentAlignment.MiddleLeft,
+                TextImageRelation = TextImageRelation.ImageBeforeText,
+                Size = new Size(58, 32),
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                Font = new Font("Segoe UI", 8.2f, FontStyle.Bold),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            btnLangUa.Click += (s, e) => { isEn = false; ApplyLanguage(); ApplyTheme(); RefreshAllDynamic(); };
+
+            btnLangEn = new Button
+            {
+                Text = " EN",
+                Image = MakeFlagBitmap(false),
+                ImageAlign = ContentAlignment.MiddleLeft,
+                TextImageRelation = TextImageRelation.ImageBeforeText,
+                Size = new Size(58, 32),
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                Font = new Font("Segoe UI", 8.2f, FontStyle.Bold),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            btnLangEn.Click += (s, e) => { isEn = true; ApplyLanguage(); ApplyTheme(); RefreshAllDynamic(); };
+
+            btnTheme = new Button
+            {
+                Size = new Size(82, 32),
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            btnTheme.Click += (s, e) => { darkMode = !darkMode; ApplyTheme(); ApplyLanguage(); RefreshTopology(); };
+
+            btnQuickDownload = new Button
+            {
+                Size = new Size(160, 32),
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            btnQuickDownload.FlatAppearance.BorderSize = 0;
+            btnQuickDownload.Click += (s, e) => SaveGeneratedScript();
+
+            topBar.Controls.AddRange(new Control[] { btnLangUa, btnLangEn, btnTheme, btnQuickDownload });
+            topBar.Resize += (s, e) => LayoutTopBar();
+
+            // Page header strip with OS switcher
+            pageHeader = new Panel { Dock = DockStyle.Top, Height = 92 };
+            rightHost.Controls.Add(pageHeader);
+            pageHeader.BringToFront();
+
+            lblPageTitle = new Label { Location = new Point(24, 14), AutoSize = true, Font = new Font("Segoe UI", 16f, FontStyle.Bold), Tag = "title" };
+            lblPageSubtitle = new Label { Location = new Point(26, 44), AutoSize = true, Font = new Font("Segoe UI", 9.2f), Tag = "muted" };
+            lblPageMeta = new Label { Location = new Point(26, 66), AutoSize = true, Font = new Font("Consolas", 8.4f), Tag = "accent" };
+
+            btnOsWin = MakeOsBtn("Windows");
+            btnOsLinux = MakeOsBtn("Linux");
+            btnOsMac = MakeOsBtn("macOS");
+            pageHeader.Controls.AddRange(new Control[] { lblPageTitle, lblPageSubtitle, lblPageMeta, btnOsWin, btnOsLinux, btnOsMac });
+            pageHeader.Resize += (s, e) => LayoutPageHeader();
+
+            // Content host
+            contentHost = new Panel { Dock = DockStyle.Fill, Padding = new Padding(20, 12, 20, 16) };
+            rightHost.Controls.Add(contentHost);
+            contentHost.BringToFront();
+
+            LayoutTopBar();
+            LayoutPageHeader();
+        }
+
+        private Button MakeOsBtn(string label)
+        {
+            string osKey = label.ToLowerInvariant();
+            Button b = new Button
+            {
+                Text = label,
+                Size = new Size(76, 30),
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
+                Cursor = Cursors.Hand,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            b.Click += (s, e) =>
+            {
+                targetOS = osKey;
+                if (targetOS != "windows") scriptFormat = "sh";
+                else if (scriptFormat == "sh") scriptFormat = "ps1";
+                UpdateOsButtons();
+                RefreshScript();
+                RefreshGuide();
+            };
+            return b;
+        }
+
+        private void LayoutTopBar()
+        {
+            int right = topBar.ClientSize.Width - 20;
+            btnQuickDownload.Location = new Point(right - btnQuickDownload.Width, 14);
+            right = btnQuickDownload.Left - 10;
+            btnTheme.Location = new Point(right - btnTheme.Width, 14);
+            right = btnTheme.Left - 10;
+            btnLangEn.Location = new Point(right - btnLangEn.Width, 14);
+            right = btnLangEn.Left - 2;
+            btnLangUa.Location = new Point(right - btnLangUa.Width, 14);
+        }
+
+        private void LayoutPageHeader()
+        {
+            int right = pageHeader.ClientSize.Width - 24;
+            btnOsMac.Location = new Point(right - btnOsMac.Width, 30);
+            btnOsLinux.Location = new Point(btnOsMac.Left - btnOsLinux.Width - 4, 30);
+            btnOsWin.Location = new Point(btnOsLinux.Left - btnOsWin.Width - 4, 30);
+        }
+
+        private void BuildNetworkView()
+        {
+            pnlNetwork = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+            contentHost.Controls.Add(pnlNetwork);
+
+            // Quick templates row
+            string[,] presets = new string[,]
+            {
+                { "Офісна статика", "192.168.10.50/24", "192.168.10.50", "255.255.255.0", "192.168.10.1", "1.1.1.1", "8.8.8.8", "0" },
+                { "Дім (DHCP)", "Автоматична IP", "192.168.1.50", "255.255.255.0", "192.168.1.1", "1.1.1.1", "1.0.0.1", "1" },
+                { "Корпоративна 10.x", "10.0.1.25/24", "10.0.1.25", "255.255.255.0", "10.0.1.1", "9.9.9.9", "1.1.1.1", "0" },
+                { "Малий офіс", "192.168.1.100/24", "192.168.1.100", "255.255.255.0", "192.168.1.1", "8.8.8.8", "8.8.4.4", "0" }
+            };
+            for (int i = 0; i < 4; i++)
+            {
+                int idx = i;
+                CardPanel cp = new CardPanel { Location = new Point(4 + i * 224, 4), Size = new Size(212, 58), Cursor = Cursors.Hand };
+                Label lt = new Label { Text = presets[idx, 0], Location = new Point(12, 10), AutoSize = true, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Tag = "title" };
+                Label ls = new Label { Text = presets[idx, 1], Location = new Point(12, 32), AutoSize = true, Font = new Font("Consolas", 8.2f), Tag = "muted" };
+                EventHandler applyPreset = (s, e) =>
+                {
+                    ipDhcp = presets[idx, 7] == "1";
+                    txtIp.Text = presets[idx, 2];
+                    txtMask.Text = presets[idx, 3];
+                    txtGw.Text = presets[idx, 4];
+                    txtDns1.Text = presets[idx, 5];
+                    txtDns2.Text = presets[idx, 6];
+                    UpdateIpModeUI();
+                    UpdateSubnetLabel();
+                    RefreshScript();
+                    RefreshTopology();
+                };
+                cp.Click += applyPreset;
+                lt.Click += applyPreset;
+                ls.Click += applyPreset;
+                cp.Controls.AddRange(new Control[] { lt, ls });
+                pnlNetwork.Controls.Add(cp);
+            }
+
+            // IPv4 card
+            CardPanel cardNet = new CardPanel { Location = new Point(4, 74), Size = new Size(884, 212), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            pnlNetwork.Controls.Add(cardNet);
+
+            Label lNetTitle = new Label { Text = "IPv4 Interface Settings", Location = new Point(18, 14), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
+            btnAutoDetect = new Button { Location = new Point(518, 10), Size = new Size(160, 30), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnAutoDetect.Click += (s, e) => DetectActiveNetwork(false);
+
+            btnModeStatic = new Button { Location = new Point(686, 10), Size = new Size(92, 30), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnModeStatic.Click += (s, e) => { ipDhcp = false; UpdateIpModeUI(); RefreshScript(); RefreshTopology(); };
+            btnModeDhcp = new Button { Location = new Point(780, 10), Size = new Size(88, 30), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnModeDhcp.Click += (s, e) => { ipDhcp = true; UpdateIpModeUI(); RefreshScript(); RefreshTopology(); };
+            cardNet.Controls.AddRange(new Control[] { lNetTitle, btnAutoDetect, btnModeStatic, btnModeDhcp });
+
+            cardNet.Controls.Add(MakeFieldLabel("Адаптер / Adapter", 18, 50));
+            txtAdapter = MakeInput("__ADAPTER__", 18, 69, 250);
+            cardNet.Controls.Add(MakeFieldLabel("Робоча група / Workgroup", 284, 50));
+            txtWorkgroup = MakeInput("__WORKGROUP__", 284, 69, 200);
+            cardNet.Controls.Add(MakeFieldLabel("Основний DNS", 500, 50));
+            txtDns1 = MakeInput("__DNS1__", 500, 69, 174);
+            cardNet.Controls.Add(MakeFieldLabel("Резервний DNS", 690, 50));
+            txtDns2 = MakeInput("__DNS2__", 690, 69, 174);
+
+            cardNet.Controls.Add(MakeFieldLabel("IPv4-адреса", 18, 108));
+            txtIp = MakeInput("__IP__", 18, 127, 210);
+            cardNet.Controls.Add(MakeFieldLabel("Маска підмережі", 244, 108));
+            txtMask = MakeInput("__MASK__", 244, 127, 175);
+            cmbCidr = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(425, 127), Size = new Size(60, 26), Font = new Font("Consolas", 8.8f) };
+            cmbCidr.Items.AddRange(new object[] { "/24", "/25", "/26", "/23", "/22", "/16" });
+            cmbCidr.SelectedIndex = 0;
+            cmbCidr.SelectedIndexChanged += (s, e) =>
+            {
+                string c = cmbCidr.SelectedItem.ToString();
+                if (c == "/24") txtMask.Text = "255.255.255.0";
+                else if (c == "/25") txtMask.Text = "255.255.255.128";
+                else if (c == "/26") txtMask.Text = "255.255.255.192";
+                else if (c == "/23") txtMask.Text = "255.255.254.0";
+                else if (c == "/22") txtMask.Text = "255.255.252.0";
+                else if (c == "/16") txtMask.Text = "255.255.0.0";
+            };
+            cardNet.Controls.Add(MakeFieldLabel("Основний шлюз / Gateway", 500, 108));
+            txtGw = MakeInput("__GW__", 500, 127, 200);
+
+            Button btnDnsCf = MakeMiniBtn("Cloudflare", 710, 127, 76);
+            btnDnsCf.Click += (s, e) => { txtDns1.Text = "1.1.1.1"; txtDns2.Text = "1.0.0.1"; RefreshScript(); };
+            Button btnDnsG = MakeMiniBtn("Google", 790, 127, 74);
+            btnDnsG.Click += (s, e) => { txtDns1.Text = "8.8.8.8"; txtDns2.Text = "8.8.4.4"; RefreshScript(); };
+
+            lblSubnetSummary = new Label { Location = new Point(18, 172), AutoSize = true, Font = new Font("Consolas", 8.6f), Tag = "accent" };
+            EventHandler changed = (s, e) => { UpdateSubnetLabel(); RefreshPageMeta(); RefreshTopology(); RefreshScript(); };
+            txtIp.TextChanged += changed;
+            txtMask.TextChanged += changed;
+            txtGw.TextChanged += changed;
+            txtAdapter.TextChanged += changed;
+            txtWorkgroup.TextChanged += changed;
+            txtDns1.TextChanged += changed;
+            txtDns2.TextChanged += changed;
+
+            cardNet.Controls.AddRange(new Control[] { txtAdapter, txtWorkgroup, txtDns1, txtDns2, txtIp, txtMask, cmbCidr, txtGw, btnDnsCf, btnDnsG, lblSubnetSummary });
+
+            // Automatic Actions & Permissions Card
+            CardPanel cardOpts = new CardPanel { Location = new Point(4, 298), Size = new Size(884, 148), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            pnlNetwork.Controls.Add(cardOpts);
+            Label lOptTitle = new Label { Text = "Automatic Actions & Permissions", Location = new Point(18, 12), AutoSize = true, Font = new Font("Segoe UI", 10f, FontStyle.Bold), Tag = "title" };
+            chkAutoDetect = new CheckBox { Location = new Point(18, 42), AutoSize = true, Checked = __OPT_AUTODETECT__ };
+            chkPrinterPerms = new CheckBox { Location = new Point(18, 68), AutoSize = true, Checked = __OPT_PERMS__ };
+            chkPrivateProf = new CheckBox { Location = new Point(18, 94), AutoSize = true, Checked = __OPT_PRIVATE__ };
+            chkFirewall = new CheckBox { Location = new Point(18, 118), AutoSize = true, Checked = __OPT_FIREWALL__ };
+            chkSpooler = new CheckBox { Location = new Point(450, 42), AutoSize = true, Checked = __OPT_SPOOLER__ };
+            chkFlushDns = new CheckBox { Location = new Point(450, 68), AutoSize = true, Checked = __OPT_FLUSHDNS__ };
+            chkVerifyPing = new CheckBox { Location = new Point(450, 94), AutoSize = true, Checked = __OPT_PING__ };
+            chkWinsock = new CheckBox { Location = new Point(450, 118), AutoSize = true, Checked = __OPT_WINSOCK__ };
+            cardOpts.Controls.AddRange(new Control[] { lOptTitle, chkAutoDetect, chkPrinterPerms, chkPrivateProf, chkFirewall, chkSpooler, chkFlushDns, chkVerifyPing, chkWinsock });
+
+            // Action Buttons + Log Console
+            btnApplyNet = new Button { Location = new Point(4, 460), Size = new Size(250, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.6f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnApplyNet.FlatAppearance.BorderSize = 0;
+            btnApplyNet.Click += async (s, e) => await ApplyAllAsync();
+
+            btnRollbackNet = new Button { Location = new Point(266, 460), Size = new Size(170, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnRollbackNet.Click += async (s, e) => await RollbackAsync();
+
+            txtNetLog = new TextBox
+            {
+                Location = new Point(4, 510),
+                Size = new Size(884, 92),
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Consolas", 8.6f),
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
+            };
+            pnlNetwork.Controls.AddRange(new Control[] { btnApplyNet, btnRollbackNet, txtNetLog });
+            UpdateIpModeUI();
+        }
+
+        private void BuildPrintersView()
+        {
+            pnlPrinters = new Panel { Dock = DockStyle.Fill };
+            contentHost.Controls.Add(pnlPrinters);
+
+            txtPrinterSearch = new TextBox { Location = new Point(4, 8), Size = new Size(240, 28), BorderStyle = BorderStyle.FixedSingle };
+            txtPrinterSearch.TextChanged += (s, e) => RefreshPrintersGrid();
+            pnlPrinters.Controls.Add(txtPrinterSearch);
+
+            string[] protos = new string[] { "all", "raw", "ipp", "lpr", "smb" };
+            int px = 256;
+            foreach (string pr in protos)
+            {
+                string prKey = pr;
+                Button pb = MakeMiniBtn(pr.ToUpper(), px, 8, 52);
+                pb.Click += (s, e) => { printerProtoFilter = prKey; RefreshPrintersGrid(); };
+                pnlPrinters.Controls.Add(pb);
+                px += 56;
+            }
+
+            lblPrinterCount = new Label { Location = new Point(544, 14), AutoSize = true, Font = new Font("Segoe UI", 8.6f), Tag = "muted" };
+            btnScanPrinters = new Button { Location = new Point(620, 6), Size = new Size(140, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnScanPrinters.Click += async (s, e) => await ScanPrintersAsync();
+            btnAddPrinter = new Button { Location = new Point(768, 6), Size = new Size(122, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnAddPrinter.FlatAppearance.BorderSize = 0;
+            btnAddPrinter.Click += (s, e) =>
+            {
+                using (var dlg = new AddPrinterDialog(null, darkMode, isEn))
+                {
+                    if (dlg.ShowDialog(this) == DialogResult.OK && dlg.Result != null)
+                    {
+                        if (dlg.Result.IsDefault) foreach (var x in printers) x.IsDefault = false;
+                        printers.Add(dlg.Result);
+                        RefreshPrintersGrid(); RefreshTopology(); RefreshScript(); RefreshPageMeta();
+                    }
+                }
+            };
+            pnlPrinters.Controls.AddRange(new Control[] { lblPrinterCount, btnScanPrinters, btnAddPrinter });
+
+            gridPrinters = new DataGridView
+            {
+                Location = new Point(4, 52),
+                Size = new Size(886, 480),
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                RowHeadersVisible = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                MultiSelect = false,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                BorderStyle = BorderStyle.FixedSingle,
+                EnableHeadersVisualStyles = false
+            };
+            gridPrinters.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Enabled", HeaderText = "On", FillWeight = 12 });
+            gridPrinters.Columns.Add(new DataGridViewTextBoxColumn { Name = "Name", HeaderText = "Printer", ReadOnly = true, FillWeight = 32 });
+            gridPrinters.Columns.Add(new DataGridViewTextBoxColumn { Name = "Address", HeaderText = "Address / Port", ReadOnly = true, FillWeight = 22 });
+            gridPrinters.Columns.Add(new DataGridViewTextBoxColumn { Name = "Proto", HeaderText = "Protocol", ReadOnly = true, FillWeight = 12 });
+            gridPrinters.Columns.Add(new DataGridViewTextBoxColumn { Name = "Driver", HeaderText = "Driver", ReadOnly = true, FillWeight = 28 });
+            gridPrinters.CellContentClick += (s, e) =>
+            {
+                if (e.RowIndex >= 0 && e.ColumnIndex == 0)
+                {
+                    gridPrinters.CommitEdit(DataGridViewDataErrorContexts.Commit);
+                    PrinterEntry pe = gridPrinters.Rows[e.RowIndex].Tag as PrinterEntry;
+                    if (pe != null)
+                    {
+                        pe.Enabled = Convert.ToBoolean(gridPrinters.Rows[e.RowIndex].Cells[0].Value);
+                        RefreshPageMeta(); RefreshTopology(); RefreshScript();
+                    }
+                }
+            };
+            pnlPrinters.Controls.Add(gridPrinters);
+
+            btnInstallPrinters = new Button { Location = new Point(4, 544), Size = new Size(210, 36), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9f, FontStyle.Bold), Anchor = AnchorStyles.Bottom | AnchorStyles.Left, Cursor = Cursors.Hand };
+            btnInstallPrinters.FlatAppearance.BorderSize = 0;
+            btnInstallPrinters.Click += async (s, e) => await InstallSelectedPrintersAsync();
+
+            btnDefaultPrinter = new Button { Location = new Point(224, 544), Size = new Size(150, 36), FlatStyle = FlatStyle.Flat, Anchor = AnchorStyles.Bottom | AnchorStyles.Left, Cursor = Cursors.Hand };
+            btnDefaultPrinter.Click += (s, e) =>
+            {
+                PrinterEntry pe = SelectedPrinter();
+                if (pe == null) return;
+                foreach (var x in printers) x.IsDefault = false;
+                pe.IsDefault = true;
+                RefreshPrintersGrid(); RefreshScript();
+            };
+
+            btnEditPrinter = new Button { Location = new Point(382, 544), Size = new Size(110, 36), FlatStyle = FlatStyle.Flat, Anchor = AnchorStyles.Bottom | AnchorStyles.Left, Cursor = Cursors.Hand };
+            btnEditPrinter.Click += (s, e) =>
+            {
+                PrinterEntry pe = SelectedPrinter();
+                if (pe == null) return;
+                using (var dlg = new AddPrinterDialog(pe, darkMode, isEn))
+                {
+                    if (dlg.ShowDialog(this) == DialogResult.OK && dlg.Result != null)
+                    {
+                        if (dlg.Result.IsDefault) foreach (var x in printers) x.IsDefault = false;
+                        pe.Name = dlg.Result.Name; pe.Location = dlg.Result.Location; pe.Host = dlg.Result.Host;
+                        pe.Protocol = dlg.Result.Protocol; pe.Port = dlg.Result.Port; pe.Queue = dlg.Result.Queue;
+                        pe.Driver = dlg.Result.Driver; pe.IsDefault = dlg.Result.IsDefault; pe.UseWindowsUpdate = dlg.Result.UseWindowsUpdate;
+                        RefreshPrintersGrid(); RefreshTopology(); RefreshScript();
+                    }
+                }
+            };
+
+            btnDelPrinter = new Button { Location = new Point(500, 544), Size = new Size(110, 36), FlatStyle = FlatStyle.Flat, Anchor = AnchorStyles.Bottom | AnchorStyles.Left, Cursor = Cursors.Hand };
+            btnDelPrinter.Click += (s, e) =>
+            {
+                PrinterEntry pe = SelectedPrinter();
+                if (pe == null) return;
+                printers.Remove(pe);
+                RefreshPrintersGrid(); RefreshTopology(); RefreshScript(); RefreshPageMeta();
+            };
+
+            pnlPrinters.Controls.AddRange(new Control[] { btnInstallPrinters, btnDefaultPrinter, btnEditPrinter, btnDelPrinter });
+        }
+
+        private void BuildScriptView()
+        {
+            pnlScript = new Panel { Dock = DockStyle.Fill };
+            contentHost.Controls.Add(pnlScript);
+
+            lblScrMeta = new Label { Location = new Point(6, 12), AutoSize = true, Font = new Font("Consolas", 8.8f), Tag = "accent" };
+            btnScrApply = new Button { Location = new Point(4, 38), Size = new Size(132, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnScrApply.Click += (s, e) => { scriptMode = "apply"; RefreshScript(); ApplyTheme(); };
+            btnScrRollback = new Button { Location = new Point(140, 38), Size = new Size(132, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnScrRollback.Click += (s, e) => { scriptMode = "rollback"; RefreshScript(); ApplyTheme(); };
+            btnScrPs1 = new Button { Location = new Point(290, 38), Size = new Size(120, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Consolas", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnScrPs1.Click += (s, e) => { scriptFormat = "ps1"; RefreshScript(); ApplyTheme(); };
+            btnScrBat = new Button { Location = new Point(414, 38), Size = new Size(100, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Consolas", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnScrBat.Click += (s, e) => { scriptFormat = "bat"; RefreshScript(); ApplyTheme(); };
+
+            btnScrCopy = new Button { Location = new Point(540, 38), Size = new Size(108, 32), FlatStyle = FlatStyle.Flat, Anchor = AnchorStyles.Top | AnchorStyles.Right, Cursor = Cursors.Hand };
+            btnScrCopy.Click += (s, e) => { Clipboard.SetText(txtScriptPreview.Text); MessageBox.Show(isEn ? "Script copied to clipboard." : "Скрипт скопійовано у буфер обміну.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information); };
+            btnScrSave = new Button { Location = new Point(656, 38), Size = new Size(110, 32), FlatStyle = FlatStyle.Flat, Anchor = AnchorStyles.Top | AnchorStyles.Right, Cursor = Cursors.Hand };
+            btnScrSave.FlatAppearance.BorderSize = 0;
+            btnScrSave.Click += (s, e) => SaveGeneratedScript();
+            btnScrRun = new Button { Location = new Point(774, 38), Size = new Size(114, 32), FlatStyle = FlatStyle.Flat, Anchor = AnchorStyles.Top | AnchorStyles.Right, Cursor = Cursors.Hand };
+            btnScrRun.FlatAppearance.BorderSize = 0;
+            btnScrRun.Click += async (s, e) => await ApplyAllAsync();
+
+            txtScriptPreview = new TextBox
+            {
+                Location = new Point(4, 82),
+                Size = new Size(886, 496),
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Both,
+                WordWrap = false,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Consolas", 9f),
+                BackColor = Color.FromArgb(16, 24, 34),
+                ForeColor = Color.FromArgb(209, 224, 238),
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
+            };
+            pnlScript.Controls.AddRange(new Control[] { lblScrMeta, btnScrApply, btnScrRollback, btnScrPs1, btnScrBat, btnScrCopy, btnScrSave, btnScrRun, txtScriptPreview });
+        }
+
+        private void BuildTopologyView()
+        {
+            pnlTopology = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+            contentHost.Controls.Add(pnlTopology);
+
+            topoCanvas = new TopologyCanvas { Location = new Point(4, 4), Size = new Size(884, 256), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            pnlTopology.Controls.Add(topoCanvas);
+
+            CardPanel calcCard = new CardPanel { Location = new Point(4, 274), Size = new Size(884, 232), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            pnlTopology.Controls.Add(calcCard);
+
+            Label lct = new Label { Text = "IPv4 Subnet Calculator", Location = new Point(18, 14), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
+            txtCalcIp = MakeInput("__IP__", 18, 46, 210);
+            txtCalcMask = MakeInput("__MASK__", 242, 46, 210);
+            Button btnFromProf = MakeMiniBtn("From profile", 468, 46, 120);
+            btnFromProf.Click += (s, e) => { txtCalcIp.Text = txtIp.Text; txtCalcMask.Text = txtMask.Text; };
+            lblCalcResult = new Label { Location = new Point(18, 90), Size = new Size(844, 126), Font = new Font("Consolas", 9.4f), Tag = "text" };
+            txtCalcIp.TextChanged += (s, e) => RefreshCalc();
+            txtCalcMask.TextChanged += (s, e) => RefreshCalc();
+            calcCard.Controls.AddRange(new Control[] { lct, txtCalcIp, txtCalcMask, btnFromProf, lblCalcResult });
+            RefreshCalc();
+        }
+
+        private void BuildGuideView()
+        {
+            pnlGuide = new Panel { Dock = DockStyle.Fill };
+            contentHost.Controls.Add(pnlGuide);
+
+            txtGuideBody = new TextBox
+            {
+                Location = new Point(4, 4),
+                Size = new Size(884, 560),
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 9.8f),
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
+            };
+            pnlGuide.Controls.Add(txtGuideBody);
+            RefreshGuide();
+        }
+
+        private void BuildUpdatesView()
+        {
+            pnlUpdates = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+            contentHost.Controls.Add(pnlUpdates);
+
+            // Portable EXE Card (ONLY EXE download button)
+            CardPanel exeCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 124), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            Label leTitle = new Label { Text = "Portable Windows (no install)", Location = new Point(20, 16), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
+            btnDownloadExe = new Button { Location = new Point(20, 48), Size = new Size(250, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnDownloadExe.FlatAppearance.BorderSize = 0;
+            btnDownloadExe.Click += async (s, e) =>
+            {
+                if (string.IsNullOrEmpty(latestExeUrl)) await CheckUpdatesAsync();
+                if (!string.IsNullOrEmpty(latestExeUrl))
+                {
+                    Process.Start(latestExeUrl);
+                    lblExeNotice.Text = isEn ? "Downloading " + latestExeName + "..." : "Завантаження " + latestExeName + "...";
+                }
+                else
+                {
+                    lblExeNotice.Text = isEn ? "No newer EXE release published yet." : "Новий реліз NetworkMaster.exe ще не опубліковано на сервері оновлень.";
+                }
+            };
+            lblExeNotice = new Label { Location = new Point(20, 94), AutoSize = true, Font = new Font("Segoe UI", 8.5f), Tag = "muted" };
+            exeCard.Controls.AddRange(new Control[] { leTitle, btnDownloadExe, lblExeNotice });
+            pnlUpdates.Controls.Add(exeCard);
+
+            // Updates Card
+            CardPanel updCard = new CardPanel { Location = new Point(4, 142), Size = new Size(884, 128), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            Label luTitle = new Label { Text = "Application Updates", Location = new Point(20, 16), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
+            btnCheckUpdates = new Button { Location = new Point(686, 14), Size = new Size(176, 34), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right, Cursor = Cursors.Hand };
+            btnCheckUpdates.FlatAppearance.BorderSize = 0;
+            btnCheckUpdates.Click += async (s, e) => await CheckUpdatesAsync();
+            chkAutoCheck = new CheckBox { Location = new Point(20, 54), AutoSize = true };
+            lblUpdateStatus = new Label { Location = new Point(20, 84), Size = new Size(840, 28), Font = new Font("Segoe UI", 9f), Tag = "accent" };
+            updCard.Controls.AddRange(new Control[] { luTitle, btnCheckUpdates, chkAutoCheck, lblUpdateStatus });
+            pnlUpdates.Controls.Add(updCard);
+
+            // About & Changelog
+            CardPanel aboutCard = new CardPanel { Location = new Point(4, 284), Size = new Size(884, 280), Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
+            Label laTitle = new Label { Text = AppName + " v" + AppVersion + "  ·  " + AppAuthor, Location = new Point(20, 16), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
+            txtChangelog = new TextBox
+            {
+                Location = new Point(20, 48),
+                Size = new Size(842, 212),
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 9f),
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
+            };
+            aboutCard.Controls.AddRange(new Control[] { laTitle, txtChangelog });
+            pnlUpdates.Controls.Add(aboutCard);
+        }
+
+        private Label MakeFieldLabel(string text, int x, int y)
+        {
+            return new Label { Text = text, Location = new Point(x, y), AutoSize = true, Font = new Font("Segoe UI", 8.2f), Tag = "muted" };
+        }
+
+        private TextBox MakeInput(string text, int x, int y, int width)
+        {
+            return new TextBox { Text = text, Location = new Point(x, y), Size = new Size(width, 26), BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 9.2f) };
+        }
+
+        private Button MakeMiniBtn(string text, int x, int y, int width)
+        {
+            Button b = new Button { Text = text, Location = new Point(x, y), Size = new Size(width, 26), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8f, FontStyle.Bold), Cursor = Cursors.Hand };
+            return b;
+        }
+
+        private void SwitchSection(string key)
+        {
+            activeSection = key;
+            pnlNetwork.Visible = key == "network";
+            pnlPrinters.Visible = key == "printers";
+            pnlScript.Visible = key == "script";
+            pnlTopology.Visible = key == "topology";
+            pnlGuide.Visible = key == "guide";
+            pnlUpdates.Visible = key == "updates";
+            UpdateNavStyles();
+            RefreshHeaderMeta();
+            if (key == "script") RefreshScript();
+            if (key == "topology") RefreshTopology();
+        }
+
+        private void ApplyTheme()
+        {
+            ComputeThemeColors();
+            BackColor = cCanvas;
+            ForeColor = cText;
+            sidebar.BackColor = cChrome;
+            topBar.BackColor = cChrome;
+            pageHeader.BackColor = cCanvas;
+            contentHost.BackColor = cCanvas;
+            lstProfiles.BackColor = cInput;
+            lstProfiles.ForeColor = cText;
+
+            PaintTree(this);
+
+            // Specific styled buttons
+            btnQuickDownload.BackColor = cPrimary;
+            btnQuickDownload.ForeColor = Color.White;
+            btnTheme.BackColor = cCard;
+            btnTheme.ForeColor = cText;
+            btnTheme.FlatAppearance.BorderColor = cCardBorder;
+            btnLangUa.BackColor = !isEn ? cNavActive : cInput;
+            btnLangUa.ForeColor = !isEn ? cAccent : cTextMuted;
+            btnLangUa.FlatAppearance.BorderColor = cCardBorder;
+            btnLangEn.BackColor = isEn ? cNavActive : cInput;
+            btnLangEn.ForeColor = isEn ? cAccent : cTextMuted;
+            btnLangEn.FlatAppearance.BorderColor = cCardBorder;
+            btnProfSave.BackColor = cCard; btnProfSave.ForeColor = cText; btnProfSave.FlatAppearance.BorderColor = cCardBorder;
+            btnProfDel.BackColor = cCard; btnProfDel.ForeColor = cTextMuted; btnProfDel.FlatAppearance.BorderColor = cCardBorder;
+
+            btnApplyNet.BackColor = cGreen; btnApplyNet.ForeColor = Color.White;
+            btnRollbackNet.BackColor = cCard; btnRollbackNet.ForeColor = cText; btnRollbackNet.FlatAppearance.BorderColor = cCardBorder;
+            btnAutoDetect.BackColor = cInput; btnAutoDetect.ForeColor = cAccent; btnAutoDetect.FlatAppearance.BorderColor = cAccent;
+            btnScanPrinters.BackColor = cInput; btnScanPrinters.ForeColor = cAccent; btnScanPrinters.FlatAppearance.BorderColor = cCardBorder;
+            btnAddPrinter.BackColor = cPrimary; btnAddPrinter.ForeColor = Color.White;
+            btnInstallPrinters.BackColor = cGreen; btnInstallPrinters.ForeColor = Color.White;
+            btnDefaultPrinter.BackColor = cCard; btnDefaultPrinter.ForeColor = cText; btnDefaultPrinter.FlatAppearance.BorderColor = cCardBorder;
+            btnEditPrinter.BackColor = cCard; btnEditPrinter.ForeColor = cText; btnEditPrinter.FlatAppearance.BorderColor = cCardBorder;
+            btnDelPrinter.BackColor = cCard; btnDelPrinter.ForeColor = Color.FromArgb(248, 113, 113); btnDelPrinter.FlatAppearance.BorderColor = cCardBorder;
+
+            btnScrSave.BackColor = cPrimary; btnScrSave.ForeColor = Color.White;
+            btnScrRun.BackColor = cGreen; btnScrRun.ForeColor = Color.White;
+            btnScrCopy.BackColor = cCard; btnScrCopy.ForeColor = cText; btnScrCopy.FlatAppearance.BorderColor = cCardBorder;
+            btnScrApply.BackColor = scriptMode == "apply" ? cNavActive : cInput; btnScrApply.ForeColor = cText; btnScrApply.FlatAppearance.BorderColor = cCardBorder;
+            btnScrRollback.BackColor = scriptMode == "rollback" ? cNavActive : cInput; btnScrRollback.ForeColor = cText; btnScrRollback.FlatAppearance.BorderColor = cCardBorder;
+            btnScrPs1.BackColor = scriptFormat == "ps1" ? cNavActive : cInput; btnScrPs1.ForeColor = cText; btnScrPs1.FlatAppearance.BorderColor = cCardBorder;
+            btnScrBat.BackColor = scriptFormat == "bat" ? cNavActive : cInput; btnScrBat.ForeColor = cText; btnScrBat.FlatAppearance.BorderColor = cCardBorder;
+
+            btnDownloadExe.BackColor = cGreen; btnDownloadExe.ForeColor = Color.White;
+            btnCheckUpdates.BackColor = cPrimary; btnCheckUpdates.ForeColor = Color.White;
+
+            // Grid theme
+            gridPrinters.BackgroundColor = cInput;
+            gridPrinters.GridColor = cCardBorder;
+            gridPrinters.ColumnHeadersDefaultCellStyle.BackColor = cChrome;
+            gridPrinters.ColumnHeadersDefaultCellStyle.ForeColor = cTextMuted;
+            gridPrinters.DefaultCellStyle.BackColor = cCard;
+            gridPrinters.DefaultCellStyle.ForeColor = cText;
+            gridPrinters.DefaultCellStyle.SelectionBackColor = cPrimary;
+            gridPrinters.DefaultCellStyle.SelectionForeColor = Color.White;
+
+            txtScriptPreview.BackColor = Color.FromArgb(16, 24, 34);
+            txtScriptPreview.ForeColor = Color.FromArgb(209, 224, 238);
+            txtGuideBody.BackColor = cCard; txtGuideBody.ForeColor = cText;
+            txtChangelog.BackColor = cInput; txtChangelog.ForeColor = cText;
+            txtNetLog.BackColor = cInput; txtNetLog.ForeColor = cText;
+
+            UpdateIpModeUI();
+            UpdateNavStyles();
+            UpdateOsButtons();
+            if (topoCanvas != null) { topoCanvas.DarkMode = darkMode; topoCanvas.Invalidate(); }
+        }
+
+        private void PaintTree(Control root)
+        {
+            foreach (Control c in root.Controls)
+            {
+                if (c is CardPanel)
+                {
+                    CardPanel cp = (CardPanel)c;
+                    cp.FillColor = cCard;
+                    cp.BorderColor = cCardBorder;
+                    cp.Invalidate();
+                }
+                else if (c is TextBox && c != txtScriptPreview)
+                {
+                    c.BackColor = cInput;
+                    c.ForeColor = cText;
+                }
+                else if (c is ComboBox)
+                {
+                    c.BackColor = cInput;
+                    c.ForeColor = cText;
+                }
+                else if (c is CheckBox)
+                {
+                    c.ForeColor = cText;
+                }
+                else if (c is Label)
+                {
+                    string tag = c.Tag as string;
+                    if (tag == "title") c.ForeColor = darkMode ? Color.White : Color.FromArgb(23, 26, 33);
+                    else if (tag == "accent") c.ForeColor = cAccent;
+                    else if (tag == "muted") c.ForeColor = cTextMuted;
+                    else c.ForeColor = cText;
+                }
+                else if (c is Button && c.Parent is CardPanel)
+                {
+                    if (c != btnAutoDetect && c != btnModeStatic && c != btnModeDhcp && c != btnDownloadExe && c != btnCheckUpdates)
+                    {
+                        c.BackColor = cInput;
+                        c.ForeColor = cText;
+                        ((Button)c).FlatAppearance.BorderColor = cCardBorder;
+                    }
+                }
+                if (c.HasChildren) PaintTree(c);
+            }
+        }
+
+        private void UpdateNavStyles()
+        {
+            foreach (var kv in navButtons)
+            {
+                bool active = kv.Key == activeSection;
+                kv.Value.BackColor = active ? cNavActive : cChrome;
+                kv.Value.ForeColor = active ? cAccent : cTextMuted;
+            }
+        }
+
+        private void UpdateOsButtons()
+        {
+            Button[] arr = new Button[] { btnOsWin, btnOsLinux, btnOsMac };
+            string[] keys = new string[] { "windows", "linux", "macos" };
+            for (int i = 0; i < 3; i++)
+            {
+                bool active = targetOS == keys[i];
+                arr[i].BackColor = active ? cNavActive : cInput;
+                arr[i].ForeColor = active ? cAccent : cTextMuted;
+                arr[i].FlatAppearance.BorderColor = cCardBorder;
+            }
+        }
+
+        private void UpdateIpModeUI()
+        {
+            txtIp.Enabled = !ipDhcp;
+            txtMask.Enabled = !ipDhcp;
+            cmbCidr.Enabled = !ipDhcp;
+            txtGw.Enabled = !ipDhcp;
+            btnModeStatic.BackColor = !ipDhcp ? cNavActive : cInput;
+            btnModeStatic.ForeColor = !ipDhcp ? cAccent : cTextMuted;
+            btnModeStatic.FlatAppearance.BorderColor = cCardBorder;
+            btnModeDhcp.BackColor = ipDhcp ? cNavActive : cInput;
+            btnModeDhcp.ForeColor = ipDhcp ? cAccent : cTextMuted;
+            btnModeDhcp.FlatAppearance.BorderColor = cCardBorder;
+        }
+
+        private void ApplyLanguage()
+        {
+            int activeP = 0;
+            foreach (var p in printers) if (p.Enabled) activeP++;
+            navButtons["network"].Text = isEn ? "Network" : "Мережа";
+            navButtons["printers"].Text = (isEn ? "Printers" : "Принтери") + "   (" + activeP + "/" + printers.Count + ")";
+            navButtons["script"].Text = isEn ? "Generated Script" : "Готовий скрипт";
+            navButtons["topology"].Text = isEn ? "Topology & Subnet" : "Топологія і підмережа";
+            navButtons["guide"].Text = isEn ? "Guide" : "Інструкція";
+            navButtons["updates"].Text = isEn ? "Updates & EXE" : "Оновлення та EXE";
+
+            lblProfilesTitle.Text = isEn ? "SAVED PROFILES" : "ЗБЕРЕЖЕНІ ПРОФІЛІ";
+            btnProfSave.Text = isEn ? "Save" : "Зберегти";
+            btnProfDel.Text = isEn ? "Delete" : "Видалити";
+
+            btnTheme.Text = darkMode ? "Dark" : (isEn ? "Light" : "Світла");
+            btnQuickDownload.Text = isEn ? "Download script" : "Завантажити скрипт";
+
+            btnAutoDetect.Text = isEn ? "Auto-detect LAN" : "Автовиявити мережу";
+            btnModeStatic.Text = isEn ? "Static IP" : "Статична IP";
+            btnModeDhcp.Text = isEn ? "DHCP (auto)" : "DHCP (авто)";
+            btnApplyNet.Text = isEn ? "Apply Network & Printers" : "Застосувати налаштування";
+            btnRollbackNet.Text = isEn ? "Rollback to DHCP" : "Відкат до DHCP";
+
+            chkAutoDetect.Text = isEn ? "Auto-detect active local network on launch" : "Автовиявлення доступної локальної мережі при запуску";
+            chkPrinterPerms.Text = isEn ? "Configure all printer permissions automatically" : "Автоматично налаштувати всі дозволи для принтера";
+            chkPrivateProf.Text = isEn ? "Set network profile to Private" : "Перевести профіль мережі у «Приватний»";
+            chkFirewall.Text = isEn ? "Enable firewall rules & printer ports" : "Відкрити брандмауер і порти друку";
+            chkSpooler.Text = isEn ? "Restart Print Spooler service" : "Перезапустити службу друку (Spooler)";
+            chkFlushDns.Text = isEn ? "Flush DNS cache" : "Очистити кеш DNS";
+            chkVerifyPing.Text = isEn ? "Verify gateway connectivity (ping)" : "Перевірити доступність шлюзу (ping)";
+            chkWinsock.Text = isEn ? "Reset Winsock (reboot required)" : "Скинути Winsock (потрібен ребут)";
+
+            btnScanPrinters.Text = isEn ? "Discover on LAN" : "Виявити в мережі";
+            btnAddPrinter.Text = isEn ? "+ Add printer" : "+ Додати принтер";
+            btnInstallPrinters.Text = isEn ? "Install selected printers" : "Встановити обрані принтери";
+            btnDefaultPrinter.Text = isEn ? "Set default" : "За замовчуванням";
+            btnEditPrinter.Text = isEn ? "Edit" : "Редагувати";
+            btnDelPrinter.Text = isEn ? "Delete" : "Видалити";
+
+            btnScrApply.Text = isEn ? "Apply Setup" : "Налаштування";
+            btnScrRollback.Text = isEn ? "Rollback (DHCP)" : "Відкат (DHCP)";
+            btnScrCopy.Text = isEn ? "Copy" : "Копіювати";
+            btnScrSave.Text = isEn ? "Save" : "Зберегти";
+            btnScrRun.Text = isEn ? "Run now" : "Запустити";
+
+            btnDownloadExe.Text = isEn ? "Download NetworkMaster.exe" : "Завантажити NetworkMaster.exe";
+            btnCheckUpdates.Text = isEn ? "Check for updates" : "Перевірити оновлення";
+            chkAutoCheck.Text = isEn ? "Auto-check for updates on launch" : "Автоперевірка оновлень при відкритті";
+            lblUpdateStatus.Text = isEn ? "Current version: v" + AppVersion + " · Every change bumps +0.0.1" : "Поточна версія: v" + AppVersion + " · Кожна зміна +0.0.1";
+
+            txtChangelog.Text = isEn
+                ? "v" + AppVersion + " — Full desktop UI parity with web preview (sidebar, 6 sections, Dark/Light themes, UA/EN flags, topology diagram, subnet calculator, saved profiles).\r\nv1.0.4 — LAN auto-detection & complete automatic printer permissions setup.\r\nv1.0.3 — Ukrainian / English flag switcher.\r\nv1.0.2 — Network printer discovery & Windows Update driver installation.\r\nv1.0.1 — Network Master rebrand & Dark theme."
+                : "v" + AppVersion + " — Повна відповідність десктопного інтерфейсу попередньому перегляду (бічна панель, 6 розділів, теми Dark/Світла, прапорці UA/EN, топологія, калькулятор підмережі, профілі).\r\nv1.0.4 — Автовиявлення локальної мережі та повне автоналаштування дозволів для принтерів.\r\nv1.0.3 — Перемикач мови з прапорцями UA / EN.\r\nv1.0.2 — Виявлення мережевих принтерів і драйвери з Windows Update.\r\nv1.0.1 — Перейменування в Network Master і темна тема.";
+
+            RefreshHeaderMeta();
+            RefreshGuide();
+        }
+
+        private void RefreshHeaderMeta()
+        {
+            string title = navButtons[activeSection].Text;
+            if (activeSection == "printers") title = isEn ? "Network Printers" : "Мережеві принтери";
+            string sub = "";
+            if (activeSection == "network") sub = isEn ? "Configure IPv4, DNS, auto-detection, and automatic printer permissions" : "Вкажіть параметри IPv4, DNS, автовиявлення та дозволи для принтерів";
+            else if (activeSection == "printers") sub = isEn ? "Add printers manually or discover them on the LAN with Windows Update drivers" : "Додайте принтери вручну або виявіть їх у мережі з драйверами Windows Update";
+            else if (activeSection == "script") sub = isEn ? "Copy, save, or execute the automation script directly" : "Скопіюйте, збережіть або запустіть згенерований скрипт";
+            else if (activeSection == "topology") sub = isEn ? "Visual network diagram and IPv4 subnet calculator" : "Візуальна схема локальної мережі та калькулятор підмережі";
+            else if (activeSection == "guide") sub = isEn ? "Step-by-step instructions and troubleshooting FAQ" : "Покрокова інструкція для Windows, Linux і macOS";
+            else if (activeSection == "updates") sub = isEn ? "Portable EXE download, background updates, and changelog" : "Завантаження NetworkMaster.exe, перевірка оновлень та історія версій";
+
+            lblBreadcrumb.Text = AppName + "  /  " + title;
+            lblPageTitle.Text = title;
+            lblPageSubtitle.Text = sub;
+            RefreshPageMeta();
+        }
+
+        private void RefreshPageMeta()
+        {
+            int activeP = 0;
+            foreach (var p in printers) if (p.Enabled) activeP++;
+            lblPageMeta.Text = "v" + AppVersion + "  ·  " + (ipDhcp ? "DHCP" : txtIp.Text) + "  ·  " + (isEn ? "Printers in script: " : "Принтерів у скрипті: ") + activeP;
+            navButtons["printers"].Text = (isEn ? "Printers" : "Принтери") + "   (" + activeP + "/" + printers.Count + ")";
+        }
+
+        private void RefreshAllDynamic()
+        {
+            UpdateSubnetLabel();
+            RefreshPrintersGrid();
+            RefreshTopology();
+            RefreshCalc();
+            RefreshScript();
+            RefreshGuide();
+        }
+
+        private void UpdateSubnetLabel()
+        {
+            lblSubnetSummary.Text = ipDhcp ? (isEn ? "DHCP mode — IP, mask, and gateway assigned automatically" : "Режим DHCP — IP, маска та шлюз видаються роутером автоматично") : SubnetCalc.GetInfoSummary(txtIp.Text, txtMask.Text, isEn);
+        }
+
+        private void RefreshPrintersGrid()
+        {
+            gridPrinters.Rows.Clear();
+            string q = (txtPrinterSearch.Text ?? "").Trim().ToLowerInvariant();
+            int shown = 0;
+            foreach (var p in printers)
+            {
+                if (printerProtoFilter != "all" && p.Protocol != printerProtoFilter) continue;
+                if (!string.IsNullOrEmpty(q) && !p.Name.ToLowerInvariant().Contains(q) && !p.Host.ToLowerInvariant().Contains(q) && !p.Location.ToLowerInvariant().Contains(q)) continue;
+                int rowIdx = gridPrinters.Rows.Add(
+                    p.Enabled,
+                    p.Name + (p.IsDefault ? (isEn ? "  [Default]" : "  [Основний]") : "") + (string.IsNullOrEmpty(p.Location) ? "" : " — " + p.Location),
+                    p.Host + ":" + p.Port,
+                    p.Protocol.ToUpper(),
+                    p.Driver + (p.UseWindowsUpdate ? " (WU)" : "")
+                );
+                gridPrinters.Rows[rowIdx].Tag = p;
+                shown++;
+            }
+            lblPrinterCount.Text = shown + " / " + printers.Count;
+        }
+
+        private PrinterEntry SelectedPrinter()
+        {
+            if (gridPrinters.SelectedRows.Count == 0) return null;
+            return gridPrinters.SelectedRows[0].Tag as PrinterEntry;
+        }
+
+        private void RefreshTopology()
+        {
+            if (topoCanvas == null) return;
+            topoCanvas.DarkMode = darkMode;
+            topoCanvas.IsEn = isEn;
+            topoCanvas.Dhcp = ipDhcp;
+            topoCanvas.Gateway = txtGw.Text.Trim();
+            topoCanvas.DnsText = txtDns1.Text.Trim();
+            topoCanvas.Ip = txtIp.Text.Trim();
+            topoCanvas.Mask = txtMask.Text.Trim();
+            topoCanvas.Adapter = txtAdapter.Text.Trim();
+            topoCanvas.Workgroup = txtWorkgroup.Text.Trim();
+            topoCanvas.Printers = printers;
+            topoCanvas.Invalidate();
+        }
+
+        private void RefreshCalc()
+        {
+            if (lblCalcResult == null) return;
+            string ip = txtCalcIp.Text.Trim();
+            string mask = txtCalcMask.Text.Trim();
+            if (!SubnetCalc.IsValidIPv4(ip) || !SubnetCalc.IsValidMask(mask))
+            {
+                lblCalcResult.Text = isEn ? "Enter a valid IPv4 address and subnet mask." : "Введіть коректну IPv4-адресу та маску підмережі.";
+                return;
+            }
+            uint ipInt = SubnetCalc.IpToInt(ip);
+            uint mInt = SubnetCalc.IpToInt(mask);
+            int cidr = SubnetCalc.MaskToCidr(mask);
+            uint net = ipInt & mInt;
+            uint bcast = net | (~mInt);
+            uint wild = ~mInt;
+            long hostsCount = (long)(1UL << (32 - cidr)) - 2;
+            if (cidr == 31) hostsCount = 2;
+            if (cidr == 32) hostsCount = 1;
+            uint first = cidr >= 31 ? net : net + 1;
+            uint last = cidr >= 31 ? bcast : bcast - 1;
+            lblCalcResult.Text = (isEn ? "CIDR:              /" : "CIDR:              /") + cidr + "\r\n" +
+                (isEn ? "Network Address:   " : "Адреса мережі:     ") + SubnetCalc.IntToIp(net) + "\r\n" +
+                (isEn ? "Broadcast:         " : "Broadcast:         ") + SubnetCalc.IntToIp(bcast) + "\r\n" +
+                (isEn ? "Usable Range:      " : "Робочий діапазон:  ") + SubnetCalc.IntToIp(first) + " — " + SubnetCalc.IntToIp(last) + "\r\n" +
+                (isEn ? "Wildcard Mask:     " : "Зворотна маска:    ") + SubnetCalc.IntToIp(wild) + "\r\n" +
+                (isEn ? "Usable Hosts:      " : "Доступно хостів:   ") + hostsCount + "\r\n" +
+                (isEn ? "Class / Type:      " : "Клас і тип:        ") + SubnetCalc.GetClassLabel(ip, isEn);
+        }
+
+        private void RefreshGuide()
+        {
+            if (txtGuideBody == null) return;
+            if (isEn)
+            {
+                txtGuideBody.Text = "Execution Guide (" + targetOS.ToUpper() + ")\r\n\r\n" +
+                    "1. Open the Network tab and click 'Auto-detect LAN' or enter your IPv4/DNS values.\r\n" +
+                    "2. Open the Printers tab to add printers manually or scan the active subnet on ports 9100/631/515.\r\n" +
+                    "3. Keep 'Configure all printer permissions automatically' enabled to set Private profile, Spooler/WSD/SSDP services, firewall ports, Point and Print policies, and RpcAuthnLevelPrivacyEnabled.\r\n" +
+                    "4. Click 'Apply Network & Printers' (run NetworkMaster.exe as Administrator) or export a script from 'Generated Script'.\r\n\r\n" +
+                    "FAQ\r\n" +
+                    "• Best protocol? Raw TCP/IP (9100) for classic office laser printers; IPP (631) for driverless printing.\r\n" +
+                    "• Windows Update drivers? Network Master queries Microsoft.Update.Session automatically and falls back to Microsoft IPP Class Driver.\r\n" +
+                    "• How to undo? Switch 'Generated Script' to 'Rollback (DHCP)' or click 'Rollback to DHCP'.";
+            }
+            else
+            {
+                txtGuideBody.Text = "Інструкція із запуску (" + targetOS.ToUpper() + ")\r\n\r\n" +
+                    "1. У розділі «Мережа» натисніть «Автовиявити мережу» або вкажіть IPv4/DNS вручну.\r\n" +
+                    "2. У розділі «Принтери» додайте принтери або запустіть автопошук у підмережі (порти 9100/631/515).\r\n" +
+                    "3. Залиште увімкненою опцію «Автоматично налаштувати всі дозволи для принтера» — програма сама налаштує Приватний профіль, служби Spooler/WSD/SSDP, порти брандмауера, Point and Print та RpcAuthnLevelPrivacyEnabled.\r\n" +
+                    "4. Натисніть «Застосувати налаштування» (від імені Адміністратора) або збережіть скрипт у розділі «Готовий скрипт».\r\n\r\n" +
+                    "Часті запитання\r\n" +
+                    "• Який протокол обрати? Raw TCP/IP (9100) для офісних лазерних принтерів; IPP (631) для сучасного друку без драйверів.\r\n" +
+                    "• Драйвери Windows Update? Програма шукає їх через Microsoft.Update.Session та використовує Microsoft IPP Class Driver як резервний варіант.\r\n" +
+                    "• Як відкотити зміни? Перемкніть режим на «Відкат (DHCP)» або натисніть кнопку «Відкат до DHCP».";
+            }
+        }
+
+        private string BuildScriptText()
+        {
+            StringBuilder sb = new StringBuilder();
+            string adapter = string.IsNullOrWhiteSpace(txtAdapter.Text) ? "Ethernet" : txtAdapter.Text.Trim();
+            int activeP = 0;
+            foreach (var p in printers) if (p.Enabled) activeP++;
+
+            if (targetOS == "windows" && scriptFormat == "bat")
+            {
+                sb.AppendLine("@echo off");
+                sb.AppendLine("chcp 65001 >nul");
+                sb.AppendLine("title " + AppName + " v" + AppVersion);
+                sb.AppendLine("net session >nul 2>&1 || (powershell -Command \"Start-Process '%~f0' -Verb RunAs\" & exit /b)");
+                sb.AppendLine("set \"ADAPTER=" + adapter + "\"");
+                if (scriptMode == "rollback")
+                {
+                    sb.AppendLine("netsh interface ipv4 set address name=\"%ADAPTER%\" source=dhcp");
+                    sb.AppendLine("netsh interface ipv4 set dnsservers name=\"%ADAPTER%\" source=dhcp");
+                    sb.AppendLine("ipconfig /renew & ipconfig /flushdns");
+                }
+                else
+                {
+                    if (ipDhcp) sb.AppendLine("netsh interface ipv4 set address name=\"%ADAPTER%\" source=dhcp");
+                    else sb.AppendLine("netsh interface ipv4 set address name=\"%ADAPTER%\" static " + txtIp.Text.Trim() + " " + txtMask.Text.Trim() + " " + txtGw.Text.Trim());
+                    if (!string.IsNullOrWhiteSpace(txtDns1.Text)) sb.AppendLine("netsh interface ipv4 set dnsservers name=\"%ADAPTER%\" static " + txtDns1.Text.Trim() + " primary");
+                    if (!string.IsNullOrWhiteSpace(txtDns2.Text)) sb.AppendLine("netsh interface ipv4 add dnsservers name=\"%ADAPTER%\" " + txtDns2.Text.Trim() + " index=2");
+                    sb.AppendLine("netsh advfirewall firewall set rule group=\"File and Printer Sharing\" new enable=Yes >nul 2>&1");
+                    sb.AppendLine("netsh advfirewall firewall set rule group=\"Network Discovery\" new enable=Yes >nul 2>&1");
+                    sb.AppendLine("netsh advfirewall firewall add rule name=\"NetworkMaster Printer TCP\" dir=out action=allow protocol=TCP remoteport=9100,631,515,445 >nul 2>&1");
+                    sb.AppendLine("for %%S in (Spooler FDResPub fdPHost SSDPSRV upnphost LanmanWorkstation LanmanServer) do (sc config %%S start= auto >nul 2>&1 & net start %%S >nul 2>&1)");
+                    sb.AppendLine("reg add \"HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint\" /v RestrictDriverInstallationToAdministrators /t REG_DWORD /d 0 /f >nul 2>&1");
+                    sb.AppendLine("reg add \"HKLM\\SYSTEM\\CurrentControlSet\\Control\\Print\" /v RpcAuthnLevelPrivacyEnabled /t REG_DWORD /d 0 /f >nul 2>&1");
+                }
+                sb.AppendLine("pause");
+                return sb.ToString();
+            }
+
+            if (targetOS == "linux" || targetOS == "macos")
+            {
+                sb.AppendLine("#!/usr/bin/env bash");
+                sb.AppendLine("# " + AppName + " v" + AppVersion + " (" + targetOS + ")");
+                sb.AppendLine("# " + AppAuthor);
+                sb.AppendLine("set -euo pipefail");
+                sb.AppendLine(scriptMode == "rollback" ? "echo \"Rollback to DHCP\"" : "echo \"Applying network & " + activeP + " printers\"");
+                foreach (var p in printers)
+                {
+                    if (!p.Enabled) continue;
+                    string uri = p.Protocol == "ipp" ? "ipp://" + p.Host + ":" + p.Port + "/" + (string.IsNullOrEmpty(p.Queue) ? "ipp/print" : p.Queue) : "socket://" + p.Host + ":" + p.Port;
+                    sb.AppendLine("lpadmin -p '" + p.Name.Replace(" ", "_") + "' -E -v '" + uri + "' -m everywhere");
+                }
+                return sb.ToString();
+            }
+
+            // Windows PowerShell
+            sb.AppendLine("#Requires -RunAsAdministrator");
+            sb.AppendLine("# " + AppName + " v" + AppVersion + " — " + AppAuthor);
+            sb.AppendLine("$ErrorActionPreference = 'Continue'");
+            if (chkAutoDetect.Checked)
+            {
+                sb.AppendLine("$Route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -AddressFamily IPv4 -ErrorAction SilentlyContinue | Sort-Object RouteMetric,InterfaceMetric | Select-Object -First 1");
+                sb.AppendLine("$Adapter = if ($Route) { Get-NetAdapter -InterfaceIndex $Route.InterfaceIndex } else { Get-NetAdapter -Name '" + adapter.Replace("'", "''") + "' }");
+            }
+            else
+            {
+                sb.AppendLine("$Adapter = Get-NetAdapter -Name '" + adapter.Replace("'", "''") + "'");
+            }
+            if (scriptMode == "rollback")
+            {
+                sb.AppendLine("Set-NetIPInterface -InterfaceIndex $Adapter.ifIndex -Dhcp Enabled");
+                sb.AppendLine("Set-DnsClientServerAddress -InterfaceIndex $Adapter.ifIndex -ResetServerAddresses");
+                sb.AppendLine("ipconfig /renew | Out-Null; ipconfig /flushdns | Out-Null");
+            }
+            else
+            {
+                if (ipDhcp)
+                    sb.AppendLine("Set-NetIPInterface -InterfaceIndex $Adapter.ifIndex -Dhcp Enabled");
+                else
+                    sb.AppendLine("New-NetIPAddress -InterfaceIndex $Adapter.ifIndex -IPAddress '" + txtIp.Text.Trim() + "' -PrefixLength " + SubnetCalc.MaskToCidr(txtMask.Text) + " -DefaultGateway '" + txtGw.Text.Trim() + "' -ErrorAction SilentlyContinue");
+
+                if (!string.IsNullOrWhiteSpace(txtDns1.Text))
+                    sb.AppendLine("Set-DnsClientServerAddress -InterfaceIndex $Adapter.ifIndex -ServerAddresses @('" + txtDns1.Text.Trim() + "'" + (string.IsNullOrWhiteSpace(txtDns2.Text) ? "" : ",'" + txtDns2.Text.Trim() + "'") + ")");
+
+                if (chkPrivateProf.Checked || chkPrinterPerms.Checked)
+                    sb.AppendLine("Set-NetConnectionProfile -InterfaceIndex $Adapter.ifIndex -NetworkCategory Private -ErrorAction SilentlyContinue");
+
+                if (chkFirewall.Checked || chkPrinterPerms.Checked)
+                {
+                    sb.AppendLine("Enable-NetFirewallRule -DisplayGroup 'File and Printer Sharing','Network Discovery' -ErrorAction SilentlyContinue");
+                    sb.AppendLine("New-NetFirewallRule -DisplayName 'NetworkMaster Printer TCP' -Direction Outbound -Action Allow -Protocol TCP -RemotePort 9100,631,515,445 -ErrorAction SilentlyContinue | Out-Null");
+                    sb.AppendLine("New-NetFirewallRule -DisplayName 'NetworkMaster Printer UDP' -Direction Outbound -Action Allow -Protocol UDP -RemotePort 3702,5353 -ErrorAction SilentlyContinue | Out-Null");
+                }
+
+                if (chkPrinterPerms.Checked)
+                {
+                    sb.AppendLine("foreach ($s in @('Spooler','FDResPub','fdPHost','SSDPSRV','upnphost','LanmanWorkstation','LanmanServer')) { Set-Service $s -StartupType Automatic -ErrorAction SilentlyContinue; Start-Service $s -ErrorAction SilentlyContinue }");
+                    sb.AppendLine("New-Item 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint' -Force | Out-Null");
+                    sb.AppendLine("Set-ItemProperty 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint' -Name RestrictDriverInstallationToAdministrators -Value 0 -Type DWord -ErrorAction SilentlyContinue");
+                    sb.AppendLine("Set-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Print' -Name RpcAuthnLevelPrivacyEnabled -Value 0 -Type DWord -ErrorAction SilentlyContinue");
+                    sb.AppendLine("Set-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\DriverSearching' -Name SearchOrderConfig -Value 1 -Type DWord -ErrorAction SilentlyContinue");
+                }
+
+                foreach (var p in printers)
+                {
+                    if (!p.Enabled) continue;
+                    string pName = p.Name.Replace("'", "''");
+                    string pHost = p.Host.Replace("'", "''");
+                    string pDrv = p.Driver.Replace("'", "''");
+                    string portName = "IP_" + pHost + "_" + p.Port;
+                    sb.AppendLine("Add-PrinterPort -Name '" + portName + "' -PrinterHostAddress '" + pHost + "' -PortNumber " + p.Port + " -ErrorAction SilentlyContinue");
+                    sb.AppendLine("Add-PrinterDriver -Name '" + pDrv + "' -ErrorAction SilentlyContinue");
+                    sb.AppendLine("$drv = if (Get-PrinterDriver -Name '" + pDrv + "' -ErrorAction SilentlyContinue) { '" + pDrv + "' } else { 'Microsoft IPP Class Driver' }");
+                    sb.AppendLine("Add-Printer -Name '" + pName + "' -PortName '" + portName + "' -DriverName $drv -ErrorAction SilentlyContinue");
+                }
+            }
+            return sb.ToString();
+        }
+
+        private void RefreshScript()
+        {
+            if (txtScriptPreview == null) return;
+            string code = BuildScriptText();
+            txtScriptPreview.Text = code;
+            string ext = targetOS == "windows" ? (scriptFormat == "bat" ? ".bat" : ".ps1") : ".sh";
+            string fname = "setup_network" + (scriptMode == "rollback" ? "_rollback" : "") + ext;
+            lblScrMeta.Text = fname + "  ·  " + code.Split('\n').Length + (isEn ? " lines" : " рядків");
+            btnScrPs1.Enabled = targetOS == "windows";
+            btnScrBat.Enabled = targetOS == "windows";
+        }
+
+        private void SaveGeneratedScript()
+        {
+            string ext = targetOS == "windows" ? (scriptFormat == "bat" ? "bat" : "ps1") : "sh";
+            string fname = "setup_network" + (scriptMode == "rollback" ? "_rollback" : "") + "." + ext;
+            using (SaveFileDialog sfd = new SaveFileDialog { FileName = fname, Filter = "Script (*." + ext + ")|*." + ext + "|All (*.*)|*.*" })
+            {
+                if (sfd.ShowDialog(this) == DialogResult.OK)
+                {
+                    File.WriteAllText(sfd.FileName, BuildScriptText(), new UTF8Encoding(ext == "ps1"));
+                    AppendLog("[+] Saved script: " + sfd.FileName);
+                }
+            }
+        }
+
+        private void LoadProfiles()
+        {
+            profiles.Clear();
+            try
+            {
+                if (!File.Exists(ProfilesPath)) return;
+                foreach (string line in File.ReadAllLines(ProfilesPath, Encoding.UTF8))
+                {
+                    string[] p = line.Split('|');
+                    if (p.Length >= 9)
+                    {
+                        profiles.Add(new SavedProfile
+                        {
+                            Name = p[0], TargetOS = p[1], Adapter = p[2], Workgroup = p[3],
+                            Dhcp = p[4] == "1", Ip = p[5], Mask = p[6], Gateway = p[7], Dns1 = p[8], Dns2 = p.Length > 9 ? p[9] : ""
+                        });
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void PersistProfiles()
+        {
+            try
+            {
+                List<string> lines = new List<string>();
+                foreach (var p in profiles)
+                {
+                    lines.Add(string.Join("|", new string[] { p.Name.Replace("|", ""), p.TargetOS, p.Adapter, p.Workgroup, p.Dhcp ? "1" : "0", p.Ip, p.Mask, p.Gateway, p.Dns1, p.Dns2 }));
+                }
+                File.WriteAllLines(ProfilesPath, lines.ToArray(), Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        private void RefreshProfilesList()
+        {
+            if (lstProfiles == null) return;
+            lstProfiles.Items.Clear();
+            foreach (var p in profiles) lstProfiles.Items.Add(p.Name + " (" + (p.Dhcp ? "DHCP" : p.Ip) + ")");
+        }
+
+        private void SaveCurrentProfile()
+        {
+            string name = (isEn ? "Profile " : "Профіль ") + (profiles.Count + 1);
+            profiles.Insert(0, new SavedProfile
+            {
+                Name = name, TargetOS = targetOS, Adapter = txtAdapter.Text.Trim(), Workgroup = txtWorkgroup.Text.Trim(),
+                Dhcp = ipDhcp, Ip = txtIp.Text.Trim(), Mask = txtMask.Text.Trim(), Gateway = txtGw.Text.Trim(),
+                Dns1 = txtDns1.Text.Trim(), Dns2 = txtDns2.Text.Trim()
+            });
+            PersistProfiles();
+            RefreshProfilesList();
+        }
+
+        private void LoadSelectedProfile()
+        {
+            int idx = lstProfiles.SelectedIndex;
+            if (idx < 0 || idx >= profiles.Count) return;
+            SavedProfile p = profiles[idx];
+            targetOS = p.TargetOS;
+            txtAdapter.Text = p.Adapter;
+            txtWorkgroup.Text = p.Workgroup;
+            ipDhcp = p.Dhcp;
+            txtIp.Text = p.Ip;
+            txtMask.Text = p.Mask;
+            txtGw.Text = p.Gateway;
+            txtDns1.Text = p.Dns1;
+            txtDns2.Text = p.Dns2;
+            UpdateIpModeUI(); UpdateOsButtons(); RefreshAllDynamic();
+        }
+
+        private void DeleteSelectedProfile()
+        {
+            int idx = lstProfiles.SelectedIndex;
+            if (idx < 0 || idx >= profiles.Count) return;
+            profiles.RemoveAt(idx);
+            PersistProfiles();
+            RefreshProfilesList();
+        }
+
+        private void AppendLog(string line)
+        {
+            if (txtNetLog == null) return;
+            if (InvokeRequired) { Invoke(new Action<string>(AppendLog), line); return; }
+            txtNetLog.AppendText("[" + DateTime.Now.ToString("HH:mm:ss") + "] " + line + Environment.NewLine);
+        }
+
+        private bool IsAdmin()
+        {
+            using (var id = WindowsIdentity.GetCurrent())
+                return new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
+        }
+
+        private string RunCmd(string file, string args)
+        {
+            var psi = new ProcessStartInfo(file, args)
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+            using (var p = Process.Start(psi))
+            {
+                string o = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
+                p.WaitForExit();
+                return o.Trim();
+            }
+        }
+
+        private void DetectActiveNetwork(bool silent)
+        {
+            try
+            {
+                foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback || ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
+                    var props = ni.GetIPProperties();
+                    if (props.GatewayAddresses.Count == 0) continue;
+                    foreach (var ua in props.UnicastAddresses)
+                    {
+                        if (ua.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                        string ip = ua.Address.ToString();
+                        if (ip.StartsWith("169.254.")) continue;
+                        txtAdapter.Text = ni.Name;
+                        txtIp.Text = ip;
+                        if (ua.IPv4Mask != null) txtMask.Text = ua.IPv4Mask.ToString();
+                        foreach (var gw in props.GatewayAddresses)
+                        {
+                            if (gw.Address.AddressFamily == AddressFamily.InterNetwork) { txtGw.Text = gw.Address.ToString(); break; }
+                        }
+                        if (props.DnsAddresses.Count > 0 && props.DnsAddresses[0].AddressFamily == AddressFamily.InterNetwork)
+                            txtDns1.Text = props.DnsAddresses[0].ToString();
+                        AppendLog("[+] Auto-detected LAN: " + ni.Name + " (" + ip + " / gw " + txtGw.Text + ")");
+                        RefreshAllDynamic();
+                        return;
+                    }
+                }
+                if (!silent) MessageBox.Show(isEn ? "No active IPv4 adapter found." : "Активний IPv4 адаптер не знайдено.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex) { AppendLog("[!] Detect error: " + ex.Message); }
+        }
+
+        private async Task ScanPrintersAsync()
+        {
+            string baseIp = txtIp.Text.Trim();
+            string[] parts = baseIp.Split('.');
+            if (parts.Length != 4) return;
+            string prefix = parts[0] + "." + parts[1] + "." + parts[2] + ".";
+            btnScanPrinters.Enabled = false;
+            AppendLog("[*] Scanning " + prefix + "1-254 (9100, 631, 515)...");
+            int found = 0;
+            await Task.Run(() =>
+            {
+                int[] ports = new int[] { 9100, 631, 515 };
+                Parallel.For(1, 255, new ParallelOptions { MaxDegreeOfParallelism = 48 }, i =>
+                {
+                    string ip = prefix + i;
+                    foreach (int port in ports)
+                    {
+                        try
+                        {
+                            using (var tcp = new TcpClient())
+                            {
+                                var ar = tcp.BeginConnect(ip, port, null, null);
+                                if (ar.AsyncWaitHandle.WaitOne(180) && tcp.Connected)
+                                {
+                                    tcp.EndConnect(ar);
+                                    string name = "Printer_" + ip.Replace(".", "_");
+                                    try { string hn = Dns.GetHostEntry(ip).HostName; if (!string.IsNullOrEmpty(hn)) name = hn.Split('.')[0]; } catch { }
+                                    string proto = port == 631 ? "ipp" : (port == 515 ? "lpr" : "raw");
+                                    Invoke(new Action(() =>
+                                    {
+                                        bool exists = false;
+                                        foreach (var ex in printers) if (ex.Host == ip) { exists = true; break; }
+                                        if (!exists)
+                                        {
+                                            printers.Add(new PrinterEntry { Name = name, Host = ip, Port = port, Protocol = proto, Driver = "Microsoft IPP Class Driver", UseWindowsUpdate = true, Enabled = true });
+                                            found++;
+                                        }
+                                    }));
+                                    break;
+                                }
+                            }
+                        }
+                        catch { }
+                    }
+                });
+            });
+            RefreshPrintersGrid(); RefreshTopology(); RefreshScript(); RefreshPageMeta();
+            btnScanPrinters.Enabled = true;
+            MessageBox.Show(isEn ? "Discovery complete. New printers found: " + found : "Сканування завершено. Знайдено нових принтерів: " + found, AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private async Task ApplyAllAsync()
+        {
+            if (!IsAdmin())
+            {
+                MessageBox.Show(isEn ? "Please run NetworkMaster.exe as Administrator." : "Запустіть NetworkMaster.exe від імені Адміністратора.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            btnApplyNet.Enabled = false;
+            string adapter = txtAdapter.Text.Trim();
+            string ip = txtIp.Text.Trim();
+            string mask = txtMask.Text.Trim();
+            string gw = txtGw.Text.Trim();
+            string d1 = txtDns1.Text.Trim();
+            string d2 = txtDns2.Text.Trim();
+            bool doDhcp = ipDhcp, doPerms = chkPrinterPerms.Checked, doFw = chkFirewall.Checked, doFlush = chkFlushDns.Checked;
+            await Task.Run(() =>
+            {
+                AppendLog("[*] Applying IPv4 to " + adapter + "...");
+                if (doDhcp) RunCmd("netsh", "interface ipv4 set address name=\"" + adapter + "\" source=dhcp");
+                else RunCmd("netsh", "interface ipv4 set address name=\"" + adapter + "\" static " + ip + " " + mask + (string.IsNullOrEmpty(gw) ? "" : " " + gw));
+                if (!string.IsNullOrEmpty(d1))
+                {
+                    RunCmd("netsh", "interface ipv4 set dnsservers name=\"" + adapter + "\" static " + d1 + " primary");
+                    if (!string.IsNullOrEmpty(d2)) RunCmd("netsh", "interface ipv4 add dnsservers name=\"" + adapter + "\" " + d2 + " index=2");
+                }
+                if (doPerms || doFw)
+                {
+                    AppendLog("[*] Configuring all Windows printer permissions...");
+                    RunCmd("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \"Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private -ErrorAction SilentlyContinue; foreach ($s in @('Spooler','FDResPub','fdPHost','SSDPSRV','upnphost','LanmanWorkstation','LanmanServer')) { Set-Service -Name $s -StartupType Automatic -ErrorAction SilentlyContinue; Start-Service -Name $s -ErrorAction SilentlyContinue }; New-Item -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint' -Name 'RestrictDriverInstallationToAdministrators' -Value 0 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Print' -Name 'RpcAuthnLevelPrivacyEnabled' -Value 0 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\DriverSearching' -Name 'SearchOrderConfig' -Value 1 -Type DWord -ErrorAction SilentlyContinue\"");
+                    RunCmd("netsh", "advfirewall firewall set rule group=\"File and Printer Sharing\" new enable=Yes");
+                    RunCmd("netsh", "advfirewall firewall set rule group=\"Network Discovery\" new enable=Yes");
+                    RunCmd("netsh", "advfirewall firewall add rule name=\"NetworkMaster Printer TCP\" dir=out action=allow protocol=TCP remoteport=9100,631,515,445");
+                    RunCmd("netsh", "advfirewall firewall add rule name=\"NetworkMaster Printer UDP\" dir=out action=allow protocol=UDP remoteport=3702,5353");
+                }
+                if (doFlush) RunCmd("ipconfig", "/flushdns");
+            });
+            await InstallSelectedPrintersAsync();
+            btnApplyNet.Enabled = true;
+            AppendLog("[+] All done!");
+        }
+
+        private async Task InstallSelectedPrintersAsync()
+        {
+            if (!IsAdmin()) { MessageBox.Show(isEn ? "Run as Administrator." : "Запустіть від імені Адміністратора.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            await Task.Run(() =>
+            {
+                foreach (var pr in printers)
+                {
+                    if (!pr.Enabled) continue;
+                    string pName = pr.Name.Replace("'", "''");
+                    string pHost = pr.Host.Replace("'", "''");
+                    string pDrv = pr.Driver.Replace("'", "''");
+                    string portName = "IP_" + pHost + "_" + pr.Port;
+                    string ps;
+                    if (pr.Protocol == "smb")
+                    {
+                        string share = pHost.StartsWith("\\\\") ? pHost : "\\\\" + pHost + "\\" + (string.IsNullOrEmpty(pr.Queue) ? "Printer" : pr.Queue);
+                        ps = "Add-Printer -ConnectionName '" + share + "' -ErrorAction SilentlyContinue";
+                    }
+                    else
+                    {
+                        string wu = pr.UseWindowsUpdate ? "try { $s = New-Object -ComObject Microsoft.Update.Session; $q = $s.CreateUpdateSearcher().Search(\"IsInstalled=0 and Type='Driver'\"); $d = $q.Updates | Where-Object { $_.Title -match '" + pName.Split(' ')[0] + "|Printer|PCL' } | Select-Object -First 1; if ($d) { $c = New-Object -ComObject Microsoft.Update.UpdateColl; [void]$c.Add($d); $dl = $s.CreateUpdateDownloader(); $dl.Updates = $c; $dl.Download() | Out-Null; $ins = $s.CreateUpdateInstaller(); $ins.Updates = $c; $ins.Install() | Out-Null } } catch {}; " : "";
+                        ps = wu + "if (-not (Get-PrinterPort -Name '" + portName + "' -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name '" + portName + "' -PrinterHostAddress '" + pHost + "' -PortNumber " + pr.Port + " }; Add-PrinterDriver -Name '" + pDrv + "' -ErrorAction SilentlyContinue; $drv = if (Get-PrinterDriver -Name '" + pDrv + "' -ErrorAction SilentlyContinue) { '" + pDrv + "' } else { 'Microsoft IPP Class Driver' }; if (-not (Get-Printer -Name '" + pName + "' -ErrorAction SilentlyContinue)) { Add-Printer -Name '" + pName + "' -PortName '" + portName + "' -DriverName $drv }";
+                    }
+                    RunCmd("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \"" + ps + "\"");
+                    AppendLog("[+] Printer ready: " + pr.Name);
+                }
+            });
+        }
+
+        private async Task RollbackAsync()
+        {
+            if (!IsAdmin()) { MessageBox.Show(isEn ? "Run as Administrator." : "Запустіть від імені Адміністратора.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            string adapter = txtAdapter.Text.Trim();
+            await Task.Run(() =>
+            {
+                RunCmd("netsh", "interface ipv4 set address name=\"" + adapter + "\" source=dhcp");
+                RunCmd("netsh", "interface ipv4 set dnsservers name=\"" + adapter + "\" source=dhcp");
+                RunCmd("ipconfig", "/renew");
+                RunCmd("ipconfig", "/flushdns");
+                AppendLog("[+] Rollback to DHCP completed.");
+            });
+        }
+
+        private async Task CheckUpdatesAsync()
+        {
+            btnCheckUpdates.Enabled = false;
+            lblUpdateStatus.Text = isEn ? "Checking..." : "Перевірка...";
+            await Task.Run(() =>
+            {
+                try
+                {
+                    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+                    using (var wc = new WebClient())
+                    {
+                        wc.Headers.Add("User-Agent", "NetworkMaster/" + AppVersion);
+                        wc.Encoding = Encoding.UTF8;
+                        string json = wc.DownloadString(UpdateApi);
+                        Match m = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
+                        Match a = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.exe)\"");
+                        if (a.Success) latestExeUrl = a.Groups[1].Value;
+                        if (m.Success)
+                        {
+                            string latest = m.Groups[1].Value.TrimStart('v', 'V');
+                            Invoke(new Action(() =>
+                            {
+                                lblUpdateStatus.Text = latest == AppVersion
+                                    ? (isEn ? "You are running the latest version v" + AppVersion : "У вас встановлена актуальна версія v" + AppVersion)
+                                    : (isEn ? "New version available: v" + latest : "Доступна нова версія: v" + latest);
+                            }));
+                        }
+                    }
+                }
+                catch
+                {
+                    Invoke(new Action(() =>
+                    {
+                        lblUpdateStatus.Text = isEn ? "No published updates found right now." : "Нових оновлень зараз не знайдено.";
+                    }));
+                }
+            });
+            btnCheckUpdates.Enabled = true;
+        }
+    }
+
+    static class Program
+    {
+        [STAThread]
+        static void Main()
+        {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            Application.Run(new MainForm());
+        }
+    }
+}
+`;
+
+  return template
+    .replace(/__APP_NAME__/g, APP_NAME)
+    .replace(/__APP_VERSION__/g, APP_VERSION)
+    .replace(/__APP_AUTHOR__/g, APP_AUTHOR)
+    .replace(/__UPDATE_API__/g, UPDATE_CHECK_ENDPOINT)
+    .replace(/__PRINTERS_INIT__/g, activePrinters.join(',\n'))
+    .replace(/__HOSTS_INIT__/g, hostsInit.join(',\n'))
+    .replace(/__IP_DHCP__/g, network.ipMode === 'dhcp' ? 'true' : 'false')
+    .replace(/__ADAPTER__/g, csEscape(network.adapterName || 'Ethernet'))
+    .replace(/__WORKGROUP__/g, csEscape(network.workgroup || 'WORKGROUP'))
+    .replace(/__IP__/g, csEscape(network.ipAddress))
+    .replace(/__MASK__/g, csEscape(network.subnetMask))
+    .replace(/__GW__/g, csEscape(network.gateway))
+    .replace(/__DNS1__/g, csEscape(network.dnsPrimary))
+    .replace(/__DNS2__/g, csEscape(network.dnsSecondary))
+    .replace(/__OPT_AUTODETECT__/g, network.options.autoDetectNetwork !== false ? 'true' : 'false')
+    .replace(/__OPT_PERMS__/g, network.options.configurePrinterPermissions !== false ? 'true' : 'false')
+    .replace(/__OPT_PRIVATE__/g, network.options.setPrivateProfile ? 'true' : 'false')
+    .replace(/__OPT_FIREWALL__/g, network.options.enableDiscoveryFirewall ? 'true' : 'false')
+    .replace(/__OPT_SPOOLER__/g, network.options.restartSpooler ? 'true' : 'false')
+    .replace(/__OPT_FLUSHDNS__/g, network.options.flushDns ? 'true' : 'false')
+    .replace(/__OPT_PING__/g, network.options.verifyConnectivity ? 'true' : 'false')
+    .replace(/__OPT_WINSOCK__/g, network.options.resetWinsock ? 'true' : 'false');
+}
