@@ -1,5 +1,5 @@
 export const APP_NAME = 'Network Master';
-export const APP_VERSION = '1.0.18';
+export const APP_VERSION = '1.0.19';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,28 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.19',
+    date: '2026-12-28',
+    changes: {
+      uk: [
+        'Прибрано швидкі шаблони мережі («Офісна статика», «Дім (DHCP)», «Корпоративна 10.x», «Малий офіс»).',
+        'Фон під бігунком зміни масштабу приведено до єдиного стилю з рештою інтерфейсу програми.',
+        'Розділ «Оновлення та EXE» перейменовано на «Про програму»: прибрано блок Portable Windows (no install), додано короткий опис функціоналу та перенесено туди розділ «Інструкція».',
+        'Додано можливість перейменування збережених профілів.',
+        'Додано кнопку розгортання / збільшення вікна для обох схем розташування пристроїв (та вертикальне розтягування у веб-версії).',
+        'Додано спливаючі підказки з коротким описом дії при наведенні на кнопки та пункти меню.',
+      ],
+      en: [
+        'Removed the 4 quick network preset template cards (Office Static, Home DHCP, Corporate 10.x, Small Office).',
+        'Unified the zoom slider background with the rest of the application theme.',
+        'Renamed "Updates & EXE" to "About": removed the Portable Windows (no install) block, added a short functional overview, and moved the Guide inside.',
+        'Added renaming support for saved profiles.',
+        'Added expand/enlarge window controls for both device layout diagrams (plus vertical resize in the web app).',
+        'Added concise hover tooltips describing actions on buttons and menu items.',
+      ],
+    },
+  },
   {
     version: '1.0.18',
     date: '2026-12-28',

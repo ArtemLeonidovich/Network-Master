@@ -4,6 +4,8 @@ import {
   Check,
   Copy,
   Loader2,
+  Maximize2,
+  Minimize2,
   Monitor,
   Printer,
   Radar,
@@ -120,6 +122,7 @@ export function TopologyView({
   const [isPanning, setIsPanning] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sortMode, setSortMode] = useState<TopoSortMode>('default');
+  const [isExpanded, setIsExpanded] = useState(false);
   const clampZoom = (v: number) => Math.round(Math.min(2, Math.max(0.5, v)) * 20) / 20;
   const [customTargets, setCustomTargets] = useState<string[]>([]);
 
@@ -166,6 +169,15 @@ export function TopologyView({
       window.removeEventListener('blur', onBlur);
     };
   }, [spaceHeld]);
+
+  useEffect(() => {
+    if (!isExpanded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsExpanded(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isExpanded]);
 
   // Seed RTT from already-scanned LAN devices (without overriding live ping results)
   useEffect(() => {
@@ -459,8 +471,14 @@ export function TopologyView({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 overflow-hidden">
-        <div className="px-6 py-5 border-b border-[#C5D2DF] dark:border-[#3A5A75]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section
+        className={
+          isExpanded
+            ? 'fixed inset-3 sm:inset-5 z-40 rounded-xl bg-white dark:bg-[#1B2838] border border-[#C5D2DF] dark:border-[#3A5A75] overflow-hidden shadow-2xl flex flex-col'
+            : 'rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 overflow-hidden'
+        }
+      >
+        <div className="px-6 py-5 border-b border-[#C5D2DF] dark:border-[#3A5A75]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
           <div>
             <h2 className="text-base font-semibold text-[#171A21] dark:text-white">{t.topologyTitle}</h2>
             <p className="mt-0.5 text-xs text-[#5B6E7F] dark:text-[#8F98A0]">
@@ -479,6 +497,11 @@ export function TopologyView({
               <select
                 value={sortMode}
                 onChange={(e) => setSortMode(e.target.value as TopoSortMode)}
+                title={
+                  isUk
+                    ? 'Сортувати пристрої за відстанню від роутера або типом'
+                    : 'Sort devices by distance from the router or by type'
+                }
                 aria-label={isUk ? 'Сортування пристроїв' : 'Sort devices'}
                 className="px-2 py-1.5 text-[11px] font-medium rounded-md bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-[#E3ECF3] focus:outline-none focus:border-[#66C0F4] cursor-pointer"
               >
@@ -493,7 +516,12 @@ export function TopologyView({
                 type="button"
                 onClick={pingAllDevices}
                 disabled={pingingAll || pingableCount === 0}
-                className="steam-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md disabled:opacity-50 whitespace-nowrap"
+                title={
+                  isUk
+                    ? 'Перевірити доступність і затримку всіх пристроїв на схемі'
+                    : 'Check reachability and latency for all devices on the diagram'
+                }
+                className="steam-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md disabled:opacity-50 whitespace-nowrap cursor-pointer"
               >
                 {pingingAll ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -501,6 +529,23 @@ export function TopologyView({
                   <Activity className="w-3.5 h-3.5" />
                 )}
                 {isUk ? 'Пінг усіх' : 'Ping all'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsExpanded((v) => !v)}
+                title={
+                  isExpanded
+                    ? isUk
+                      ? 'Згорнути вікно схеми (Esc)'
+                      : 'Collapse diagram window (Esc)'
+                    : isUk
+                      ? 'Збільшити вікно схеми'
+                      : 'Expand diagram window'
+                }
+                aria-label={isExpanded ? (isUk ? 'Згорнути схему' : 'Collapse diagram') : (isUk ? 'Збільшити схему' : 'Expand diagram')}
+                className="inline-flex items-center justify-center p-1.5 rounded-md bg-[#F4F7FA] hover:bg-[#DCE8F2] dark:bg-[#101822] dark:hover:bg-[#2A475E] border border-[#C5D2DF] dark:border-[#3A5A75] text-[#1A75B8] dark:text-[#66C0F4] transition-colors shrink-0 cursor-pointer"
+              >
+                {isExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
               </button>
             </div>
             {pingProgress && (
@@ -631,8 +676,8 @@ export function TopologyView({
             setIsPanning(false);
           }}
           className={`p-6 overflow-auto select-none ${
-            isPanning ? 'cursor-grabbing' : spaceHeld ? 'cursor-grab' : ''
-          }`}
+            isExpanded ? 'flex-1 min-h-0' : 'resize-y min-h-[260px] max-h-[82vh]'
+          } ${isPanning ? 'cursor-grabbing' : spaceHeld ? 'cursor-grab' : ''}`}
         >
           <svg
             viewBox={`0 0 ${svgWidth} 330`}
@@ -965,16 +1010,16 @@ export function TopologyView({
           )}
         </div>
 
-        {/* Excel-style bottom zoom status bar */}
-        <div className="px-6 py-2 border-t border-[#C5D2DF] dark:border-[#3A5A75]/60 bg-[#E8EEF4] dark:bg-[#141E2B] flex items-center justify-between gap-3 text-[11px] text-[#4F6070] dark:text-[#8FA3B5]">
+        {/* Excel-style bottom zoom status bar — unified with UI surface */}
+        <div className="px-6 py-2 border-t border-[#C5D2DF] dark:border-[#3A5A75]/70 bg-[#F4F7FA] dark:bg-[#1B2838] flex items-center justify-between gap-3 text-[11px] text-[#4F6070] dark:text-[#8FA3B5] shrink-0">
           <span className="truncate">
             {spaceHeld
               ? isUk
                 ? 'Режим пересування — тягніть мишею для прокрутки схеми'
                 : 'Pan mode active — drag to move diagram'
               : isUk
-                ? 'Підказка: Ctrl+колесо — масштаб · Space+миша — пересування'
-                : 'Tip: Ctrl+Scroll zoom · Space+Drag pan'}
+                ? 'Підказка: Ctrl+колесо — масштаб · Space+миша — пересування · нижній край — висота'
+                : 'Tip: Ctrl+Scroll zoom · Space+Drag pan · Drag bottom edge to resize'}
           </span>
 
           <div
@@ -986,7 +1031,7 @@ export function TopologyView({
               type="button"
               onClick={() => setZoom((z) => clampZoom(z - 0.1))}
               disabled={zoom <= 0.5}
-              title={isUk ? 'Зменшити' : 'Zoom out'}
+              title={isUk ? 'Зменшити масштаб (-10%)' : 'Zoom out (-10%)'}
               aria-label={isUk ? 'Зменшити' : 'Zoom out'}
               className="p-1 rounded hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] disabled:opacity-40 cursor-pointer"
             >
@@ -999,8 +1044,9 @@ export function TopologyView({
               step={5}
               value={Math.round(zoom * 100)}
               onChange={(e) => setZoom(clampZoom(Number(e.target.value) / 100))}
+              title={isUk ? 'Перетягніть бігунок для зміни масштабу схеми' : 'Slide to adjust diagram zoom'}
               aria-label={isUk ? 'Масштаб у відсотках' : 'Zoom percentage'}
-              className="w-28 sm:w-36 h-1.5 accent-[#1A75B8] dark:accent-[#66C0F4] cursor-pointer"
+              className="w-28 sm:w-36 h-1.5 bg-transparent accent-[#1A75B8] dark:accent-[#66C0F4] cursor-pointer"
             />
             <button
               type="button"
@@ -1064,7 +1110,8 @@ export function TopologyView({
             <button
               type="submit"
               disabled={!manualPingIp.trim() || Boolean(pingingIps[manualPingIp.trim()])}
-              className="steam-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md disabled:opacity-50 whitespace-nowrap"
+              title={isUk ? 'Виконати Ping для вказаної IP-адреси' : 'Ping the entered IP address'}
+              className="steam-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md disabled:opacity-50 whitespace-nowrap cursor-pointer"
             >
               <Radar className="w-3.5 h-3.5" />
               Ping

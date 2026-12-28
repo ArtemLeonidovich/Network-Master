@@ -1,4 +1,4 @@
-// Network Master v1.0.18 — Portable Windows Desktop Application
+// Network Master v1.0.19 — Portable Windows Desktop Application
 // Developed by Artem Leonidovych
 
 using System;
@@ -24,8 +24,8 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("Artem Leonidovych")]
 [assembly: AssemblyProduct("Network Master")]
 [assembly: AssemblyCopyright("Developed by Artem Leonidovych")]
-[assembly: AssemblyVersion("1.0.18.0")]
-[assembly: AssemblyFileVersion("1.0.18.0")]
+[assembly: AssemblyVersion("1.0.19.0")]
+[assembly: AssemblyFileVersion("1.0.19.0")]
 
 namespace NetworkMasterPortable
 {
@@ -993,7 +993,7 @@ namespace NetworkMasterPortable
     public class MainForm : Form
     {
         private const string AppName = "Network Master";
-        private const string AppVersion = "1.0.18";
+        private const string AppVersion = "1.0.19";
         private const string AppAuthor = "Developed by Artem Leonidovych";
         private const string UpdateApi = "https://api.github.com/repos/ArtemLeonidovich/Network-Master/releases/latest";
         private const string LogoBase64 = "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";
@@ -1023,7 +1023,7 @@ namespace NetworkMasterPortable
         private string latestVersion = "";
         private string latestPublishedVersion = "";
         private string lastAutoPrefix = "";
-        private string latestExeName = "NetworkMaster v" + "1.0.18" + ".exe";
+        private string latestExeName = "NetworkMaster v" + "1.0.19" + ".exe";
         private bool routerUnlocked = false;
         private string currentShareRoot = "";
         private string currentBrowsePath = "";
@@ -1049,14 +1049,16 @@ namespace NetworkMasterPortable
         private Button btnLangUa, btnLangEn, btnTheme, btnQuickDownload;
         private Button btnOsWin, btnOsLinux, btnOsMac;
         private Dictionary<string, Button> navButtons = new Dictionary<string, Button>();
+        private ToolTip appTip;
         private ListBox lstProfiles;
         private Label lblProfilesTitle;
-        private Button btnProfSave, btnProfDel;
+        private Button btnProfSave, btnProfRename, btnProfDel;
 
         // View panels
-        private Panel pnlNetwork, pnlNetSettingsBody, pnlPrinters, pnlDevices, pnlRouter, pnlScript, pnlTopology, pnlGuide, pnlUpdates;
-        private Button btnNetTabSettings, btnNetTabTopology;
+        private Panel pnlNetwork, pnlNetSettingsBody, pnlPrinters, pnlDevices, pnlRouter, pnlScript, pnlTopology, pnlGuide, pnlUpdates, pnlAboutOverview;
+        private Button btnNetTabSettings, btnNetTabTopology, btnAboutTabOverview, btnAboutTabGuide;
         private string activeNetworkTab = "settings";
+        private string activeAboutTab = "overview";
 
         // Devices & Shares controls
         private TextBox txtScanPrefix, txtShareHost, txtCurrentPath, txtDevStatus;
@@ -1076,15 +1078,18 @@ namespace NetworkMasterPortable
 
         // Network controls
         private Panel netMapScroll, topoScroll;
+        private CardPanel netMapCard, netCardIpv4, netCardOpts, topoZoomBarCard, topoCalcCard;
         private TopologyCanvas netMapCanvas;
-        private Label lblNetMapTitle, lblNetMapZoom, lblTopoZoom;
-        private Button btnNetMapScan, btnNetMapZoomOut, btnNetMapZoomIn, btnNetMapZoomReset;
-        private Button btnTopoZoomOut, btnTopoZoomIn, btnTopoZoomReset;
+        private Label lblNetMapTitle, lblNetMapZoom, lblTopoZoom, lblNetZoomHint, lblTopoZoomHint;
+        private Button btnNetMapScan, btnNetMapZoomOut, btnNetMapZoomIn, btnNetMapZoomReset, btnNetMapExpand;
+        private Button btnTopoZoomOut, btnTopoZoomIn, btnTopoZoomReset, btnTopoExpand;
         private TrackBar trkNetMapZoom, trkTopoZoom;
         private ComboBox cmbNetMapSort, cmbTopoSort;
         private ProgressBar prgNetMapScan;
         private float netMapZoom = 1.0f;
         private float topoZoom = 1.0f;
+        private bool netMapExpanded = false;
+        private bool topoExpanded = false;
         private string topoSortMode = "default";
         private bool isSpacePanHeld = false;
         private TextBox txtAdapter, txtWorkgroup, txtIp, txtMask, txtGw, txtDns1, txtDns2, txtNetLog;
@@ -1120,11 +1125,11 @@ namespace NetworkMasterPortable
         // Guide controls
         private TextBox txtGuideBody;
 
-        // Updates controls
-        private Button btnDownloadExe, btnCheckUpdates, btnUpdateApp;
-        private ProgressBar prgDownloadExe, prgUpdateApp;
+        // Updates / About controls
+        private Button btnCheckUpdates, btnUpdateApp;
+        private ProgressBar prgUpdateApp;
         private CheckBox chkAutoCheck;
-        private Label lblUpdateStatus, lblExeNotice;
+        private Label lblUpdateStatus, lblAboutOverviewTitle, lblAboutOverviewDesc, lblAboutChangelogTitle;
         private TextBox txtChangelog;
 
         private string ProfilesPath
@@ -1177,6 +1182,7 @@ namespace NetworkMasterPortable
                 if (topoCanvas != null) { topoCanvas.SpaceHeld = false; topoCanvas.Cursor = Cursors.Default; }
             };
 
+            appTip = new ToolTip { AutoPopDelay = 8000, InitialDelay = 280, ReshowDelay = 120, ShowAlways = true };
             LoadAppLogo();
             LoadProfiles();
             BuildShell();
@@ -1186,7 +1192,6 @@ namespace NetworkMasterPortable
             BuildRouterView();
             BuildScriptView();
             BuildTopologyView();
-            BuildGuideView();
             BuildUpdatesView();
 
             ApplyTheme();
@@ -1299,7 +1304,7 @@ namespace NetworkMasterPortable
             Label lblAuthorSide = new Label { Text = AppAuthor, Font = new Font("Segoe UI", 7.4f), Location = new Point(18, 58), AutoSize = true, Tag = "muted" };
             sidebar.Controls.AddRange(new Control[] { lblBrand, lblBrandSub, lblAuthorSide });
 
-            string[] keys = new string[] { "network", "printers", "devices", "router", "script", "guide", "updates" };
+            string[] keys = new string[] { "network", "printers", "devices", "router", "script", "updates" };
             int ny = 84;
             foreach (string k in keys)
             {
@@ -1322,23 +1327,25 @@ namespace NetworkMasterPortable
             }
 
             // Saved profiles area at bottom
-            lblProfilesTitle = new Label { Location = new Point(18, 378), AutoSize = true, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Tag = "muted" };
-            btnProfSave = new Button { Location = new Point(14, 400), Size = new Size(110, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f) };
+            lblProfilesTitle = new Label { Location = new Point(18, 344), AutoSize = true, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Tag = "muted" };
+            btnProfSave = new Button { Location = new Point(14, 366), Size = new Size(116, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f) };
             btnProfSave.Click += (s, e) => SaveCurrentProfile();
-            btnProfDel = new Button { Location = new Point(128, 400), Size = new Size(110, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f) };
+            btnProfRename = new Button { Text = "✎", Location = new Point(134, 366), Size = new Size(50, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f) };
+            btnProfRename.Click += (s, e) => RenameSelectedProfile();
+            btnProfDel = new Button { Text = "✕", Location = new Point(188, 366), Size = new Size(50, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.6f) };
             btnProfDel.Click += (s, e) => DeleteSelectedProfile();
 
             lstProfiles = new ListBox
             {
-                Location = new Point(14, 434),
-                Size = new Size(224, 146),
+                Location = new Point(14, 400),
+                Size = new Size(224, 180),
                 BorderStyle = BorderStyle.FixedSingle,
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left,
                 Font = new Font("Segoe UI", 8.6f)
             };
             lstProfiles.DoubleClick += (s, e) => LoadSelectedProfile();
             RefreshProfilesList();
-            sidebar.Controls.AddRange(new Control[] { lblProfilesTitle, btnProfSave, btnProfDel, lstProfiles });
+            sidebar.Controls.AddRange(new Control[] { lblProfilesTitle, btnProfSave, btnProfRename, btnProfDel, lstProfiles });
 
             // Right main area container
             Panel rightHost = new Panel { Dock = DockStyle.Fill };
@@ -1493,16 +1500,19 @@ namespace NetworkMasterPortable
             pnlNetwork.Controls.Add(netTabBar);
 
             // Connected devices map card at top of Network tab
-            CardPanel cardMap = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 344), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            netMapCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 344), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             lblNetMapTitle = new Label { Text = "Підключені пристрої мережі (правий клік — IP і папки)", Location = new Point(16, 12), AutoSize = true, Font = new Font("Segoe UI", 9.6f, FontStyle.Bold), Tag = "title" };
-            cmbNetMapSort = new ComboBox { Location = new Point(488, 9), Size = new Size(184, 24), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.0f), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            cmbNetMapSort = new ComboBox { Location = new Point(456, 9), Size = new Size(184, 24), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.0f), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             cmbNetMapSort.Items.AddRange(new object[] { "За замовч.", "Відстань: ближче → далі", "Відстань: далі → ближче", "Тип: PC → Printer → Phone", "Тип: Printer → PC → Phone", "Тип: Phone → PC → Printer" });
             cmbNetMapSort.SelectedIndex = 0;
             cmbNetMapSort.SelectedIndexChanged += (s, e) => ApplySortSelection(cmbNetMapSort.SelectedIndex);
 
-            btnNetMapScan = new Button { Text = "Сканувати пристрої", Location = new Point(682, 8), Size = new Size(186, 26), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnNetMapScan = new Button { Text = "Сканувати пристрої", Location = new Point(648, 8), Size = new Size(184, 26), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnNetMapScan.Click += async (s, e) => { await ScanLanDevicesAsync(true); };
-            prgNetMapScan = new ProgressBar { Location = new Point(682, 36), Size = new Size(186, 6), Style = ProgressBarStyle.Continuous, Minimum = 0, Maximum = 100, Value = 0, Visible = false, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            prgNetMapScan = new ProgressBar { Location = new Point(648, 36), Size = new Size(184, 6), Style = ProgressBarStyle.Continuous, Minimum = 0, Maximum = 100, Value = 0, Visible = false, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+
+            btnNetMapExpand = new Button { Text = "⤢", Location = new Point(840, 8), Size = new Size(28, 26), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnNetMapExpand.Click += (s, e) => { netMapExpanded = !netMapExpanded; ApplyNetMapExpandedLayout(); };
 
             netMapScroll = new Panel { Location = new Point(10, 46), Size = new Size(864, 256), AutoScroll = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             netMapCanvas = new TopologyCanvas { Location = Point.Empty, Size = new Size(846, 254) };
@@ -1511,58 +1521,25 @@ namespace NetworkMasterPortable
             netMapScroll.Controls.Add(netMapCanvas);
             netMapScroll.Resize += (s, e) => { if (netMapCanvas != null) SyncCanvas(netMapCanvas); };
 
-            Label lblNetZoomHint = new Label { Text = "Ctrl+колесо — масштаб · Space+миша — пересування", Location = new Point(16, 312), Size = new Size(440, 20), Font = new Font("Segoe UI", 7.8f), Tag = "muted" };
+            lblNetZoomHint = new Label { Text = "Ctrl+колесо — масштаб · Space+миша — пересування", Location = new Point(16, 312), Size = new Size(440, 20), Font = new Font("Segoe UI", 7.8f), Tag = "muted", BackColor = Color.Transparent };
             btnNetMapZoomOut = new Button { Text = "−", Location = new Point(618, 309), Size = new Size(26, 24), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             trkNetMapZoom = new TrackBar { Location = new Point(646, 309), Size = new Size(124, 26), Minimum = 50, Maximum = 200, Value = 100, SmallChange = 5, LargeChange = 10, TickStyle = TickStyle.None, AutoSize = false, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnNetMapZoomIn = new Button { Text = "+", Location = new Point(772, 309), Size = new Size(26, 24), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            lblNetMapZoom = new Label { Text = "100%", Location = new Point(800, 312), Size = new Size(40, 18), TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Consolas", 7.9f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            lblNetMapZoom = new Label { Text = "100%", Location = new Point(800, 312), Size = new Size(40, 18), TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Consolas", 7.9f), Tag = "muted", BackColor = Color.Transparent, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnNetMapZoomReset = new Button { Text = "1:1", Location = new Point(841, 309), Size = new Size(32, 24), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 7.4f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             trkNetMapZoom.Scroll += (s, e) => SetCanvasZoom(netMapCanvas, ref netMapZoom, trkNetMapZoom.Value / 100.0f, lblNetMapZoom, trkNetMapZoom);
             btnNetMapZoomOut.Click += (s, e) => SetCanvasZoom(netMapCanvas, ref netMapZoom, netMapZoom - 0.1f, lblNetMapZoom, trkNetMapZoom);
             btnNetMapZoomIn.Click += (s, e) => SetCanvasZoom(netMapCanvas, ref netMapZoom, netMapZoom + 0.1f, lblNetMapZoom, trkNetMapZoom);
             btnNetMapZoomReset.Click += (s, e) => SetCanvasZoom(netMapCanvas, ref netMapZoom, 1.0f, lblNetMapZoom, trkNetMapZoom);
 
-            cardMap.Controls.AddRange(new Control[] { lblNetMapTitle, cmbNetMapSort, btnNetMapScan, prgNetMapScan, netMapScroll, lblNetZoomHint, btnNetMapZoomOut, trkNetMapZoom, btnNetMapZoomIn, lblNetMapZoom, btnNetMapZoomReset });
-            pnlNetSettingsBody.Controls.Add(cardMap);
+            netMapCard.Controls.AddRange(new Control[] { lblNetMapTitle, cmbNetMapSort, btnNetMapScan, prgNetMapScan, btnNetMapExpand, netMapScroll, lblNetZoomHint, btnNetMapZoomOut, trkNetMapZoom, btnNetMapZoomIn, lblNetMapZoom, btnNetMapZoomReset });
+            pnlNetSettingsBody.Controls.Add(netMapCard);
 
-            int yOff = 356;
+            int yOff = 360;
 
-            // Quick templates row
-            string[,] presets = new string[,]
-            {
-                { "Офісна статика", "192.168.10.50/24", "192.168.10.50", "255.255.255.0", "192.168.10.1", "1.1.1.1", "8.8.8.8", "0" },
-                { "Дім (DHCP)", "Автоматична IP", "192.168.1.50", "255.255.255.0", "192.168.1.1", "1.1.1.1", "1.0.0.1", "1" },
-                { "Корпоративна 10.x", "10.0.1.25/24", "10.0.1.25", "255.255.255.0", "10.0.1.1", "9.9.9.9", "1.1.1.1", "0" },
-                { "Малий офіс", "192.168.1.100/24", "192.168.1.100", "255.255.255.0", "192.168.1.1", "8.8.8.8", "8.8.4.4", "0" }
-            };
-            for (int i = 0; i < 4; i++)
-            {
-                int idx = i;
-                CardPanel cp = new CardPanel { Location = new Point(4 + i * 224, yOff), Size = new Size(212, 58), Cursor = Cursors.Hand };
-                Label lt = new Label { Text = presets[idx, 0], Location = new Point(12, 10), AutoSize = true, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Tag = "title" };
-                Label ls = new Label { Text = presets[idx, 1], Location = new Point(12, 32), AutoSize = true, Font = new Font("Consolas", 8.2f), Tag = "muted" };
-                EventHandler applyPreset = (s, e) =>
-                {
-                    ipDhcp = presets[idx, 7] == "1";
-                    txtIp.Text = presets[idx, 2];
-                    txtMask.Text = presets[idx, 3];
-                    txtGw.Text = presets[idx, 4];
-                    txtDns1.Text = presets[idx, 5];
-                    txtDns2.Text = presets[idx, 6];
-                    UpdateIpModeUI();
-                    UpdateSubnetLabel();
-                    RefreshScript();
-                    RefreshTopology();
-                };
-                cp.Click += applyPreset;
-                lt.Click += applyPreset;
-                ls.Click += applyPreset;
-                cp.Controls.AddRange(new Control[] { lt, ls });
-                pnlNetSettingsBody.Controls.Add(cp);
-            }
-
-            // IPv4 card
-            CardPanel cardNet = new CardPanel { Location = new Point(4, yOff + 70), Size = new Size(884, 212), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            // IPv4 card (quick preset template cards removed)
+            netCardIpv4 = new CardPanel { Location = new Point(4, yOff), Size = new Size(884, 212), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            CardPanel cardNet = netCardIpv4;
             pnlNetSettingsBody.Controls.Add(cardNet);
 
             Label lNetTitle = new Label { Text = "IPv4 Interface Settings", Location = new Point(18, 14), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
@@ -1622,7 +1599,8 @@ namespace NetworkMasterPortable
             cardNet.Controls.AddRange(new Control[] { txtAdapter, txtWorkgroup, txtDns1, txtDns2, txtIp, txtMask, cmbCidr, txtGw, btnDnsCf, btnDnsG, lblSubnetSummary });
 
             // Automatic Actions & Permissions Card
-            CardPanel cardOpts = new CardPanel { Location = new Point(4, yOff + 294), Size = new Size(884, 148), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            netCardOpts = new CardPanel { Location = new Point(4, yOff + 224), Size = new Size(884, 148), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            CardPanel cardOpts = netCardOpts;
             pnlNetSettingsBody.Controls.Add(cardOpts);
             Label lOptTitle = new Label { Text = "Automatic Actions & Permissions", Location = new Point(18, 12), AutoSize = true, Font = new Font("Segoe UI", 10f, FontStyle.Bold), Tag = "title" };
             chkAutoDetect = new CheckBox { Location = new Point(18, 42), AutoSize = true, Checked = true };
@@ -1636,16 +1614,16 @@ namespace NetworkMasterPortable
             cardOpts.Controls.AddRange(new Control[] { lOptTitle, chkAutoDetect, chkPrinterPerms, chkPrivateProf, chkFirewall, chkSpooler, chkFlushDns, chkVerifyPing, chkWinsock });
 
             // Action Buttons + Log Console
-            btnApplyNet = new Button { Location = new Point(4, yOff + 456), Size = new Size(250, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.6f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnApplyNet = new Button { Location = new Point(4, yOff + 386), Size = new Size(250, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.6f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnApplyNet.FlatAppearance.BorderSize = 0;
             btnApplyNet.Click += async (s, e) => await ApplyAllAsync();
 
-            btnRollbackNet = new Button { Location = new Point(266, yOff + 456), Size = new Size(170, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnRollbackNet = new Button { Location = new Point(266, yOff + 386), Size = new Size(170, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnRollbackNet.Click += async (s, e) => await RollbackAsync();
 
             txtNetLog = new TextBox
             {
-                Location = new Point(4, yOff + 506),
+                Location = new Point(4, yOff + 436),
                 Size = new Size(884, 110),
                 Multiline = true,
                 ReadOnly = true,
@@ -2075,12 +2053,15 @@ namespace NetworkMasterPortable
 
             lblTopoPingStatus = new Label { Location = new Point(422, 18), Size = new Size(254, 22), Font = new Font("Segoe UI", 8.1f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
 
-            cmbTopoSort = new ComboBox { Location = new Point(682, 14), Size = new Size(188, 24), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.0f), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            cmbTopoSort = new ComboBox { Location = new Point(648, 14), Size = new Size(184, 24), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.0f), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             cmbTopoSort.Items.AddRange(new object[] { "За замовч.", "Відстань: ближче → далі", "Відстань: далі → ближче", "Тип: PC → Printer → Phone", "Тип: Printer → PC → Phone", "Тип: Phone → PC → Printer" });
             cmbTopoSort.SelectedIndex = 0;
             cmbTopoSort.SelectedIndexChanged += (s, e) => ApplySortSelection(cmbTopoSort.SelectedIndex);
 
-            pingBar.Controls.AddRange(new Control[] { btnTopoPingAll, prgTopoPing, txtTopoPingIp, btnTopoPingOne, lblTopoPingStatus, cmbTopoSort });
+            btnTopoExpand = new Button { Text = "⤢", Location = new Point(840, 12), Size = new Size(28, 26), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnTopoExpand.Click += (s, e) => { topoExpanded = !topoExpanded; ApplyTopoExpandedLayout(); };
+
+            pingBar.Controls.AddRange(new Control[] { btnTopoPingAll, prgTopoPing, txtTopoPingIp, btnTopoPingOne, lblTopoPingStatus, cmbTopoSort, btnTopoExpand });
             pnlTopology.Controls.Add(pingBar);
 
             topoScroll = new Panel { Location = new Point(4, 72), Size = new Size(884, 248), AutoScroll = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
@@ -2091,19 +2072,19 @@ namespace NetworkMasterPortable
             topoScroll.Resize += (s, e) => { if (topoCanvas != null) SyncCanvas(topoCanvas); };
             pnlTopology.Controls.Add(topoScroll);
 
-            CardPanel topoZoomBar = new CardPanel { Location = new Point(4, 322), Size = new Size(884, 30), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            Label lblTopoZoomHint = new Label { Text = "Ctrl+колесо — масштаб · Space+миша — пересування", Location = new Point(12, 7), Size = new Size(440, 18), Font = new Font("Segoe UI", 7.8f), Tag = "muted" };
+            topoZoomBarCard = new CardPanel { Location = new Point(4, 322), Size = new Size(884, 30), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblTopoZoomHint = new Label { Text = "Ctrl+колесо — масштаб · Space+миша — пересування", Location = new Point(12, 7), Size = new Size(440, 18), Font = new Font("Segoe UI", 7.8f), Tag = "muted", BackColor = Color.Transparent };
             btnTopoZoomOut = new Button { Text = "−", Location = new Point(618, 3), Size = new Size(26, 23), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             trkTopoZoom = new TrackBar { Location = new Point(646, 3), Size = new Size(124, 24), Minimum = 50, Maximum = 200, Value = 100, SmallChange = 5, LargeChange = 10, TickStyle = TickStyle.None, AutoSize = false, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnTopoZoomIn = new Button { Text = "+", Location = new Point(772, 3), Size = new Size(26, 23), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            lblTopoZoom = new Label { Text = "100%", Location = new Point(800, 6), Size = new Size(40, 18), TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Consolas", 7.9f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            lblTopoZoom = new Label { Text = "100%", Location = new Point(800, 6), Size = new Size(40, 18), TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Consolas", 7.9f), Tag = "muted", BackColor = Color.Transparent, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnTopoZoomReset = new Button { Text = "1:1", Location = new Point(841, 3), Size = new Size(34, 23), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 7.4f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             trkTopoZoom.Scroll += (s, e) => SetCanvasZoom(topoCanvas, ref topoZoom, trkTopoZoom.Value / 100.0f, lblTopoZoom, trkTopoZoom);
             btnTopoZoomOut.Click += (s, e) => SetCanvasZoom(topoCanvas, ref topoZoom, topoZoom - 0.1f, lblTopoZoom, trkTopoZoom);
             btnTopoZoomIn.Click += (s, e) => SetCanvasZoom(topoCanvas, ref topoZoom, topoZoom + 0.1f, lblTopoZoom, trkTopoZoom);
             btnTopoZoomReset.Click += (s, e) => SetCanvasZoom(topoCanvas, ref topoZoom, 1.0f, lblTopoZoom, trkTopoZoom);
-            topoZoomBar.Controls.AddRange(new Control[] { lblTopoZoomHint, btnTopoZoomOut, trkTopoZoom, btnTopoZoomIn, lblTopoZoom, btnTopoZoomReset });
-            pnlTopology.Controls.Add(topoZoomBar);
+            topoZoomBarCard.Controls.AddRange(new Control[] { lblTopoZoomHint, btnTopoZoomOut, trkTopoZoom, btnTopoZoomIn, lblTopoZoom, btnTopoZoomReset });
+            pnlTopology.Controls.Add(topoZoomBarCard);
 
             // Devices RTT & approximate distance table
             gridTopoDevices = new DataGridView
@@ -2135,7 +2116,8 @@ namespace NetworkMasterPortable
             };
             pnlTopology.Controls.Add(gridTopoDevices);
 
-            CardPanel calcCard = new CardPanel { Location = new Point(4, 520), Size = new Size(884, 232), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            topoCalcCard = new CardPanel { Location = new Point(4, 520), Size = new Size(884, 232), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            CardPanel calcCard = topoCalcCard;
             pnlTopology.Controls.Add(calcCard);
 
             lblCalcTitle = new Label { Text = "IPv4 Subnet Calculator", Location = new Point(18, 14), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
@@ -2150,107 +2132,43 @@ namespace NetworkMasterPortable
             RefreshCalc();
         }
 
-        private void BuildGuideView()
-        {
-            pnlGuide = new Panel { Dock = DockStyle.Fill };
-            contentHost.Controls.Add(pnlGuide);
-
-            txtGuideBody = new TextBox
-            {
-                Location = new Point(4, 4),
-                Size = new Size(884, 560),
-                Multiline = true,
-                ReadOnly = true,
-                ScrollBars = ScrollBars.Vertical,
-                BorderStyle = BorderStyle.FixedSingle,
-                Font = new Font("Segoe UI", 9.8f),
-                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
-            };
-            pnlGuide.Controls.Add(txtGuideBody);
-            RefreshGuide();
-        }
-
         private void BuildUpdatesView()
         {
-            pnlUpdates = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+            pnlUpdates = new Panel { Dock = DockStyle.Fill };
             contentHost.Controls.Add(pnlUpdates);
 
-            // Portable EXE Card (ONLY EXE download button + progress bar while downloading)
-            CardPanel exeCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 134), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            Label leTitle = new Label { Text = "Portable Windows (no install)", Location = new Point(20, 16), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
-            btnDownloadExe = new Button { Location = new Point(20, 48), Size = new Size(250, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Cursor = Cursors.Hand };
-            btnDownloadExe.FlatAppearance.BorderSize = 0;
-            prgDownloadExe = new ProgressBar { Location = new Point(20, 92), Size = new Size(250, 8), Style = ProgressBarStyle.Continuous, Minimum = 0, Maximum = 100, Value = 0, Visible = false };
-            btnDownloadExe.Click += async (s, e) =>
+            // Top tab bar inside About section (Overview & Updates | Guide)
+            Panel aboutTabBar = new Panel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(4, 4, 4, 4) };
+            btnAboutTabOverview = new Button { Text = "Огляд та оновлення", Location = new Point(4, 4), Size = new Size(176, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnAboutTabOverview.FlatAppearance.BorderSize = 1;
+            btnAboutTabOverview.Click += (s, e) => SwitchAboutTab("overview");
+
+            btnAboutTabGuide = new Button { Text = "Інструкція", Location = new Point(186, 4), Size = new Size(132, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnAboutTabGuide.FlatAppearance.BorderSize = 1;
+            btnAboutTabGuide.Click += (s, e) => SwitchAboutTab("guide");
+            aboutTabBar.Controls.AddRange(new Control[] { btnAboutTabOverview, btnAboutTabGuide });
+
+            pnlAboutOverview = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+            pnlGuide = new Panel { Dock = DockStyle.Fill, Visible = false };
+            pnlUpdates.Controls.Add(pnlAboutOverview);
+            pnlUpdates.Controls.Add(pnlGuide);
+            pnlUpdates.Controls.Add(aboutTabBar);
+
+            // Short functional overview card (Portable Windows block removed)
+            CardPanel infoCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 146), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblAboutOverviewTitle = new Label { Text = AppName + " v" + AppVersion + "  ·  " + AppAuthor, Location = new Point(20, 14), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
+            lblAboutOverviewDesc = new Label
             {
-                if (string.IsNullOrEmpty(latestExeUrl)) await CheckUpdatesAsync();
-                string publishedVer = string.IsNullOrEmpty(latestPublishedVersion) ? AppVersion : latestPublishedVersion;
-                string fileName = "NetworkMaster v" + publishedVer + ".exe";
-                if (!string.IsNullOrEmpty(latestExeUrl) && latestExeUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-                {
-                    using (SaveFileDialog sfd = new SaveFileDialog { Filter = "Application (*.exe)|*.exe", FileName = fileName, Title = isEn ? "Save " + fileName : "Зберегти " + fileName })
-                    {
-                        if (sfd.ShowDialog(this) != DialogResult.OK) return;
-                        btnDownloadExe.Enabled = false;
-                        if (prgDownloadExe != null) { prgDownloadExe.Value = 0; prgDownloadExe.Visible = true; }
-                        lblExeNotice.Text = (isEn ? "Downloading " : "Завантаження ") + fileName + "...";
-                        try
-                        {
-                            string dlUrl = latestExeUrl;
-                            string destPath = sfd.FileName;
-                            int lastPct = -1;
-                            await Task.Run(() =>
-                            {
-                                DownloadFileVerified(dlUrl, destPath, (loaded, total) =>
-                                {
-                                    int pct = total > 0 ? (int)Math.Min(100, (loaded * 100L) / total) : 0;
-                                    if (pct != lastPct)
-                                    {
-                                        lastPct = pct;
-                                        try
-                                        {
-                                            BeginInvoke(new Action(() =>
-                                            {
-                                                if (prgDownloadExe != null)
-                                                {
-                                                    if (total > 0) { prgDownloadExe.Style = ProgressBarStyle.Continuous; prgDownloadExe.Value = pct; }
-                                                    else prgDownloadExe.Style = ProgressBarStyle.Marquee;
-                                                }
-                                                string sz = total > 0
-                                                    ? ((loaded / 1024) + " / " + (total / 1024) + " KB (" + pct + "%)")
-                                                    : ((loaded / 1024) + " KB");
-                                                lblExeNotice.Text = (isEn ? "Downloading " : "Завантаження ") + fileName + " — " + sz;
-                                            }));
-                                        }
-                                        catch { }
-                                    }
-                                });
-                            });
-                            if (prgDownloadExe != null) prgDownloadExe.Value = 100;
-                            lblExeNotice.Text = (isEn ? "Saved: " : "Збережено: ") + Path.GetFileName(sfd.FileName);
-                        }
-                        catch (Exception ex)
-                        {
-                            lblExeNotice.Text = (isEn ? "Download error: " : "Помилка завантаження: ") + ex.Message;
-                        }
-                        finally
-                        {
-                            btnDownloadExe.Enabled = true;
-                            if (prgDownloadExe != null) { prgDownloadExe.Visible = false; prgDownloadExe.Style = ProgressBarStyle.Continuous; }
-                        }
-                    }
-                }
-                else
-                {
-                    lblExeNotice.Text = isEn ? "No published EXE release available yet." : "Файл NetworkMaster v" + AppVersion + ".exe ще не опубліковано на сервері оновлень.";
-                }
+                Location = new Point(20, 44),
+                Size = new Size(842, 88),
+                Font = new Font("Segoe UI", 8.8f),
+                Tag = "text"
             };
-            lblExeNotice = new Label { Location = new Point(20, 106), AutoSize = true, Font = new Font("Segoe UI", 8.5f), Tag = "muted" };
-            exeCard.Controls.AddRange(new Control[] { leTitle, btnDownloadExe, prgDownloadExe, lblExeNotice });
-            pnlUpdates.Controls.Add(exeCard);
+            infoCard.Controls.AddRange(new Control[] { lblAboutOverviewTitle, lblAboutOverviewDesc });
+            pnlAboutOverview.Controls.Add(infoCard);
 
             // Updates Card
-            CardPanel updCard = new CardPanel { Location = new Point(4, 150), Size = new Size(884, 134), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            CardPanel updCard = new CardPanel { Location = new Point(4, 162), Size = new Size(884, 134), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             Label luTitle = new Label { Text = "Application Updates", Location = new Point(20, 16), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
             btnUpdateApp = new Button { Location = new Point(468, 14), Size = new Size(208, 34), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right, Cursor = Cursors.Hand, Visible = false };
             btnUpdateApp.FlatAppearance.BorderSize = 0;
@@ -2262,15 +2180,15 @@ namespace NetworkMasterPortable
             chkAutoCheck = new CheckBox { Location = new Point(20, 56), AutoSize = true };
             lblUpdateStatus = new Label { Location = new Point(20, 88), Size = new Size(840, 28), Font = new Font("Segoe UI", 9f), Tag = "accent" };
             updCard.Controls.AddRange(new Control[] { luTitle, btnUpdateApp, btnCheckUpdates, prgUpdateApp, chkAutoCheck, lblUpdateStatus });
-            pnlUpdates.Controls.Add(updCard);
+            pnlAboutOverview.Controls.Add(updCard);
 
-            // About & Changelog
-            CardPanel aboutCard = new CardPanel { Location = new Point(4, 284), Size = new Size(884, 280), Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
-            Label laTitle = new Label { Text = AppName + " v" + AppVersion + "  ·  " + AppAuthor, Location = new Point(20, 16), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
+            // Changelog Card
+            CardPanel aboutCard = new CardPanel { Location = new Point(4, 308), Size = new Size(884, 240), Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
+            lblAboutChangelogTitle = new Label { Text = "Історія змін", Location = new Point(20, 14), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
             txtChangelog = new TextBox
             {
-                Location = new Point(20, 48),
-                Size = new Size(842, 212),
+                Location = new Point(20, 44),
+                Size = new Size(842, 178),
                 Multiline = true,
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Vertical,
@@ -2278,8 +2196,91 @@ namespace NetworkMasterPortable
                 Font = new Font("Segoe UI", 9f),
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
             };
-            aboutCard.Controls.AddRange(new Control[] { laTitle, txtChangelog });
-            pnlUpdates.Controls.Add(aboutCard);
+            aboutCard.Controls.AddRange(new Control[] { lblAboutChangelogTitle, txtChangelog });
+            pnlAboutOverview.Controls.Add(aboutCard);
+
+            // Guide panel moved inside About tab
+            txtGuideBody = new TextBox
+            {
+                Location = new Point(4, 4),
+                Size = new Size(884, 520),
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 9.6f),
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
+            };
+            pnlGuide.Controls.Add(txtGuideBody);
+            RefreshGuide();
+        }
+
+        private void ApplyNetMapExpandedLayout()
+        {
+            int scrollH = netMapExpanded ? 496 : 256;
+            int cardH = scrollH + 88;
+            int zoomY = scrollH + 53;
+            int delta = netMapExpanded ? 240 : 0;
+
+            if (netMapScroll != null) netMapScroll.Height = scrollH;
+            if (netMapCard != null) netMapCard.Height = cardH;
+            if (lblNetZoomHint != null) lblNetZoomHint.Top = zoomY + 3;
+            if (btnNetMapZoomOut != null) btnNetMapZoomOut.Top = zoomY;
+            if (trkNetMapZoom != null) trkNetMapZoom.Top = zoomY;
+            if (btnNetMapZoomIn != null) btnNetMapZoomIn.Top = zoomY;
+            if (lblNetMapZoom != null) lblNetMapZoom.Top = zoomY + 3;
+            if (btnNetMapZoomReset != null) btnNetMapZoomReset.Top = zoomY;
+            if (btnNetMapExpand != null)
+            {
+                btnNetMapExpand.Text = netMapExpanded ? "⤡" : "⤢";
+                if (appTip != null) appTip.SetToolTip(btnNetMapExpand, netMapExpanded ? (isEn ? "Restore diagram size" : "Зменшити вікно схеми") : (isEn ? "Expand diagram window" : "Збільшити вікно схеми"));
+            }
+
+            int baseY = 360 + delta;
+            if (netCardIpv4 != null) netCardIpv4.Top = baseY;
+            if (netCardOpts != null) netCardOpts.Top = baseY + 224;
+            if (btnApplyNet != null) btnApplyNet.Top = baseY + 386;
+            if (btnRollbackNet != null) btnRollbackNet.Top = baseY + 386;
+            if (txtNetLog != null) txtNetLog.Top = baseY + 436;
+            if (netMapCanvas != null) SyncCanvas(netMapCanvas);
+        }
+
+        private void ApplyTopoExpandedLayout()
+        {
+            int scrollH = topoExpanded ? 496 : 248;
+            int delta = scrollH - 248;
+
+            if (topoScroll != null) topoScroll.Height = scrollH;
+            if (topoZoomBarCard != null) topoZoomBarCard.Top = 322 + delta;
+            if (gridTopoDevices != null) gridTopoDevices.Top = 356 + delta;
+            if (topoCalcCard != null) topoCalcCard.Top = 520 + delta;
+            if (btnTopoExpand != null)
+            {
+                btnTopoExpand.Text = topoExpanded ? "⤡" : "⤢";
+                if (appTip != null) appTip.SetToolTip(btnTopoExpand, topoExpanded ? (isEn ? "Restore diagram size" : "Зменшити вікно схеми") : (isEn ? "Expand diagram window" : "Збільшити вікно схеми"));
+            }
+            if (topoCanvas != null) SyncCanvas(topoCanvas);
+        }
+
+        private void SwitchAboutTab(string tab)
+        {
+            activeAboutTab = tab == "guide" ? "guide" : "overview";
+            if (pnlAboutOverview != null) pnlAboutOverview.Visible = activeAboutTab == "overview";
+            if (pnlGuide != null) pnlGuide.Visible = activeAboutTab == "guide";
+            UpdateAboutTabStyles();
+            if (activeAboutTab == "guide") RefreshGuide();
+        }
+
+        private void UpdateAboutTabStyles()
+        {
+            if (btnAboutTabOverview == null || btnAboutTabGuide == null) return;
+            bool isOv = activeAboutTab == "overview";
+            btnAboutTabOverview.BackColor = isOv ? cNavActive : cInput;
+            btnAboutTabOverview.ForeColor = isOv ? cAccent : cTextMuted;
+            btnAboutTabOverview.FlatAppearance.BorderColor = isOv ? cAccent : cCardBorder;
+            btnAboutTabGuide.BackColor = !isOv ? cNavActive : cInput;
+            btnAboutTabGuide.ForeColor = !isOv ? cAccent : cTextMuted;
+            btnAboutTabGuide.FlatAppearance.BorderColor = !isOv ? cAccent : cCardBorder;
         }
 
         private Label MakeFieldLabel(string text, int x, int y)
@@ -2322,17 +2323,19 @@ namespace NetworkMasterPortable
         private void SwitchSection(string key)
         {
             if (key == "topology") { key = "network"; activeNetworkTab = "topology"; }
+            if (key == "guide") { key = "updates"; activeAboutTab = "guide"; }
             activeSection = key;
             pnlNetwork.Visible = key == "network";
             pnlPrinters.Visible = key == "printers";
             pnlDevices.Visible = key == "devices";
             pnlRouter.Visible = key == "router";
             pnlScript.Visible = key == "script";
-            pnlGuide.Visible = key == "guide";
             pnlUpdates.Visible = key == "updates";
             UpdateNavStyles();
             UpdateNetworkTabStyles();
+            UpdateAboutTabStyles();
             if (key == "network") SwitchNetworkTab(activeNetworkTab);
+            if (key == "updates") SwitchAboutTab(activeAboutTab);
             RefreshHeaderMeta();
             if (key == "script") RefreshScript();
             if (key == "router") RefreshRouterScript();
@@ -2365,6 +2368,7 @@ namespace NetworkMasterPortable
             btnLangEn.ForeColor = isEn ? cAccent : cTextMuted;
             btnLangEn.FlatAppearance.BorderColor = cCardBorder;
             btnProfSave.BackColor = cCard; btnProfSave.ForeColor = cText; btnProfSave.FlatAppearance.BorderColor = cCardBorder;
+            if (btnProfRename != null) { btnProfRename.BackColor = cCard; btnProfRename.ForeColor = cAccent; btnProfRename.FlatAppearance.BorderColor = cCardBorder; }
             btnProfDel.BackColor = cCard; btnProfDel.ForeColor = cTextMuted; btnProfDel.FlatAppearance.BorderColor = cCardBorder;
 
             btnApplyNet.BackColor = cGreen; btnApplyNet.ForeColor = Color.White;
@@ -2385,7 +2389,6 @@ namespace NetworkMasterPortable
             btnScrPs1.BackColor = scriptFormat == "ps1" ? cNavActive : cInput; btnScrPs1.ForeColor = cText; btnScrPs1.FlatAppearance.BorderColor = cCardBorder;
             btnScrBat.BackColor = scriptFormat == "bat" ? cNavActive : cInput; btnScrBat.ForeColor = cText; btnScrBat.FlatAppearance.BorderColor = cCardBorder;
 
-            btnDownloadExe.BackColor = cGreen; btnDownloadExe.ForeColor = Color.White;
             btnUpdateApp.BackColor = cGreen; btnUpdateApp.ForeColor = Color.White;
             btnCheckUpdates.BackColor = cPrimary; btnCheckUpdates.ForeColor = Color.White;
 
@@ -2428,9 +2431,27 @@ namespace NetworkMasterPortable
             UpdateIpModeUI();
             UpdateNavStyles();
             UpdateNetworkTabStyles();
+            UpdateAboutTabStyles();
             UpdateOsButtons();
             if (topoCanvas != null) { topoCanvas.DarkMode = darkMode; topoCanvas.Invalidate(); }
             if (netMapCanvas != null) { netMapCanvas.DarkMode = darkMode; netMapCanvas.Invalidate(); }
+            if (netMapScroll != null) netMapScroll.BackColor = cInput;
+            if (topoScroll != null) topoScroll.BackColor = cInput;
+            // Match zoom TrackBar background seamlessly to the surrounding CardPanel theme
+            if (trkNetMapZoom != null) { trkNetMapZoom.BackColor = cCard; trkNetMapZoom.ForeColor = cAccent; }
+            if (trkTopoZoom != null) { trkTopoZoom.BackColor = cCard; trkTopoZoom.ForeColor = cAccent; }
+            if (lblNetZoomHint != null) lblNetZoomHint.BackColor = cCard;
+            if (lblTopoZoomHint != null) lblTopoZoomHint.BackColor = cCard;
+            if (lblNetMapZoom != null) lblNetMapZoom.BackColor = cCard;
+            if (lblTopoZoom != null) lblTopoZoom.BackColor = cCard;
+            Button[] zoomBtns = new Button[] { btnNetMapZoomOut, btnNetMapZoomIn, btnNetMapZoomReset, btnNetMapExpand, btnTopoZoomOut, btnTopoZoomIn, btnTopoZoomReset, btnTopoExpand };
+            foreach (var zb in zoomBtns)
+            {
+                if (zb == null) continue;
+                zb.BackColor = cInput;
+                zb.ForeColor = cText;
+                zb.FlatAppearance.BorderColor = cCardBorder;
+            }
             if (btnNetMapScan != null)
             {
                 btnNetMapScan.BackColor = cNavActive;
@@ -2490,7 +2511,7 @@ namespace NetworkMasterPortable
                 }
                 else if (c is Button && c.Parent is CardPanel)
                 {
-                    if (c != btnAutoDetect && c != btnModeStatic && c != btnModeDhcp && c != btnDownloadExe && c != btnCheckUpdates && c != btnUpdateApp && c != btnNetMapScan && c != btnTopoPingAll && c != btnNetTabSettings && c != btnNetTabTopology)
+                    if (c != btnAutoDetect && c != btnModeStatic && c != btnModeDhcp && c != btnCheckUpdates && c != btnUpdateApp && c != btnNetMapScan && c != btnTopoPingAll && c != btnNetTabSettings && c != btnNetTabTopology && c != btnAboutTabOverview && c != btnAboutTabGuide)
                     {
                         c.BackColor = cInput;
                         c.ForeColor = cText;
@@ -2547,10 +2568,11 @@ namespace NetworkMasterPortable
             navButtons["devices"].Text = isEn ? "Devices & Shares" : "Пристрої та папки";
             navButtons["router"].Text = isEn ? "Router" : "Роутер";
             navButtons["script"].Text = isEn ? "Generated Script" : "Готовий скрипт";
-            navButtons["guide"].Text = isEn ? "Guide" : "Інструкція";
-            navButtons["updates"].Text = isEn ? "Updates & EXE" : "Оновлення та EXE";
+            navButtons["updates"].Text = isEn ? "About" : "Про програму";
             if (btnNetTabSettings != null) btnNetTabSettings.Text = isEn ? "Network Settings" : "Параметри мережі";
             if (btnNetTabTopology != null) btnNetTabTopology.Text = isEn ? "Topology & Subnet" : "Топологія і підмережа";
+            if (btnAboutTabOverview != null) btnAboutTabOverview.Text = isEn ? "Overview & Updates" : "Огляд та оновлення";
+            if (btnAboutTabGuide != null) btnAboutTabGuide.Text = isEn ? "Guide" : "Інструкція";
 
             btnScanLan.Text = isEn ? "Scan all LAN devices" : "Сканувати мережу";
             btnDevAddPrinter.Text = isEn ? "+ Add as printer" : "+ Як принтер";
@@ -2569,7 +2591,8 @@ namespace NetworkMasterPortable
 
             lblProfilesTitle.Text = isEn ? "SAVED PROFILES" : "ЗБЕРЕЖЕНІ ПРОФІЛІ";
             btnProfSave.Text = isEn ? "Save" : "Зберегти";
-            btnProfDel.Text = isEn ? "Delete" : "Видалити";
+            if (btnProfRename != null) btnProfRename.Text = "✎";
+            btnProfDel.Text = "✕";
 
             btnTheme.Text = darkMode ? "Dark" : (isEn ? "Light" : "Світла");
             btnQuickDownload.Text = isEn ? "Download script" : "Завантажити скрипт";
@@ -2602,10 +2625,22 @@ namespace NetworkMasterPortable
             btnScrSave.Text = isEn ? "Save" : "Зберегти";
             btnScrRun.Text = isEn ? "Run now" : "Запустити";
 
-            btnDownloadExe.Text = (isEn ? "Download " : "Завантажити ") + "NetworkMaster v" + AppVersion + ".exe";
             btnUpdateApp.Text = (isEn ? "Update program" : "Оновити програму") + (string.IsNullOrEmpty(latestVersion) ? "" : " (v" + latestVersion + ")");
             btnCheckUpdates.Text = isEn ? "Check for updates" : "Перевірити оновлення";
             chkAutoCheck.Text = isEn ? "Auto-check for updates on launch" : "Автоперевірка оновлень при відкритті";
+            if (lblAboutOverviewDesc != null)
+            {
+                lblAboutOverviewDesc.Text = isEn
+                    ? "Network Master is a utility for fast local network setup, device diagnostics, and network printer installation.\r\n" +
+                      "• Automatic detection and configuration of IPv4, subnet mask, gateway, DNS, DHCP, and printer permissions.\r\n" +
+                      "• LAN scanning (PC, Printer, Phone), interactive zoomable/pannable maps, sorting, and live Ping with distance estimates.\r\n" +
+                      "• Shared SMB folder browser, router Wi-Fi/LAN settings, script generator with DHCP rollback, and saved profiles."
+                    : "Network Master — утиліта для швидкого налаштування локальної мережі, діагностики пристроїв і підключення принтерів.\r\n" +
+                      "• Автоматичне визначення й налаштування IPv4, маски, шлюзу, DNS, DHCP та дозволів для мережевих принтерів.\r\n" +
+                      "• Сканування локальної мережі (PC, Printer, Phone), інтерактивні схеми з масштабом, сортування, Ping та відстань.\r\n" +
+                      "• Огляд спільних SMB-папок, налаштування роутера, генерація скриптів із відкатом до DHCP та профілі.";
+            }
+            if (lblAboutChangelogTitle != null) lblAboutChangelogTitle.Text = isEn ? "Version History" : "Історія змін";
             if (string.IsNullOrEmpty(latestVersion))
                 lblUpdateStatus.Text = isEn ? "Current version: v" + AppVersion + " · Every change bumps +0.0.1" : "Поточна версія: v" + AppVersion + " · Кожна зміна +0.0.1";
 
@@ -2644,12 +2679,100 @@ namespace NetworkMasterPortable
                 sb.SelectedIndex = Math.Min(prevIdx, sortLabels.Length - 1);
             }
 
-            txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Excel-style zoom slider, Ctrl+Scroll zoom, Space+Drag pan, Phone device detection, sorting by distance/type, selection highlight outline, top PC/Printer/Phone legend, type-aware context menu, and improved update checks.\r\nv1.0.17 — Merged Network and Topology & Subnet into tabs, added Zoom In/Out for device diagrams, and added progress bars for scanning and update downloads.\r\nv1.0.16 — Added approximate router distance estimates and live Ping controls on the Topology & Subnet view.\r\nv1.0.15 — Removed default preset values from network auto-scanning so clicking Scan always detects and scans the active connected network."
-                : "v" + AppVersion + " — Бігунок масштабу (як у Excel), Ctrl+колесо та Space+миша (як у Photoshop), відображення телефонів (Phone), сортування за відстанню/типом, обводка вибраного пристрою, легенда PC/Printer/Phone, оновлене контекстне меню за типом та покращена перевірка оновлень.\r\nv1.0.17 — Об’єднано «Мережа» і «Топологія і підмережа» закладками, додано масштабування (zoom) для схем пристроїв і прогрес-бари для сканування та завантаження оновлень.\r\nv1.0.16 — Додано приблизну відстань пристроїв від роутера та функцію Ping у розділі «Топологія і підмережа».\r\nv1.0.15 — Прибрано всі значення за замовчуванням при автоскануванні: натискання «Сканувати» автоматично визначає й сканує поточну підключену мережу.";
+            string zoomHintTxt = isEn ? "Ctrl+Scroll — zoom · Space+Drag — pan" : "Ctrl+колесо — масштаб · Space+миша — пересування";
+            if (lblNetZoomHint != null) lblNetZoomHint.Text = zoomHintTxt;
+            if (lblTopoZoomHint != null) lblTopoZoomHint.Text = zoomHintTxt;
 
+            txtChangelog.Text = isEn
+                ? "v" + AppVersion + " — Removed 4 quick network templates, unified zoom slider background with app theme, renamed Updates to About with short overview and Guide moved inside, added profile renaming, added diagram expand controls, and added hover tooltips.\r\nv1.0.18 — Excel-style zoom slider, Ctrl+Scroll zoom, Space+Drag pan, Phone device detection, sorting by distance/type, selection highlight outline, top PC/Printer/Phone legend, type-aware context menu, and improved update checks.\r\nv1.0.17 — Merged Network and Topology & Subnet into tabs, added Zoom In/Out for device diagrams, and added progress bars for scanning and update downloads.\r\nv1.0.16 — Added approximate router distance estimates and live Ping controls on the Topology & Subnet view."
+                : "v" + AppVersion + " — Прибрано 4 швидкі шаблони мережі, фон бігунка масштабу узгоджено зі стилем програми, розділ «Оновлення та EXE» перейменовано на «Про програму» (з коротким описом і вбудованою «Інструкцією», прибрано блок Portable Windows), додано перейменування профілів, збільшення вікна схем та спливаючі підказки.\r\nv1.0.18 — Бігунок масштабу (як у Excel), Ctrl+колесо та Space+миша (як у Photoshop), відображення телефонів (Phone), сортування за відстанню/типом, обводка вибраного пристрою, легенда PC/Printer/Phone, оновлене контекстне меню за типом та покращена перевірка оновлень.\r\nv1.0.17 — Об’єднано «Мережа» і «Топологія і підмережа» закладками, додано масштабування (zoom) для схем пристроїв і прогрес-бари для сканування та завантаження оновлень.\r\nv1.0.16 — Додано приблизну відстань пристроїв від роутера та функцію Ping у розділі «Топологія і підмережа».";
+
+            ApplyTooltips();
             RefreshHeaderMeta();
             RefreshGuide();
+        }
+
+        private void ApplyTooltips()
+        {
+            if (appTip == null) return;
+            appTip.SetToolTip(navButtons["network"], isEn ? "IPv4, DNS, device map, topology, and Ping" : "Налаштування IPv4, DNS, карта пристроїв, топологія та Ping");
+            appTip.SetToolTip(navButtons["printers"], isEn ? "Add, discover, and install network printers" : "Додавання, пошук і встановлення мережевих принтерів");
+            appTip.SetToolTip(navButtons["devices"], isEn ? "Scan LAN devices and browse shared SMB folders" : "Сканування локальної мережі та огляд спільних SMB-папок");
+            appTip.SetToolTip(navButtons["router"], isEn ? "Configure router Wi-Fi, LAN/DHCP, and security" : "Налаштування Wi-Fi, LAN/DHCP і безпеки роутера");
+            appTip.SetToolTip(navButtons["script"], isEn ? "Generate setup or DHCP rollback script" : "Генерація скрипту налаштування або відкату до DHCP");
+            appTip.SetToolTip(navButtons["updates"], isEn ? "Overview, guide, updates, and changelog" : "Опис функціоналу, інструкція, оновлення та історія змін");
+
+            if (btnNetTabSettings != null) appTip.SetToolTip(btnNetTabSettings, isEn ? "Device map, IPv4, DNS, and auto actions" : "Карта пристроїв, IPv4, DNS та автодії");
+            if (btnNetTabTopology != null) appTip.SetToolTip(btnNetTabTopology, isEn ? "Topology diagram, distance, Ping, and subnet calculator" : "Схема мережі, відстань, Ping та калькулятор підмережі");
+            if (btnAboutTabOverview != null) appTip.SetToolTip(btnAboutTabOverview, isEn ? "Overview, update check, and changelog" : "Огляд можливостей, перевірка оновлень та історія змін");
+            if (btnAboutTabGuide != null) appTip.SetToolTip(btnAboutTabGuide, isEn ? "Execution guide and FAQ" : "Покрокова інструкція із запуску та FAQ");
+
+            appTip.SetToolTip(btnLangUa, "Українська мова інтерфейсу");
+            appTip.SetToolTip(btnLangEn, "English interface language");
+            appTip.SetToolTip(btnTheme, isEn ? "Toggle Dark / Light theme" : "Перемкнути темну (Dark) / світлу тему");
+            appTip.SetToolTip(btnQuickDownload, isEn ? "Save generated setup script" : "Зберегти готовий скрипт налаштування");
+            appTip.SetToolTip(btnOsWin, isEn ? "Target Windows scripts" : "Команди та скрипт для Windows");
+            appTip.SetToolTip(btnOsLinux, isEn ? "Target Linux scripts" : "Команди та скрипт для Linux");
+            appTip.SetToolTip(btnOsMac, isEn ? "Target macOS scripts" : "Команди та скрипт для macOS");
+
+            appTip.SetToolTip(btnProfSave, isEn ? "Save current settings as profile" : "Зберегти поточні налаштування як профіль");
+            if (btnProfRename != null) appTip.SetToolTip(btnProfRename, isEn ? "Rename selected profile" : "Перейменувати вибраний профіль");
+            appTip.SetToolTip(btnProfDel, isEn ? "Delete selected profile" : "Видалити вибраний профіль");
+            appTip.SetToolTip(lstProfiles, isEn ? "Double-click to load a saved profile" : "Подвійний клік — завантажити профіль");
+
+            appTip.SetToolTip(btnAutoDetect, isEn ? "Detect active network adapter, IP, gateway, and DNS" : "Автовизначити активний адаптер, IP, шлюз і DNS");
+            appTip.SetToolTip(btnModeStatic, isEn ? "Use static IPv4 address" : "Фіксована IPv4-адреса");
+            appTip.SetToolTip(btnModeDhcp, isEn ? "Obtain IPv4 automatically from router" : "Автоматичне отримання IP від роутера");
+            appTip.SetToolTip(btnApplyNet, isEn ? "Apply network settings and printers (Admin)" : "Застосувати параметри мережі та принтерів");
+            appTip.SetToolTip(btnRollbackNet, isEn ? "Reset active adapter back to DHCP" : "Повернути адаптер у режим DHCP");
+
+            if (btnNetMapScan != null) appTip.SetToolTip(btnNetMapScan, isEn ? "Scan connected devices in the active LAN" : "Сканувати всі пристрої в поточній мережі");
+            if (btnNetMapExpand != null) appTip.SetToolTip(btnNetMapExpand, netMapExpanded ? (isEn ? "Restore diagram size" : "Зменшити вікно схеми") : (isEn ? "Expand diagram window" : "Збільшити вікно схеми"));
+            if (btnNetMapZoomOut != null) appTip.SetToolTip(btnNetMapZoomOut, isEn ? "Zoom out (-10%)" : "Зменшити масштаб (-10%)");
+            if (btnNetMapZoomIn != null) appTip.SetToolTip(btnNetMapZoomIn, isEn ? "Zoom in (+10%)" : "Збільшити масштаб (+10%)");
+            if (btnNetMapZoomReset != null) appTip.SetToolTip(btnNetMapZoomReset, isEn ? "Reset zoom to 100%" : "Скинути масштаб до 100%");
+            if (trkNetMapZoom != null) appTip.SetToolTip(trkNetMapZoom, isEn ? "Adjust diagram zoom" : "Повзунок масштабу схеми");
+            if (cmbNetMapSort != null) appTip.SetToolTip(cmbNetMapSort, isEn ? "Sort devices by distance or type" : "Сортування пристроїв за відстанню або типом");
+
+            if (btnTopoPingAll != null) appTip.SetToolTip(btnTopoPingAll, isEn ? "Ping all devices on the topology diagram" : "Виконати Ping для всіх пристроїв на схемі");
+            if (btnTopoPingOne != null) appTip.SetToolTip(btnTopoPingOne, isEn ? "Ping the entered IP address" : "Виконати Ping для вказаного IP");
+            if (btnTopoExpand != null) appTip.SetToolTip(btnTopoExpand, topoExpanded ? (isEn ? "Restore diagram size" : "Зменшити вікно схеми") : (isEn ? "Expand diagram window" : "Збільшити вікно схеми"));
+            if (btnTopoZoomOut != null) appTip.SetToolTip(btnTopoZoomOut, isEn ? "Zoom out (-10%)" : "Зменшити масштаб (-10%)");
+            if (btnTopoZoomIn != null) appTip.SetToolTip(btnTopoZoomIn, isEn ? "Zoom in (+10%)" : "Збільшити масштаб (+10%)");
+            if (btnTopoZoomReset != null) appTip.SetToolTip(btnTopoZoomReset, isEn ? "Reset zoom to 100%" : "Скинути масштаб до 100%");
+            if (trkTopoZoom != null) appTip.SetToolTip(trkTopoZoom, isEn ? "Adjust diagram zoom" : "Повзунок масштабу схеми");
+            if (cmbTopoSort != null) appTip.SetToolTip(cmbTopoSort, isEn ? "Sort devices by distance or type" : "Сортування пристроїв за відстанню або типом");
+            if (btnFromProfRef != null) appTip.SetToolTip(btnFromProfRef, isEn ? "Load IP and mask from network settings" : "Підставити IP і маску з налаштувань мережі");
+
+            appTip.SetToolTip(btnScanPrinters, isEn ? "Find network printers on ports 9100/631/515" : "Пошук принтерів у мережі (9100/631/515)");
+            appTip.SetToolTip(btnAddPrinter, isEn ? "Add a printer manually" : "Додати новий принтер вручну");
+            appTip.SetToolTip(btnInstallPrinters, isEn ? "Install selected printers with drivers" : "Встановити обрані принтери з драйверами");
+            appTip.SetToolTip(btnDefaultPrinter, isEn ? "Set selected printer as default" : "Зробити вибраний принтер основним");
+            appTip.SetToolTip(btnEditPrinter, isEn ? "Edit selected printer" : "Редагувати вибраний принтер");
+            appTip.SetToolTip(btnDelPrinter, isEn ? "Remove selected printer from list" : "Видалити вибраний принтер");
+
+            appTip.SetToolTip(btnScanLan, isEn ? "Discover PCs, printers, and phones on your LAN" : "Знайти ПК, принтери та телефони у мережі");
+            appTip.SetToolTip(btnListShares, isEn ? "List accessible SMB shared folders" : "Отримати список доступних SMB-папок");
+            appTip.SetToolTip(btnDevAddPrinter, isEn ? "Add selected printer device to Printers list" : "Додати вибраний принтер до списку");
+            appTip.SetToolTip(btnDevOpenWeb, isEn ? "Open device web interface in browser" : "Відкрити веб-панель пристрою у браузері");
+            appTip.SetToolTip(btnOpenExplorer, isEn ? "Open shared folder in Windows Explorer" : "Відкрити мережеву папку у Провіднику");
+            appTip.SetToolTip(btnCopyUnc, isEn ? "Copy UNC network path" : "Скопіювати мережевий шлях UNC");
+
+            appTip.SetToolTip(btnRouterUnlock, isEn ? "Unlock router settings in memory" : "Розблокувати форму налаштування роутера");
+            appTip.SetToolTip(btnRouterLock, isEn ? "Lock and clear credentials from memory" : "Заблокувати та очистити пароль з пам’яті");
+            appTip.SetToolTip(btnRouterTest, isEn ? "Check router reachability" : "Перевірити доступність роутера");
+            appTip.SetToolTip(btnRouterWeb, isEn ? "Open router web admin page" : "Відкрити веб-панель роутера");
+            appTip.SetToolTip(btnRouterCopy, isEn ? "Copy generated router script" : "Скопіювати скрипт для роутера");
+            appTip.SetToolTip(btnRouterSave, isEn ? "Save generated router script to file" : "Зберегти скрипт роутера у файл");
+
+            appTip.SetToolTip(btnScrApply, isEn ? "Script that applies current settings" : "Скрипт застосування налаштувань");
+            appTip.SetToolTip(btnScrRollback, isEn ? "Script that reverts adapter to DHCP" : "Скрипт відкату до DHCP");
+            appTip.SetToolTip(btnScrCopy, isEn ? "Copy script to clipboard" : "Скопіювати скрипт у буфер обміну");
+            appTip.SetToolTip(btnScrSave, isEn ? "Save script to disk" : "Зберегти скрипт у файл");
+            appTip.SetToolTip(btnScrRun, isEn ? "Run script on this PC" : "Виконати скрипт на цьому ПК");
+
+            appTip.SetToolTip(btnCheckUpdates, isEn ? "Check for a newer version of Network Master" : "Перевірити наявність нової версії програми");
+            appTip.SetToolTip(btnUpdateApp, isEn ? "Download and launch the updated version" : "Завантажити та запустити нову версію");
         }
 
         private void RefreshHeaderMeta()
@@ -2664,8 +2787,7 @@ namespace NetworkMasterPortable
             else if (activeSection == "devices") sub = isEn ? "Scan all connected LAN devices and browse accessible shared folders and files natively" : "Виявлення всіх пристроїв локальної мережі та живий огляд доступних SMB-папок і файлів";
             else if (activeSection == "router") sub = isEn ? "Configure Wi-Fi, LAN/DHCP, and security options after entering router credentials" : "Керування Wi-Fi, LAN/DHCP і безпекою роутера після введення логіну та паролю";
             else if (activeSection == "script") sub = isEn ? "Copy, save, or execute the automation script directly" : "Скопіюйте, збережіть або запустіть згенерований скрипт";
-            else if (activeSection == "guide") sub = isEn ? "Step-by-step instructions and troubleshooting FAQ" : "Покрокова інструкція для Windows, Linux і macOS";
-            else if (activeSection == "updates") sub = isEn ? "Portable EXE download, background updates, and changelog" : "Завантаження NetworkMaster v" + AppVersion + ".exe, перевірка оновлень та історія версій";
+            else if (activeSection == "updates" || activeSection == "guide") sub = isEn ? "Feature overview, execution guide, updates, and changelog" : "Короткий опис функціоналу, інструкція із запуску, оновлення та історія змін";
 
             lblBreadcrumb.Text = AppName + "  /  " + title;
             lblPageTitle.Text = title;
@@ -3391,6 +3513,55 @@ namespace NetworkMasterPortable
             txtDns1.Text = p.Dns1;
             txtDns2.Text = p.Dns2;
             UpdateIpModeUI(); UpdateOsButtons(); RefreshAllDynamic();
+        }
+
+        private void RenameSelectedProfile()
+        {
+            int idx = lstProfiles.SelectedIndex;
+            if (idx < 0 || idx >= profiles.Count)
+            {
+                MessageBox.Show(
+                    isEn ? "Select a profile to rename." : "Оберіть профіль для перейменування.",
+                    AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            string currentName = profiles[idx].Name;
+            using (Form dlg = new Form())
+            {
+                dlg.Text = isEn ? "Rename profile" : "Перейменувати профіль";
+                dlg.Size = new Size(360, 148);
+                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dlg.MaximizeBox = false;
+                dlg.MinimizeBox = false;
+                dlg.StartPosition = FormStartPosition.CenterParent;
+                dlg.BackColor = cCanvas;
+                dlg.ForeColor = cText;
+                dlg.Font = new Font("Segoe UI", 9.0f);
+
+                Label lbl = new Label { Text = isEn ? "New profile name:" : "Нова назва профілю:", Location = new Point(16, 14), AutoSize = true, ForeColor = cText };
+                TextBox txt = new TextBox { Text = currentName, Location = new Point(16, 38), Size = new Size(312, 24), BackColor = cInput, ForeColor = cText, BorderStyle = BorderStyle.FixedSingle };
+                Button btnOk = new Button { Text = isEn ? "Save" : "Зберегти", DialogResult = DialogResult.OK, Location = new Point(156, 74), Size = new Size(84, 28), FlatStyle = FlatStyle.Flat, BackColor = cPrimary, ForeColor = Color.White };
+                btnOk.FlatAppearance.BorderSize = 0;
+                Button btnCancel = new Button { Text = isEn ? "Cancel" : "Скасувати", DialogResult = DialogResult.Cancel, Location = new Point(246, 74), Size = new Size(82, 28), FlatStyle = FlatStyle.Flat, BackColor = cCard, ForeColor = cText };
+                btnCancel.FlatAppearance.BorderColor = cCardBorder;
+
+                dlg.Controls.AddRange(new Control[] { lbl, txt, btnOk, btnCancel });
+                dlg.AcceptButton = btnOk;
+                dlg.CancelButton = btnCancel;
+                txt.SelectAll();
+
+                if (dlg.ShowDialog(this) == DialogResult.OK)
+                {
+                    string nextName = txt.Text.Trim();
+                    if (!string.IsNullOrEmpty(nextName))
+                    {
+                        profiles[idx].Name = nextName;
+                        PersistProfiles();
+                        RefreshProfilesList();
+                        if (idx < lstProfiles.Items.Count) lstProfiles.SelectedIndex = idx;
+                    }
+                }
+            }
         }
 
         private void DeleteSelectedProfile()

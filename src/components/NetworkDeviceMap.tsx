@@ -3,6 +3,8 @@ import {
   Copy,
   ExternalLink,
   FolderOpen,
+  Maximize2,
+  Minimize2,
   Monitor,
   Printer,
   Radar,
@@ -112,6 +114,7 @@ export function NetworkDeviceMap({
   const [isPanning, setIsPanning] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sortMode, setSortMode] = useState<SortMode>('default');
+  const [isExpanded, setIsExpanded] = useState(false);
   const clampZoom = (v: number) => Math.round(Math.min(2, Math.max(0.5, v)) * 20) / 20;
 
   const [menuState, setMenuState] = useState<{
@@ -165,6 +168,15 @@ export function NetworkDeviceMap({
       window.removeEventListener('blur', onBlur);
     };
   }, [spaceHeld]);
+
+  useEffect(() => {
+    if (!isExpanded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsExpanded(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isExpanded]);
 
   useEffect(() => {
     if (!menuState) return;
@@ -459,10 +471,14 @@ export function NetworkDeviceMap({
   return (
     <section
       aria-label={isEn ? 'Connected Network Devices' : 'Підключені пристрої мережі'}
-      className="rounded-xl bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#2A3F54] overflow-hidden shadow-sm"
+      className={
+        isExpanded
+          ? 'fixed inset-3 sm:inset-5 z-40 rounded-xl bg-white dark:bg-[#1B2838] border border-[#C5D2DF] dark:border-[#3A5A75] overflow-hidden shadow-2xl flex flex-col'
+          : 'rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 overflow-hidden shadow-sm'
+      }
     >
       {/* Header strip */}
-      <div className="px-5 py-3.5 border-b border-[#C5D2DF] dark:border-[#223447] bg-[#E8EEF4] dark:bg-[#141E2B] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="px-5 py-3.5 border-b border-[#C5D2DF] dark:border-[#3A5A75]/70 bg-[#F4F7FA] dark:bg-[#1B2838] flex flex-col lg:flex-row lg:items-center justify-between gap-3 shrink-0">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h2 className="text-sm font-semibold text-[#171A21] dark:text-white">
@@ -483,6 +499,11 @@ export function NetworkDeviceMap({
           <select
             value={sortMode}
             onChange={(e) => setSortMode(e.target.value as SortMode)}
+            title={
+              isEn
+                ? 'Sort devices on the diagram by distance or type'
+                : 'Сортувати пристрої на схемі за відстанню або типом'
+            }
             aria-label={isEn ? 'Sort devices' : 'Сортування пристроїв'}
             className="px-2 py-1.5 text-[11px] font-medium rounded-lg bg-white dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-[#E3ECF3] focus:outline-none focus:border-[#66C0F4] cursor-pointer"
           >
@@ -497,10 +518,33 @@ export function NetworkDeviceMap({
           <button
             type="button"
             onClick={onOpenDevices}
+            title={
+              isEn
+                ? 'Open the Devices & Shares scanner for your active LAN'
+                : 'Відкрити сканер пристроїв та спільних папок локальної мережі'
+            }
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white hover:bg-[#DCE8F2] dark:bg-[#1F3448] dark:hover:bg-[#2A475E] border border-[#C5D2DF] dark:border-[#3A5A75] text-[#1A75B8] dark:text-[#66C0F4] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Radar className="w-3.5 h-3.5" />
             {isEn ? 'Scan all devices' : 'Сканувати пристрої'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsExpanded((v) => !v)}
+            title={
+              isExpanded
+                ? isEn
+                  ? 'Collapse diagram window (Esc)'
+                  : 'Згорнути вікно схеми (Esc)'
+                : isEn
+                  ? 'Expand diagram window'
+                  : 'Збільшити вікно схеми'
+            }
+            aria-label={isExpanded ? (isEn ? 'Collapse diagram' : 'Згорнути схему') : (isEn ? 'Expand diagram' : 'Збільшити схему')}
+            className="inline-flex items-center justify-center p-1.5 rounded-lg bg-white hover:bg-[#DCE8F2] dark:bg-[#1F3448] dark:hover:bg-[#2A475E] border border-[#C5D2DF] dark:border-[#3A5A75] text-[#1A75B8] dark:text-[#66C0F4] transition-colors shrink-0 cursor-pointer"
+          >
+            {isExpanded ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
           </button>
         </div>
       </div>
@@ -591,8 +635,8 @@ export function NetworkDeviceMap({
         onMouseUp={handleCanvasMouseUp}
         onMouseLeave={handleCanvasMouseUp}
         className={`px-4 py-7 sm:px-8 overflow-auto bg-[#F4F7FA] dark:bg-[#101822] select-none ${
-          isPanning ? 'cursor-grabbing' : spaceHeld ? 'cursor-grab' : ''
-        }`}
+          isExpanded ? 'flex-1 min-h-0' : 'resize-y min-h-[280px] max-h-[82vh]'
+        } ${isPanning ? 'cursor-grabbing' : spaceHeld ? 'cursor-grab' : ''}`}
       >
         <div
           className="min-w-[540px] max-w-[920px] mx-auto flex flex-col items-center transition-transform duration-100"
@@ -727,16 +771,16 @@ export function NetworkDeviceMap({
         </div>
       </div>
 
-      {/* Excel-style bottom zoom status bar */}
-      <div className="px-5 py-2 border-t border-[#C5D2DF] dark:border-[#223447] bg-[#E8EEF4] dark:bg-[#141E2B] flex items-center justify-between gap-3 text-[11px] text-[#4F6070] dark:text-[#8FA3B5]">
+      {/* Excel-style bottom zoom status bar — unified with UI surface */}
+      <div className="px-5 py-2 border-t border-[#C5D2DF] dark:border-[#3A5A75]/70 bg-[#F4F7FA] dark:bg-[#1B2838] flex items-center justify-between gap-3 text-[11px] text-[#4F6070] dark:text-[#8FA3B5] shrink-0">
         <span className="truncate">
           {spaceHeld
             ? isEn
               ? 'Pan mode active — drag to move diagram'
               : 'Режим пересування — тягніть мишею для прокрутки схеми'
             : isEn
-              ? 'Tip: Ctrl+Scroll zoom · Space+Drag pan'
-              : 'Підказка: Ctrl+колесо — масштаб · Space+миша — пересування'}
+              ? 'Tip: Ctrl+Scroll zoom · Space+Drag pan · Drag bottom edge to resize'
+              : 'Підказка: Ctrl+колесо — масштаб · Space+миша — пересування · нижній край — висота'}
         </span>
 
         <div
@@ -748,7 +792,7 @@ export function NetworkDeviceMap({
             type="button"
             onClick={() => setZoom((z) => clampZoom(z - 0.1))}
             disabled={zoom <= 0.5}
-            title={isEn ? 'Zoom out' : 'Зменшити'}
+            title={isEn ? 'Zoom out (-10%)' : 'Зменшити масштаб (-10%)'}
             aria-label={isEn ? 'Zoom out' : 'Зменшити'}
             className="p-1 rounded hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] disabled:opacity-40 cursor-pointer"
           >
@@ -761,8 +805,9 @@ export function NetworkDeviceMap({
             step={5}
             value={Math.round(zoom * 100)}
             onChange={(e) => setZoom(clampZoom(Number(e.target.value) / 100))}
+            title={isEn ? 'Slide to adjust diagram zoom' : 'Перетягніть бігунок для зміни масштабу схеми'}
             aria-label={isEn ? 'Zoom percentage' : 'Масштаб у відсотках'}
-            className="w-28 sm:w-36 h-1.5 accent-[#1A75B8] dark:accent-[#66C0F4] cursor-pointer"
+            className="w-28 sm:w-36 h-1.5 bg-transparent accent-[#1A75B8] dark:accent-[#66C0F4] cursor-pointer"
           />
           <button
             type="button"

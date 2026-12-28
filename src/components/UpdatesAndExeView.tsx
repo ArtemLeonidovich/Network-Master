@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
   Download,
-  Package,
+  Info,
   RefreshCw,
 } from 'lucide-react';
 import {
@@ -16,9 +17,13 @@ import {
   compareSemver,
 } from '../constants';
 import { Lang, UI_TEXT } from '../i18n';
+import { TargetOS } from '../types';
+import { GuideView } from './GuideView';
 
 interface UpdatesAndExeViewProps {
   lang: Lang;
+  targetOS: TargetOS;
+  initialTab?: 'overview' | 'guide';
 }
 
 interface ReleaseAsset {
@@ -45,8 +50,14 @@ type UpdateState =
 
 const AUTO_CHECK_KEY = 'network_master_autocheck_v1';
 
-export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
+export function UpdatesAndExeView({
+  lang,
+  targetOS,
+  initialTab = 'overview',
+}: UpdatesAndExeViewProps) {
   const t = UI_TEXT[lang];
+  const isUk = lang === 'uk';
+  const [activeTab, setActiveTab] = useState<'overview' | 'guide'>(initialTab);
   const [updateState, setUpdateState] = useState<UpdateState>({ status: 'idle' });
   const [downloadingExe, setDownloadingExe] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState<{
@@ -62,6 +73,10 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
       return false;
     }
   });
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   const checkForUpdates = useCallback(async (): Promise<{ asset?: ReleaseAsset; version?: string }> => {
     setUpdateState({ status: 'checking' });
@@ -236,42 +251,6 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
     }
   };
 
-  const handleDownloadExe = async () => {
-    setExeNotice(null);
-    setDownloadingExe(true);
-    try {
-      let asset: ReleaseAsset | undefined;
-      let releaseVer: string | undefined;
-      if (updateState.status === 'available' || updateState.status === 'up-to-date') {
-        asset = updateState.exeAsset;
-        releaseVer = updateState.version;
-      }
-      if (!asset) {
-        const latest = await checkForUpdates();
-        asset = latest.asset;
-        releaseVer = latest.version;
-      }
-      if (asset) {
-        const effectiveVer = releaseVer || APP_VERSION;
-        const finalName = await triggerAssetDownload(asset, effectiveVer);
-        const isStale = releaseVer ? compareSemver(releaseVer, APP_VERSION) < 0 : false;
-        setExeNotice({
-          kind: isStale ? 'info' : 'success',
-          text: isStale
-            ? t.exeStalePublishedNotice(EXE_DOWNLOAD_FILENAME, finalName, (asset.size / 1024).toFixed(0))
-            : t.exeReadyFromRelease(finalName, (asset.size / 1024).toFixed(0)),
-        });
-      } else {
-        setExeNotice({
-          kind: 'info',
-          text: t.exeNotPublishedYet(EXE_DOWNLOAD_FILENAME),
-        });
-      }
-    } finally {
-      setDownloadingExe(false);
-    }
-  };
-
   const handleUpdateProgram = async (version: string, existingAsset?: ReleaseAsset) => {
     setExeNotice(null);
     setDownloadingExe(true);
@@ -297,269 +276,359 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
     }
   };
 
+  const features = isUk
+    ? [
+        'Автоматичне визначення та налаштування локальної мережі (IPv4, маска, шлюз, DNS, DHCP, hosts).',
+        'Пошук і підключення мережевих принтерів (TCP 9100, IPP, LPR, SMB) із драйверами Windows Update.',
+        'Сканування LAN-пристроїв (PC, Printer, Phone), інтерактивні карти, сортування, масштабування та Ping.',
+        'Перегляд доступних мережевих SMB-папок і файлів та налаштування Wi-Fi/LAN роутера.',
+        'Генерація скриптів автоматизації для Windows, Linux і macOS із режимом відкату до DHCP.',
+        'Збереження, перейменування, експорт і імпорт профілів конфігурації.',
+      ]
+    : [
+        'Automatic detection and setup of local networks (IPv4, mask, gateway, DNS, DHCP, hosts).',
+        'Discovery and setup of network printers (TCP 9100, IPP, LPR, SMB) with Windows Update drivers.',
+        'LAN scanning (PC, Printer, Phone), interactive zoomable/pannable maps, sorting, and live Ping.',
+        'Browsing accessible SMB shared folders and configuring router Wi-Fi/LAN settings.',
+        'Automation script generation for Windows, Linux, and macOS with DHCP rollback.',
+        'Saving, renaming, exporting, and importing configuration profiles.',
+      ];
+
   return (
-    <div className="space-y-8">
-      {/* Portable Windows App Download (EXE only) */}
-      <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 overflow-hidden">
-        <div className="px-6 py-5 border-b border-[#C5D2DF] dark:border-[#3A5A75]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold text-[#171A21] dark:text-white flex items-center gap-2">
-              <Package className="w-4 h-4 text-[#1A75B8] dark:text-[#66C0F4] shrink-0" />
-              {t.portableTitle}
-            </h2>
-            <p className="mt-1 text-xs text-[#4F6070] dark:text-[#B8C7D4]">
-              {t.portableHint(EXE_DOWNLOAD_FILENAME)}
-            </p>
-          </div>
-          <span className="text-xs font-mono tabular-nums text-[#4F6070] dark:text-[#8F98A0] shrink-0">
-            v{APP_VERSION}
-          </span>
-        </div>
+    <div className="space-y-6">
+      {/* Tabs inside About */}
+      <div
+        role="tablist"
+        aria-label={t.nav.updates}
+        className="inline-flex p-1 rounded-lg bg-[#DCE5EE] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75]/70"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'overview'}
+          onClick={() => setActiveTab('overview')}
+          title={
+            isUk
+              ? 'Короткий огляд програми, оновлення та історія змін'
+              : 'Program overview, updates, and changelog'
+          }
+          className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+            activeTab === 'overview'
+              ? 'bg-white dark:bg-[#2A475E] text-[#171A21] dark:text-white shadow-sm'
+              : 'text-[#4F6070] dark:text-[#B8C7D4] hover:text-[#171A21] dark:hover:text-white'
+          }`}
+        >
+          <Info className="w-3.5 h-3.5" />
+          {isUk ? 'Огляд та оновлення' : 'Overview & Updates'}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'guide'}
+          onClick={() => setActiveTab('guide')}
+          title={
+            isUk
+              ? 'Покрокова інструкція із запуску та відповіді на запитання'
+              : 'Step-by-step execution guide and FAQ'
+          }
+          className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+            activeTab === 'guide'
+              ? 'bg-white dark:bg-[#2A475E] text-[#171A21] dark:text-white shadow-sm'
+              : 'text-[#4F6070] dark:text-[#B8C7D4] hover:text-[#171A21] dark:hover:text-white'
+          }`}
+        >
+          <BookOpen className="w-3.5 h-3.5" />
+          {t.nav.guide}
+        </button>
+      </div>
 
-        <div className="p-6 space-y-4">
-          <div className="space-y-2 max-w-md">
-            <button
-              type="button"
-              onClick={handleDownloadExe}
-              disabled={downloadingExe}
-              className="steam-btn-green inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold rounded-lg transition-all disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
-            >
-              <Download className="w-4 h-4" />
-              {downloadingExe ? t.searchingExe : t.downloadExeBtn(EXE_DOWNLOAD_FILENAME)}
-            </button>
-
-            {downloadingExe && downloadProgress && (
-              <div className="space-y-1">
-                <div className="h-2 w-full rounded-full bg-[#DCE5EE] dark:bg-[#101822] overflow-hidden border border-[#C5D2DF]/60 dark:border-[#3A5A75]/60">
-                  <div
-                    className={`h-full bg-[#5C7E10] dark:bg-[#A4D007] transition-all duration-150 ${
-                      downloadProgress.percent === null ? 'animate-pulse w-2/3' : ''
-                    }`}
-                    style={
-                      downloadProgress.percent !== null
-                        ? { width: `${downloadProgress.percent}%` }
-                        : undefined
-                    }
-                  />
-                </div>
-                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#4F6070] dark:text-[#B8C7D4]">
-                  <span>
-                    {downloadProgress.percent !== null ? `${downloadProgress.percent}%` : '…'}
-                  </span>
-                  <span>
-                    {formatBytes(downloadProgress.loadedBytes)}
-                    {downloadProgress.totalBytes > 0
-                      ? ` / ${formatBytes(downloadProgress.totalBytes)}`
-                      : ''}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {exeNotice && (
-            <div
-              className={`flex items-start gap-2.5 p-3.5 rounded-lg text-xs leading-relaxed border ${
-                exeNotice.kind === 'success'
-                  ? 'bg-[#E8F4E2] dark:bg-[#171A21]/70 border-[#B5D2A7] dark:border-[#5C7E10] text-[#171A21] dark:text-[#C7D5E0]'
-                  : 'bg-[#F4F7FA] dark:bg-[#171A21]/70 border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0]'
-              }`}
-            >
-              {exeNotice.kind === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 text-[#4C6B22] dark:text-[#A4D007] shrink-0 mt-0.5" />
-              ) : (
-                <AlertTriangle className="w-4 h-4 text-[#1A75B8] dark:text-[#66C0F4] shrink-0 mt-0.5" />
-              )}
-              <span>{exeNotice.text}</span>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* Silent Background Updater */}
-      <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 overflow-hidden">
-        <div className="px-6 py-5 border-b border-[#C5D2DF] dark:border-[#3A5A75]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold text-[#171A21] dark:text-white">
-              {t.updatesTitle}
-            </h2>
-            <p className="mt-0.5 text-xs text-[#4F6070] dark:text-[#B8C7D4]">
-              {t.updatesHint}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void checkForUpdates()}
-            disabled={updateState.status === 'checking'}
-            className="steam-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${updateState.status === 'checking' ? 'animate-spin' : ''}`}
-            />
-            {updateState.status === 'checking' ? t.checking : t.checkUpdates}
-          </button>
-        </div>
-
-        <div className="p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#C5D2DF]/70 dark:border-[#3A5A75]/50">
-            <div className="text-xs text-[#4F6070] dark:text-[#B8C7D4] flex flex-wrap items-center gap-x-4 gap-y-1">
-              <span>
-                {t.currentVersion}:{' '}
-                <strong className="font-mono tabular-nums text-[#171A21] dark:text-white">
-                  v{APP_VERSION}
-                </strong>
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>{t.versionRule}</span>
-            </div>
-
-            <label className="inline-flex items-center gap-2 text-xs text-[#4F6070] dark:text-[#C7D5E0] cursor-pointer whitespace-nowrap">
-              <input
-                type="checkbox"
-                checked={autoCheck}
-                onChange={(e) => setAutoCheck(e.target.checked)}
-                className="w-4 h-4 rounded border-[#C5D2DF] dark:border-[#3A5A75] text-[#1A9FFF] focus:ring-[#1A9FFF]"
-              />
-              {t.autoCheckLabel}
-            </label>
-          </div>
-
-          {updateState.status === 'idle' && (
-            <p className="text-xs text-[#4F6070] dark:text-[#8F98A0]">{t.idleUpdates}</p>
-          )}
-
-          {updateState.status === 'up-to-date' && (
-            <div className="flex items-start gap-3 p-4 rounded-lg bg-[#E8F4E2] dark:bg-[#171A21]/60 border border-[#B5D2A7] dark:border-[#5C7E10]">
-              <CheckCircle2 className="w-4 h-4 text-[#4C6B22] dark:text-[#A4D007] shrink-0 mt-0.5" />
-              <div className="text-xs text-[#171A21] dark:text-[#C7D5E0] flex-1">
-                <div className="font-semibold">{t.upToDateTitle(APP_VERSION)}</div>
-                <div className="mt-0.5 text-[#4F6070] dark:text-[#8F98A0]">
-                  {t.latestAvailable(updateState.version, updateState.checkedAt)}
-                </div>
-              </div>
-              {updateState.exeAsset && (
-                <button
-                  type="button"
-                  disabled={downloadingExe}
-                  onClick={() => void handleUpdateProgram(updateState.version, updateState.exeAsset)}
-                  className="steam-btn-green inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  {t.downloadExeSmall}
-                </button>
-              )}
-            </div>
-          )}
-
-          {updateState.status === 'available' && (
-            <div className="p-4 rounded-lg bg-[#E1F1FC] dark:bg-[#171A21]/75 border border-[#8AC4EA] dark:border-[#66C0F4]/60 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="text-sm font-semibold text-[#171A21] dark:text-white">
-                  {t.newVersionTitle(updateState.version)}
-                </div>
-                <button
-                  type="button"
-                  disabled={downloadingExe}
-                  onClick={() =>
-                    void handleUpdateProgram(updateState.version, updateState.exeAsset)
-                  }
-                  className="steam-btn-green inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-md whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 shadow-sm"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  {downloadingExe ? t.updatingProgram : t.updateNow(updateState.version)}
-                </button>
-              </div>
-              {downloadingExe && downloadProgress && (
-                <div className="space-y-1">
-                  <div className="h-2 w-full rounded-full bg-white/70 dark:bg-[#101822] overflow-hidden border border-[#8AC4EA]/70 dark:border-[#3A5A75]">
-                    <div
-                      className={`h-full bg-[#5C7E10] dark:bg-[#A4D007] transition-all duration-150 ${
-                        downloadProgress.percent === null ? 'animate-pulse w-2/3' : ''
-                      }`}
-                      style={
-                        downloadProgress.percent !== null
-                          ? { width: `${downloadProgress.percent}%` }
-                          : undefined
-                      }
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#4F6070] dark:text-[#C7D5E0]">
-                    <span>
-                      {downloadProgress.percent !== null ? `${downloadProgress.percent}%` : '…'}
-                    </span>
-                    <span>
-                      {formatBytes(downloadProgress.loadedBytes)}
-                      {downloadProgress.totalBytes > 0
-                        ? ` / ${formatBytes(downloadProgress.totalBytes)}`
-                        : ''}
-                    </span>
-                  </div>
-                </div>
-              )}
-              {updateState.notes && (
-                <p className="text-xs whitespace-pre-wrap text-[#4F6070] dark:text-[#C7D5E0] leading-relaxed">
-                  {updateState.notes}
+      {activeTab === 'guide' ? (
+        <GuideView lang={lang} targetOS={targetOS} />
+      ) : (
+        <div className="space-y-8">
+          {/* Short functional overview */}
+          <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 overflow-hidden">
+            <div className="px-6 py-5 border-b border-[#C5D2DF] dark:border-[#3A5A75]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold text-[#171A21] dark:text-white">
+                  {t.aboutTitle(APP_NAME, APP_VERSION)}
+                </h2>
+                <p className="mt-1 text-xs text-[#4F6070] dark:text-[#B8C7D4]">
+                  {APP_AUTHOR} · {t.aboutSub}
                 </p>
-              )}
-            </div>
-          )}
-
-          {updateState.status === 'no-releases' && (
-            <div className="flex items-start gap-3 p-4 rounded-lg bg-[#F4F7FA] dark:bg-[#171A21]/60 border border-[#C5D2DF] dark:border-[#3A5A75]/70">
-              <CheckCircle2 className="w-4 h-4 text-[#1A75B8] dark:text-[#66C0F4] shrink-0 mt-0.5" />
-              <div className="text-xs text-[#4F6070] dark:text-[#C7D5E0] leading-relaxed">
-                <strong className="text-[#171A21] dark:text-white">
-                  {t.noReleasesTitle}
-                </strong>{' '}
-                {t.noReleasesBody}
-                <div className="mt-1 text-[#8F98A0]">{t.checkedAt(updateState.checkedAt)}</div>
               </div>
+              <span className="text-xs font-mono tabular-nums text-[#1A75B8] dark:text-[#66C0F4] shrink-0">
+                v{APP_VERSION}
+              </span>
             </div>
-          )}
 
-          {updateState.status === 'error' && (
-            <div className="flex items-start gap-3 p-4 rounded-lg bg-red-50 dark:bg-red-950/35 border border-red-200 dark:border-red-900/60">
-              <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
-              <div className="text-xs text-red-800 dark:text-red-200">
-                <div>{updateState.code ? t.updateErrMsg(updateState.code) : t.updateNetErr}</div>
-                <div className="mt-1 opacity-75">{t.checkedAt(updateState.checkedAt)}</div>
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* About & Version History */}
-      <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 divide-y divide-[#C5D2DF] dark:divide-[#3A5A75]/60">
-        <div className="px-6 py-5">
-          <h2 className="text-base font-semibold text-[#171A21] dark:text-white">
-            {t.aboutTitle(APP_NAME, APP_VERSION)}
-          </h2>
-          <p className="mt-1 text-xs text-[#4F6070] dark:text-[#B8C7D4]">
-            {APP_AUTHOR} · {t.aboutSub}
-          </p>
-        </div>
-
-        <div className="px-6 py-5 space-y-5">
-          {CHANGELOG.map((entry) => (
-            <div key={entry.version}>
-              <div className="flex items-center gap-2 text-xs">
-                <strong className="font-mono tabular-nums text-sm text-[#171A21] dark:text-[#66C0F4]">
-                  v{entry.version}
-                </strong>
-                <span aria-hidden="true" className="text-[#8F98A0]">·</span>
-                <span className="text-[#4F6070] dark:text-[#8F98A0] tabular-nums">{entry.date}</span>
-              </div>
-              <ul className="mt-2 space-y-1.5 text-xs text-[#4F6070] dark:text-[#C7D5E0] list-disc list-inside">
-                {entry.changes[lang].map((c) => (
-                  <li key={c}>{c}</li>
+            <div className="p-6 space-y-3">
+              <p className="text-xs leading-relaxed text-[#354656] dark:text-[#DCE6F0]">
+                {isUk
+                  ? 'Network Master — утиліта для швидкого налаштування локальної мережі, діагностики пристроїв і підключення мережевих принтерів.'
+                  : 'Network Master is a utility for fast local network setup, device diagnostics, and network printer installation.'}
+              </p>
+              <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 text-xs text-[#4F6070] dark:text-[#C7D5E0] list-disc list-inside">
+                {features.map((item) => (
+                  <li key={item} className="leading-relaxed">
+                    {item}
+                  </li>
                 ))}
               </ul>
             </div>
-          ))}
+          </section>
+
+          {/* Background Updater */}
+          <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 overflow-hidden">
+            <div className="px-6 py-5 border-b border-[#C5D2DF] dark:border-[#3A5A75]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold text-[#171A21] dark:text-white">
+                  {t.updatesTitle}
+                </h2>
+                <p className="mt-0.5 text-xs text-[#4F6070] dark:text-[#B8C7D4]">
+                  {t.updatesHint}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void checkForUpdates()}
+                disabled={updateState.status === 'checking'}
+                title={
+                  isUk
+                    ? 'Перевірити наявність новішої версії програми'
+                    : 'Check whether a newer version is available'
+                }
+                className="steam-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${updateState.status === 'checking' ? 'animate-spin' : ''}`}
+                />
+                {updateState.status === 'checking' ? t.checking : t.checkUpdates}
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#C5D2DF]/70 dark:border-[#3A5A75]/50">
+                <div className="text-xs text-[#4F6070] dark:text-[#B8C7D4] flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span>
+                    {t.currentVersion}:{' '}
+                    <strong className="font-mono tabular-nums text-[#171A21] dark:text-white">
+                      v{APP_VERSION}
+                    </strong>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{t.versionRule}</span>
+                </div>
+
+                <label
+                  title={
+                    isUk
+                      ? 'Автоматично перевіряти оновлення при відкритті розділу «Про програму»'
+                      : 'Automatically check for updates when opening About'
+                  }
+                  className="inline-flex items-center gap-2 text-xs text-[#4F6070] dark:text-[#C7D5E0] cursor-pointer whitespace-nowrap"
+                >
+                  <input
+                    type="checkbox"
+                    checked={autoCheck}
+                    onChange={(e) => setAutoCheck(e.target.checked)}
+                    className="w-4 h-4 rounded border-[#C5D2DF] dark:border-[#3A5A75] text-[#1A9FFF] focus:ring-[#1A9FFF]"
+                  />
+                  {t.autoCheckLabel}
+                </label>
+              </div>
+
+              {updateState.status === 'idle' && (
+                <p className="text-xs text-[#4F6070] dark:text-[#8F98A0]">{t.idleUpdates}</p>
+              )}
+
+              {updateState.status === 'up-to-date' && (
+                <div className="space-y-3 p-4 rounded-lg bg-[#E8F4E2] dark:bg-[#171A21]/60 border border-[#B5D2A7] dark:border-[#5C7E10]">
+                  <div className="flex items-start gap-3">
+                    <CheckCircle2 className="w-4 h-4 text-[#4C6B22] dark:text-[#A4D007] shrink-0 mt-0.5" />
+                    <div className="text-xs text-[#171A21] dark:text-[#C7D5E0] flex-1">
+                      <div className="font-semibold">{t.upToDateTitle(APP_VERSION)}</div>
+                      <div className="mt-0.5 text-[#4F6070] dark:text-[#8F98A0]">
+                        {t.latestAvailable(updateState.version, updateState.checkedAt)}
+                      </div>
+                    </div>
+                    {updateState.exeAsset && (
+                      <button
+                        type="button"
+                        disabled={downloadingExe}
+                        title={
+                          isUk
+                            ? 'Завантажити останній опублікований EXE-файл'
+                            : 'Download the latest published EXE file'
+                        }
+                        onClick={() => void handleUpdateProgram(updateState.version, updateState.exeAsset)}
+                        className="steam-btn-green inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        {downloadingExe ? t.updatingProgram : t.downloadExeSmall}
+                      </button>
+                    )}
+                  </div>
+                  {downloadingExe && downloadProgress && (
+                    <div className="space-y-1">
+                      <div className="h-2 w-full rounded-full bg-white/70 dark:bg-[#101822] overflow-hidden border border-[#B5D2A7]/70 dark:border-[#3A5A75]">
+                        <div
+                          className={`h-full bg-[#5C7E10] dark:bg-[#A4D007] transition-all duration-150 ${
+                            downloadProgress.percent === null ? 'animate-pulse w-2/3' : ''
+                          }`}
+                          style={
+                            downloadProgress.percent !== null
+                              ? { width: `${downloadProgress.percent}%` }
+                              : undefined
+                          }
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#4F6070] dark:text-[#C7D5E0]">
+                        <span>
+                          {downloadProgress.percent !== null ? `${downloadProgress.percent}%` : '…'}
+                        </span>
+                        <span>
+                          {formatBytes(downloadProgress.loadedBytes)}
+                          {downloadProgress.totalBytes > 0
+                            ? ` / ${formatBytes(downloadProgress.totalBytes)}`
+                            : ''}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {updateState.status === 'available' && (
+                <div className="p-4 rounded-lg bg-[#E1F1FC] dark:bg-[#171A21]/75 border border-[#8AC4EA] dark:border-[#66C0F4]/60 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="text-sm font-semibold text-[#171A21] dark:text-white">
+                      {t.newVersionTitle(updateState.version)}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={downloadingExe}
+                      title={
+                        isUk
+                          ? `Завантажити оновлення до версії v${updateState.version}`
+                          : `Download update to v${updateState.version}`
+                      }
+                      onClick={() =>
+                        void handleUpdateProgram(updateState.version, updateState.exeAsset)
+                      }
+                      className="steam-btn-green inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-md whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 shadow-sm"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      {downloadingExe ? t.updatingProgram : t.updateNow(updateState.version)}
+                    </button>
+                  </div>
+                  {downloadingExe && downloadProgress && (
+                    <div className="space-y-1">
+                      <div className="h-2 w-full rounded-full bg-white/70 dark:bg-[#101822] overflow-hidden border border-[#8AC4EA]/70 dark:border-[#3A5A75]">
+                        <div
+                          className={`h-full bg-[#5C7E10] dark:bg-[#A4D007] transition-all duration-150 ${
+                            downloadProgress.percent === null ? 'animate-pulse w-2/3' : ''
+                          }`}
+                          style={
+                            downloadProgress.percent !== null
+                              ? { width: `${downloadProgress.percent}%` }
+                              : undefined
+                          }
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#4F6070] dark:text-[#C7D5E0]">
+                        <span>
+                          {downloadProgress.percent !== null ? `${downloadProgress.percent}%` : '…'}
+                        </span>
+                        <span>
+                          {formatBytes(downloadProgress.loadedBytes)}
+                          {downloadProgress.totalBytes > 0
+                            ? ` / ${formatBytes(downloadProgress.totalBytes)}`
+                            : ''}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  {updateState.notes && (
+                    <p className="text-xs whitespace-pre-wrap text-[#4F6070] dark:text-[#C7D5E0] leading-relaxed">
+                      {updateState.notes}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {updateState.status === 'no-releases' && (
+                <div className="flex items-start gap-3 p-4 rounded-lg bg-[#F4F7FA] dark:bg-[#171A21]/60 border border-[#C5D2DF] dark:border-[#3A5A75]/70">
+                  <CheckCircle2 className="w-4 h-4 text-[#1A75B8] dark:text-[#66C0F4] shrink-0 mt-0.5" />
+                  <div className="text-xs text-[#4F6070] dark:text-[#C7D5E0] leading-relaxed">
+                    <strong className="text-[#171A21] dark:text-white">
+                      {t.noReleasesTitle}
+                    </strong>{' '}
+                    {t.noReleasesBody}
+                    <div className="mt-1 text-[#8F98A0]">{t.checkedAt(updateState.checkedAt)}</div>
+                  </div>
+                </div>
+              )}
+
+              {updateState.status === 'error' && (
+                <div className="flex items-start gap-3 p-4 rounded-lg bg-red-50 dark:bg-red-950/35 border border-red-200 dark:border-red-900/60">
+                  <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+                  <div className="text-xs text-red-800 dark:text-red-200">
+                    <div>{updateState.code ? t.updateErrMsg(updateState.code) : t.updateNetErr}</div>
+                    <div className="mt-1 opacity-75">{t.checkedAt(updateState.checkedAt)}</div>
+                  </div>
+                </div>
+              )}
+
+              {exeNotice && (
+                <div
+                  className={`flex items-start gap-2.5 p-3.5 rounded-lg text-xs leading-relaxed border ${
+                    exeNotice.kind === 'success'
+                      ? 'bg-[#E8F4E2] dark:bg-[#171A21]/70 border-[#B5D2A7] dark:border-[#5C7E10] text-[#171A21] dark:text-[#C7D5E0]'
+                      : 'bg-[#F4F7FA] dark:bg-[#171A21]/70 border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0]'
+                  }`}
+                >
+                  {exeNotice.kind === 'success' ? (
+                    <CheckCircle2 className="w-4 h-4 text-[#4C6B22] dark:text-[#A4D007] shrink-0 mt-0.5" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4 text-[#1A75B8] dark:text-[#66C0F4] shrink-0 mt-0.5" />
+                  )}
+                  <span>{exeNotice.text}</span>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Version History */}
+          <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 divide-y divide-[#C5D2DF] dark:divide-[#3A5A75]/60">
+            <div className="px-6 py-5">
+              <h2 className="text-base font-semibold text-[#171A21] dark:text-white">
+                {isUk ? 'Історія змін' : 'Version History'}
+              </h2>
+            </div>
+
+            <div className="px-6 py-5 space-y-5">
+              {CHANGELOG.map((entry) => (
+                <div key={entry.version}>
+                  <div className="flex items-center gap-2 text-xs">
+                    <strong className="font-mono tabular-nums text-sm text-[#171A21] dark:text-[#66C0F4]">
+                      v{entry.version}
+                    </strong>
+                    <span aria-hidden="true" className="text-[#8F98A0]">·</span>
+                    <span className="text-[#4F6070] dark:text-[#8F98A0] tabular-nums">{entry.date}</span>
+                  </div>
+                  <ul className="mt-2 space-y-1.5 text-xs text-[#4F6070] dark:text-[#C7D5E0] list-disc list-inside">
+                    {entry.changes[lang].map((c) => (
+                      <li key={c}>{c}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
-      </section>
+      )}
     </div>
   );
 }

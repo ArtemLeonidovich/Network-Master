@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
 import {
-  BookOpen,
+  Check,
   Download,
   FileCode2,
   FolderOpen,
+  Info,
   Network,
-  Package,
+  Pencil,
   Plus,
   Printer,
   Radar,
@@ -26,6 +27,7 @@ interface SidebarProps {
   activePrinterCount: number;
   profiles: ConfigProfile[];
   onSaveProfile: (name: string) => void;
+  onRenameProfile: (id: string, newName: string) => void;
   onLoadProfile: (profile: ConfigProfile) => void;
   onDeleteProfile: (id: string) => void;
   onExportJson: () => void;
@@ -40,8 +42,7 @@ const NAV_ICONS: Array<{ id: NavSection; icon: typeof Network }> = [
   { id: 'devices', icon: Radar },
   { id: 'router', icon: Router },
   { id: 'script', icon: FileCode2 },
-  { id: 'guide', icon: BookOpen },
-  { id: 'updates', icon: Package },
+  { id: 'updates', icon: Info },
 ];
 
 export function Sidebar({
@@ -52,6 +53,7 @@ export function Sidebar({
   activePrinterCount,
   profiles,
   onSaveProfile,
+  onRenameProfile,
   onLoadProfile,
   onDeleteProfile,
   onExportJson,
@@ -60,9 +62,37 @@ export function Sidebar({
   onCloseMobile,
 }: SidebarProps) {
   const t = UI_TEXT[lang];
+  const isUk = lang === 'uk';
   const [saving, setSaving] = useState(false);
   const [profileName, setProfileName] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const navTooltips: Record<NavSection, string> = {
+    network: isUk
+      ? 'Налаштування IPv4, DNS, карта пристроїв, топологія та Ping'
+      : 'IPv4, DNS settings, device map, topology, and Ping',
+    printers: isUk
+      ? 'Додавання, пошук і налаштування мережевих принтерів'
+      : 'Add, discover, and configure network printers',
+    devices: isUk
+      ? 'Сканування локальної мережі та перегляд спільних SMB-папок'
+      : 'Scan the local network and browse accessible SMB shares',
+    router: isUk
+      ? 'Параметри Wi-Fi, LAN/DHCP і безпеки роутера'
+      : 'Configure router Wi-Fi, LAN/DHCP, and security settings',
+    script: isUk
+      ? 'Генерація готового скрипту налаштування або відкату до DHCP'
+      : 'Generate setup or DHCP rollback automation scripts',
+    topology: isUk
+      ? 'Візуальна схема мережі та калькулятор підмережі'
+      : 'Visual network diagram and subnet calculator',
+    guide: isUk ? 'Інструкція із запуску' : 'Execution guide',
+    updates: isUk
+      ? 'Опис функціоналу, інструкція, перевірка оновлень та історія версій'
+      : 'Feature overview, guide, update checker, and changelog',
+  };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,6 +101,27 @@ export function Sidebar({
     onSaveProfile(trimmed);
     setProfileName('');
     setSaving(false);
+  };
+
+  const startRename = (prof: ConfigProfile) => {
+    setEditingId(prof.id);
+    setEditingName(prof.name);
+  };
+
+  const commitRename = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!editingId) return;
+    const trimmed = editingName.trim();
+    if (trimmed) {
+      onRenameProfile(editingId, trimmed);
+    }
+    setEditingId(null);
+    setEditingName('');
+  };
+
+  const cancelRename = () => {
+    setEditingId(null);
+    setEditingName('');
   };
 
   const content = (
@@ -89,6 +140,7 @@ export function Sidebar({
         <button
           type="button"
           onClick={onCloseMobile}
+          title={t.closeMenu}
           aria-label={t.closeMenu}
           className="lg:hidden p-1.5 text-[#4F6070] dark:text-[#8F98A0] hover:text-[#171A21] dark:hover:text-white"
         >
@@ -98,16 +150,17 @@ export function Sidebar({
 
       <nav aria-label="Main navigation" className="p-3 space-y-1">
         {NAV_ICONS.map(({ id, icon: Icon }) => {
-          const active = activeSection === id;
+          const active = activeSection === id || (id === 'updates' && activeSection === 'guide');
           return (
             <button
               key={id}
               type="button"
+              title={navTooltips[id]}
               onClick={() => {
                 onSelectSection(id);
                 onCloseMobile();
               }}
-              className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
+              className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                 active
                   ? 'bg-[#DCE8F2] dark:bg-[#2A475E] text-[#0F4E80] dark:text-[#66C0F4]'
                   : 'text-[#4F6070] dark:text-[#B8C7D4] hover:bg-[#E6EEF5] dark:hover:bg-[#1B2838] hover:text-[#171A21] dark:hover:text-white'
@@ -140,8 +193,9 @@ export function Sidebar({
           <button
             type="button"
             onClick={() => setSaving((v) => !v)}
+            title={t.saveProfile}
             aria-label={t.saveProfile}
-            className="p-1 text-[#4F6070] dark:text-[#8F98A0] hover:text-[#1A75B8] dark:hover:text-[#66C0F4] transition-colors"
+            className="p-1 text-[#4F6070] dark:text-[#8F98A0] hover:text-[#1A75B8] dark:hover:text-[#66C0F4] transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
           </button>
@@ -161,13 +215,15 @@ export function Sidebar({
               <button
                 type="button"
                 onClick={() => setSaving(false)}
-                className="text-xs text-[#4F6070] dark:text-[#8F98A0] hover:text-[#171A21] dark:hover:text-white"
+                title={t.cancel}
+                className="text-xs text-[#4F6070] dark:text-[#8F98A0] hover:text-[#171A21] dark:hover:text-white cursor-pointer"
               >
                 {t.cancel}
               </button>
               <button
                 type="submit"
-                className="steam-btn-primary px-2.5 py-1 text-xs font-semibold rounded-md"
+                title={t.saveProfile}
+                className="steam-btn-primary px-2.5 py-1 text-xs font-semibold rounded-md cursor-pointer"
               >
                 {t.save}
               </button>
@@ -179,39 +235,94 @@ export function Sidebar({
           <p className="px-2 text-xs text-[#6B7C8D] dark:text-[#8F98A0]">{t.noProfiles}</p>
         ) : (
           <ul className="space-y-1">
-            {profiles.map((prof) => (
-              <li
-                key={prof.id}
-                className="group flex items-center justify-between gap-2 px-2 py-2 rounded-lg hover:bg-[#E6EEF5] dark:hover:bg-[#1B2838] transition-colors"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    onLoadProfile(prof);
-                    onCloseMobile();
-                  }}
-                  className="flex items-center gap-2 min-w-0 flex-1 text-left"
+            {profiles.map((prof) => {
+              const isEditing = editingId === prof.id;
+              return (
+                <li
+                  key={prof.id}
+                  className="group flex items-center justify-between gap-1.5 px-2 py-2 rounded-lg hover:bg-[#E6EEF5] dark:hover:bg-[#1B2838] transition-colors"
                 >
-                  <FolderOpen className="w-3.5 h-3.5 text-[#6B7C8D] dark:text-[#8F98A0] shrink-0" />
-                  <span className="min-w-0">
-                    <span className="block text-xs font-medium text-[#171A21] dark:text-[#C7D5E0] truncate">
-                      {prof.name}
-                    </span>
-                    <span className="block text-[11px] font-mono tabular-nums text-[#6B7C8D] dark:text-[#8F98A0] truncate">
-                      {prof.network.ipMode === 'dhcp' ? 'DHCP' : prof.network.ipAddress} · {prof.printers.length} {lang === 'uk' ? 'пр.' : 'pr.'}
-                    </span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDeleteProfile(prof.id)}
-                  aria-label={prof.name}
-                  className="p-1 text-[#6B7C8D] dark:text-[#5F6F7E] hover:text-red-600 dark:hover:text-red-400 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </li>
-            ))}
+                  {isEditing ? (
+                    <form onSubmit={commitRename} className="flex items-center gap-1 flex-1 min-w-0">
+                      <input
+                        type="text"
+                        value={editingName}
+                        onChange={(e) => setEditingName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') cancelRename();
+                        }}
+                        autoFocus
+                        aria-label={t.renameProfile}
+                        className="flex-1 min-w-0 px-2 py-1 text-xs rounded bg-white dark:bg-[#101822] border border-[#1A9FFF] text-[#171A21] dark:text-white focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        title={t.save}
+                        aria-label={t.save}
+                        className="p-1 text-[#4C6B22] dark:text-[#A4D007] hover:opacity-80 cursor-pointer shrink-0"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={cancelRename}
+                        title={t.cancel}
+                        aria-label={t.cancel}
+                        className="p-1 text-[#6B7C8D] dark:text-[#8F98A0] hover:text-[#171A21] dark:hover:text-white cursor-pointer shrink-0"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </form>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onLoadProfile(prof);
+                          onCloseMobile();
+                        }}
+                        title={
+                          isUk
+                            ? `Завантажити профіль «${prof.name}»`
+                            : `Load profile "${prof.name}"`
+                        }
+                        className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                      >
+                        <FolderOpen className="w-3.5 h-3.5 text-[#6B7C8D] dark:text-[#8F98A0] shrink-0" />
+                        <span className="min-w-0">
+                          <span className="block text-xs font-medium text-[#171A21] dark:text-[#C7D5E0] truncate">
+                            {prof.name}
+                          </span>
+                          <span className="block text-[11px] font-mono tabular-nums text-[#6B7C8D] dark:text-[#8F98A0] truncate">
+                            {prof.network.ipMode === 'dhcp' ? 'DHCP' : prof.network.ipAddress} · {prof.printers.length} {lang === 'uk' ? 'пр.' : 'pr.'}
+                          </span>
+                        </span>
+                      </button>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => startRename(prof)}
+                          title={t.renameProfile}
+                          aria-label={`${t.renameProfile}: ${prof.name}`}
+                          className="p-1 text-[#6B7C8D] dark:text-[#8F98A0] hover:text-[#1A75B8] dark:hover:text-[#66C0F4] opacity-55 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteProfile(prof.id)}
+                          title={t.deleteProfile}
+                          aria-label={`${t.deleteProfile}: ${prof.name}`}
+                          className="p-1 text-[#6B7C8D] dark:text-[#8F98A0] hover:text-red-600 dark:hover:text-red-400 opacity-55 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
@@ -220,7 +331,12 @@ export function Sidebar({
         <button
           type="button"
           onClick={onExportJson}
-          className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg text-[#4F6070] dark:text-[#B8C7D4] hover:bg-[#E6EEF5] dark:hover:bg-[#1B2838] hover:text-[#171A21] dark:hover:text-white transition-colors whitespace-nowrap"
+          title={
+            isUk
+              ? 'Зберегти поточну конфігурацію мережі та принтерів у JSON-файл'
+              : 'Export current network and printer configuration to a JSON file'
+          }
+          className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg text-[#4F6070] dark:text-[#B8C7D4] hover:bg-[#E6EEF5] dark:hover:bg-[#1B2838] hover:text-[#171A21] dark:hover:text-white transition-colors whitespace-nowrap cursor-pointer"
         >
           <Download className="w-3.5 h-3.5 shrink-0" />
           {t.exportJson}
@@ -228,7 +344,12 @@ export function Sidebar({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg text-[#4F6070] dark:text-[#B8C7D4] hover:bg-[#E6EEF5] dark:hover:bg-[#1B2838] hover:text-[#171A21] dark:hover:text-white transition-colors whitespace-nowrap"
+          title={
+            isUk
+              ? 'Завантажити збережену конфігурацію з JSON-файлу'
+              : 'Import a saved configuration from a JSON file'
+          }
+          className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg text-[#4F6070] dark:text-[#B8C7D4] hover:bg-[#E6EEF5] dark:hover:bg-[#1B2838] hover:text-[#171A21] dark:hover:text-white transition-colors whitespace-nowrap cursor-pointer"
         >
           <Upload className="w-3.5 h-3.5 shrink-0" />
           {t.importJson}

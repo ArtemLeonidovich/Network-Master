@@ -33,7 +33,8 @@ export function GuideView({ lang, targetOS }: GuideViewProps) {
       <button
         type="button"
         onClick={() => copy(cmd)}
-        className="inline-flex items-center gap-1 text-xs text-slate-300 hover:text-white shrink-0"
+        title={lang === 'uk' ? 'Скопіювати команду в буфер обміну' : 'Copy command to clipboard'}
+        className="inline-flex items-center gap-1 text-xs text-slate-300 hover:text-white shrink-0 cursor-pointer"
       >
         {copied === cmd ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
         {copied === cmd ? t.copied : t.copyShort}
@@ -100,8 +101,8 @@ export function GuideView({ lang, targetOS }: GuideViewProps) {
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-[#4F6070] dark:text-[#B8C7D4]">
                 {lang === 'uk'
-                  ? 'Завантажте NetworkMaster.exe у розділі «Оновлення та EXE» і запустіть від імені Адміністратора — програма автоматично виявить доступну локальну мережу, налаштує всі дозволи для принтерів і підтягне драйвери з Windows Update.'
-                  : 'Download NetworkMaster.exe from "Updates & EXE" and run as Administrator — it automatically detects the active local network, configures all printer permissions, and fetches drivers from Windows Update.'}
+                  ? 'Завантажте NetworkMaster.exe у розділі «Про програму» (після перевірки оновлень) і запустіть від імені Адміністратора — програма автоматично виявить доступну локальну мережу, налаштує всі дозволи для принтерів і підтягне драйвери з Windows Update.'
+                  : 'Download NetworkMaster.exe from "About" (after checking for updates) and run as Administrator — it automatically detects the active local network, configures all printer permissions, and fetches drivers from Windows Update.'}
               </p>
             </div>
             <div className="px-6 py-5">

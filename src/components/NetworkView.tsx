@@ -10,7 +10,6 @@ import {
   isValidIPv4,
 } from '../utils/network';
 import { LanDevice } from '../utils/networkTools';
-import { NETWORK_PRESETS } from '../utils/presets';
 import { NetworkDeviceMap } from './NetworkDeviceMap';
 
 interface NetworkViewProps {
@@ -26,13 +25,6 @@ interface NetworkViewProps {
   onCopyIp: (ip: string) => void;
   onAddPrinter: (printer: NetworkPrinter) => void;
 }
-
-const PRESET_LABELS_EN: Record<string, { label: string; summary: string }> = {
-  'office-static': { label: 'Office Static', summary: '192.168.10.50/24 · DNS 1.1.1.1' },
-  'home-dhcp': { label: 'Home (DHCP)', summary: 'Auto IP · Cloudflare DNS' },
-  'lan-class-a': { label: 'Corporate 10.x', summary: '10.0.1.25/24 · DNS 9.9.9.9' },
-  'small-office': { label: 'Small Office 192.168.1.x', summary: '192.168.1.100/24 · GW .1' },
-};
 
 const DNS_LABELS_EN: Record<string, string> = {
   cloudflare: 'Cloudflare',
@@ -217,35 +209,6 @@ export function NetworkView({
         onAddPrinter={onAddPrinter}
       />
 
-      <section aria-label={t.quickTemplates}>
-        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-3">
-          <h2 className="text-sm font-semibold text-[#171A21] dark:text-white">
-            {t.quickTemplates}
-          </h2>
-          <p className="text-xs text-[#5B6E7F] dark:text-[#8F98A0]">{t.quickTemplatesHint}</p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {NETWORK_PRESETS.map((preset) => {
-            const loc = lang === 'en' ? PRESET_LABELS_EN[preset.id] || preset : preset;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => onChange({ ...config, ...preset.patch })}
-                className="text-left p-4 rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 hover:border-[#1A9FFF] dark:hover:border-blue-500 transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 focus-visible:outline-offset-2"
-              >
-                <div className="text-sm font-semibold text-[#171A21] dark:text-white truncate">
-                  {loc.label}
-                </div>
-                <div className="mt-1 text-xs font-mono tabular-nums text-[#5B6E7F] dark:text-[#8F98A0] truncate">
-                  {loc.summary}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
       <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70">
         <div className="px-6 py-5 border-b border-[#C5D2DF] dark:border-[#3A5A75]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -260,6 +223,11 @@ export function NetworkView({
                 type="button"
                 onClick={() => void handleAutoDetect()}
                 disabled={detecting}
+                title={
+                  lang === 'uk'
+                    ? 'Автоматично визначити активну підключену мережу та увімкнути дозволи для принтерів'
+                    : 'Automatically detect the active connected network and enable printer permissions'
+                }
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#1A9FFF]/60 text-[#1A75B8] dark:text-[#66C0F4] hover:bg-[#E1F1FC] dark:hover:bg-[#171A21]/60 transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Radar className={`w-3.5 h-3.5 ${detecting ? 'animate-pulse' : ''}`} />
@@ -280,6 +248,7 @@ export function NetworkView({
               <button
                 type="button"
                 onClick={() => update('ipMode', 'static')}
+                title={lang === 'uk' ? 'Задати фіксовану IPv4-адресу вручну' : 'Set a static IPv4 address manually'}
                 className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   config.ipMode === 'static'
                     ? 'bg-white dark:bg-[#2A475E] text-[#171A21] dark:text-white shadow-sm'
@@ -291,6 +260,7 @@ export function NetworkView({
               <button
                 type="button"
                 onClick={() => update('ipMode', 'dhcp')}
+                title={lang === 'uk' ? 'Отримувати IP-адресу автоматично від роутера' : 'Obtain IP address automatically via DHCP'}
                 className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   config.ipMode === 'dhcp'
                     ? 'bg-white dark:bg-[#2A475E] text-[#171A21] dark:text-white shadow-sm'
@@ -499,6 +469,13 @@ export function NetworkView({
                   <button
                     key={preset.id}
                     type="button"
+                    title={
+                      preset.primary
+                        ? `${preset.primary}${preset.secondary ? ` / ${preset.secondary}` : ''}`
+                        : lang === 'uk'
+                          ? 'Очистити поля DNS'
+                          : 'Clear DNS fields'
+                    }
                     onClick={() => onChange({ ...config, dnsPrimary: preset.primary, dnsSecondary: preset.secondary })}
                     className="px-2.5 py-1 text-xs font-medium rounded-md border border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0] hover:border-[#1A9FFF] hover:text-blue-700 dark:hover:text-blue-400 transition-colors whitespace-nowrap shrink-0"
                   >
@@ -639,6 +616,7 @@ export function NetworkView({
           <button
             type="button"
             onClick={addHost}
+            title={lang === 'uk' ? 'Додати новий запис у локальний файл hosts' : 'Add a new entry to the local hosts file'}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-[#B4C4D4] dark:border-[#3A5A75] text-[#354656] dark:text-[#C7D5E0] hover:bg-[#F4F7FA] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -680,6 +658,7 @@ export function NetworkView({
                   <button
                     type="button"
                     onClick={() => removeHost(entry.id)}
+                    title={lang === 'uk' ? 'Видалити запис hosts' : 'Delete hosts entry'}
                     aria-label="Delete"
                     className="p-2 text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors justify-self-end"
                   >

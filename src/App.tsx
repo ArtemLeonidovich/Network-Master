@@ -37,7 +37,6 @@ import { DevicesAndSharesView } from './components/DevicesAndSharesView';
 import { RouterView } from './components/RouterView';
 import { ScriptView } from './components/ScriptView';
 import { TopologyView } from './components/TopologyView';
-import { GuideView } from './components/GuideView';
 import { UpdatesAndExeView } from './components/UpdatesAndExeView';
 import { FlagGB, FlagUA } from './components/LanguageFlags';
 import { LanDevice, NetworkShare, ShareFileEntry } from './utils/networkTools';
@@ -232,6 +231,15 @@ export default function App() {
     showToast(t.profileLoadedToast(profile.name));
   };
 
+  const handleRenameProfile = (id: string, newName: string) => {
+    setProfiles((prev) =>
+      prev.map((p) =>
+        p.id === id ? { ...p, name: newName, updatedAt: new Date().toISOString() } : p
+      )
+    );
+    showToast(t.profileRenamedToast(newName));
+  };
+
   const handleDeleteProfile = (id: string) => {
     setProfiles((prev) => prev.filter((p) => p.id !== id));
     showToast(t.profileDeletedToast);
@@ -289,6 +297,7 @@ export default function App() {
         activePrinterCount={activePrinterCount}
         profiles={profiles}
         onSaveProfile={handleSaveProfile}
+        onRenameProfile={handleRenameProfile}
         onLoadProfile={handleLoadProfile}
         onDeleteProfile={handleDeleteProfile}
         onExportJson={handleExportJson}
@@ -365,9 +374,17 @@ export default function App() {
             <button
               type="button"
               onClick={() => setDarkMode((v) => !v)}
-              title={darkMode ? t.lightTheme : t.darkTheme}
+              title={
+                lang === 'uk'
+                  ? darkMode
+                    ? 'Увімкнути світлу тему оформлення'
+                    : 'Увімкнути темну тему (Dark)'
+                  : darkMode
+                    ? 'Switch to light theme'
+                    : 'Switch to Dark theme'
+              }
               aria-label={darkMode ? t.lightTheme : t.darkTheme}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0] hover:bg-white dark:hover:bg-[#2A475E] transition-colors shrink-0 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0] hover:bg-white dark:hover:bg-[#2A475E] transition-colors shrink-0 whitespace-nowrap cursor-pointer"
             >
               {darkMode ? (
                 <Sun className="w-3.5 h-3.5 text-[#66C0F4]" />
@@ -380,6 +397,11 @@ export default function App() {
             <button
               type="button"
               onClick={handleQuickDownload}
+              title={
+                lang === 'uk'
+                  ? 'Швидко завантажити готовий скрипт налаштування для обраної ОС'
+                  : 'Download the generated setup script for the selected OS'
+              }
               className="steam-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
@@ -442,8 +464,13 @@ export default function App() {
                   <button
                     key={item.id}
                     type="button"
+                    title={
+                      lang === 'uk'
+                        ? `Генерувати команди та скрипт для ${item.label}`
+                        : `Generate commands and scripts for ${item.label}`
+                    }
                     onClick={() => handleOsChange(item.id)}
-                    className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       targetOS === item.id
                         ? 'bg-white dark:bg-[#2A475E] text-[#171A21] dark:text-[#66C0F4] shadow-sm'
                         : 'text-[#4F6070] dark:text-[#8F98A0] hover:text-[#171A21] dark:hover:text-white'
@@ -467,6 +494,11 @@ export default function App() {
                   type="button"
                   role="tab"
                   aria-selected={networkTab === 'settings'}
+                  title={
+                    lang === 'uk'
+                      ? 'Карта пристроїв, параметри IPv4, DNS, автодії та hosts'
+                      : 'Device map, IPv4, DNS, auto actions, and hosts'
+                  }
                   onClick={() => setNetworkTab('settings')}
                   className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                     networkTab === 'settings'
@@ -480,6 +512,11 @@ export default function App() {
                   type="button"
                   role="tab"
                   aria-selected={networkTab === 'topology'}
+                  title={
+                    lang === 'uk'
+                      ? 'Візуальна схема, приблизна відстань від роутера, Ping і калькулятор підмережі'
+                      : 'Visual diagram, approximate distance from router, Ping, and subnet calculator'
+                  }
                   onClick={() => setNetworkTab('topology')}
                   className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                     networkTab === 'topology'
@@ -623,9 +660,11 @@ export default function App() {
             />
           )}
 
-          {section === 'guide' && <GuideView lang={lang} targetOS={targetOS} />}
+          {section === 'guide' && (
+            <UpdatesAndExeView lang={lang} targetOS={targetOS} initialTab="guide" />
+          )}
 
-          {section === 'updates' && <UpdatesAndExeView lang={lang} />}
+          {section === 'updates' && <UpdatesAndExeView lang={lang} targetOS={targetOS} />}
         </main>
 
         <footer className="mt-auto px-4 sm:px-8 py-5 border-t border-[#C5D2DF] dark:border-[#2A3F54] bg-[#F4F7FA]/70 dark:bg-[#171A21]/70 text-xs text-[#4F6070] dark:text-[#8F98A0] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -638,12 +677,17 @@ export default function App() {
           </div>
           <button
             type="button"
+            title={
+              lang === 'uk'
+                ? 'Скинути параметри мережі та список принтерів до початкових значень'
+                : 'Reset network parameters and printer list to initial state'
+            }
             onClick={() => {
               setNetwork(INITIAL_NETWORK);
               setPrinters(INITIAL_PRINTERS);
               showToast(t.resetToast);
             }}
-            className="text-left sm:text-right hover:text-[#171A21] dark:hover:text-[#66C0F4] transition-colors whitespace-nowrap"
+            className="text-left sm:text-right hover:text-[#171A21] dark:hover:text-[#66C0F4] transition-colors whitespace-nowrap cursor-pointer"
           >
             {t.resetSample}
           </button>
