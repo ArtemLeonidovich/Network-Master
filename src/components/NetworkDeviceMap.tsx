@@ -71,6 +71,8 @@ interface NetworkDeviceMapProps {
   onZoomChange?: (z: number) => void;
   sortMode?: string;
   onSortModeChange?: (s: string) => void;
+  hideLocalIdentity?: boolean;
+  vpnRouteEnabled?: boolean;
 }
 
 const MAX_PER_ROW = 4;
@@ -118,6 +120,8 @@ export function NetworkDeviceMap({
   onZoomChange,
   sortMode: controlledSort,
   onSortModeChange,
+  hideLocalIdentity = false,
+  vpnRouteEnabled = false,
 }: NetworkDeviceMapProps) {
   const isEn = lang === 'en';
   const menuRef = useRef<HTMLDivElement>(null);
@@ -294,12 +298,24 @@ export function NetworkDeviceMap({
     const wsNode: MapNode = {
       id: 'workstation',
       defaultName: wsDefName,
-      name: deviceNames['workstation'] || wsDefName,
-      ip: network.ipMode === 'static' ? (network.ipAddress || '').trim() : '',
-      displayAddress: wsIp,
-      subtitle: wsSub || (isEn ? 'This computer' : 'Цей ПК'),
+      name: hideLocalIdentity
+        ? isEn
+          ? 'Hidden device'
+          : 'Прихований пристрій'
+        : deviceNames['workstation'] || wsDefName,
+      ip: hideLocalIdentity
+        ? ''
+        : network.ipMode === 'static'
+          ? (network.ipAddress || '').trim()
+          : '',
+      displayAddress: hideLocalIdentity ? '•••.•••.•••.•••' : wsIp,
+      subtitle: hideLocalIdentity
+        ? isEn
+          ? 'IP & name hidden'
+          : 'IP та ім’я приховано'
+        : wsSub || (isEn ? 'This computer' : 'Цей ПК'),
       kind: 'workstation',
-      hasSmb: true,
+      hasSmb: !hideLocalIdentity,
       isConfiguredPrinter: false,
       isDetectedPrinter: false,
       isFavorite: favSet.has('workstation'),
@@ -444,7 +460,7 @@ export function NetworkDeviceMap({
       totalEndpoints: allNodes.length,
       legendGroups: { pcList, printerList, phoneList },
     };
-  }, [network, printers, devices, isEn, sortMode, deviceNames, favSet]);
+  }, [network, printers, devices, isEn, sortMode, deviceNames, favSet, hideLocalIdentity]);
 
   const openContextMenu = (e: React.MouseEvent, node: MapNode) => {
     e.preventDefault();
@@ -547,6 +563,16 @@ export function NetworkDeviceMap({
             <span className="text-[11px] font-mono tabular-nums text-[#1A75B8] dark:text-[#66C0F4]">
               {totalEndpoints + (dnsNode ? 2 : 1)}
             </span>
+            {hideLocalIdentity && (
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-400/40">
+                {isEn ? 'IP Hidden' : 'IP приховано'}
+              </span>
+            )}
+            {vpnRouteEnabled && (
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-400/40">
+                VPN
+              </span>
+            )}
           </div>
           <p className="mt-0.5 text-[11px] text-[#4F6070] dark:text-[#8FA3B5]">
             {isEn

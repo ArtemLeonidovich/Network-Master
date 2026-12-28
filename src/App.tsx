@@ -62,6 +62,9 @@ interface SavedSessionPrefs {
   topoZoom?: number;
   netMapSort?: string;
   topoSort?: string;
+  hideLocalIdentity?: boolean;
+  vpnRouteEnabled?: boolean;
+  vpnProfileName?: string;
 }
 
 const VALID_SECTIONS: NavSection[] = [
@@ -151,6 +154,15 @@ export default function App() {
   );
   const [topoSort, setTopoSort] = useState<string>(() =>
     typeof initialSession.topoSort === 'string' ? initialSession.topoSort : 'default'
+  );
+  const [hideLocalIdentity, setHideLocalIdentity] = useState<boolean>(() =>
+    Boolean(initialSession.hideLocalIdentity)
+  );
+  const [vpnRouteEnabled, setVpnRouteEnabled] = useState<boolean>(() =>
+    Boolean(initialSession.vpnRouteEnabled)
+  );
+  const [vpnProfileName, setVpnProfileName] = useState<string>(() =>
+    typeof initialSession.vpnProfileName === 'string' ? initialSession.vpnProfileName : ''
   );
 
   // Dark theme by default unless user explicitly switched to light
@@ -267,6 +279,9 @@ export default function App() {
           topoZoom,
           netMapSort,
           topoSort,
+          hideLocalIdentity,
+          vpnRouteEnabled,
+          vpnProfileName,
         };
         localStorage.setItem(STORAGE_KEYS.session, JSON.stringify(sessionPayload));
         localStorage.setItem(STORAGE_KEYS.network, JSON.stringify(network));
@@ -297,6 +312,9 @@ export default function App() {
     topoZoom,
     netMapSort,
     topoSort,
+    hideLocalIdentity,
+    vpnRouteEnabled,
+    vpnProfileName,
     network,
     printers,
     profiles,
@@ -759,6 +777,8 @@ export default function App() {
                   onMapZoomChange={setNetMapZoom}
                   mapSort={netMapSort}
                   onMapSortChange={setNetMapSort}
+                  hideLocalIdentity={hideLocalIdentity}
+                  vpnRouteEnabled={vpnRouteEnabled}
                 />
               ) : (
                 <TopologyView
@@ -775,6 +795,12 @@ export default function App() {
                   onMapZoomChange={setTopoZoom}
                   mapSort={topoSort}
                   onMapSortChange={setTopoSort}
+                  hideLocalIdentity={hideLocalIdentity}
+                  onHideLocalIdentityChange={setHideLocalIdentity}
+                  vpnRouteEnabled={vpnRouteEnabled}
+                  onVpnRouteEnabledChange={setVpnRouteEnabled}
+                  vpnProfileName={vpnProfileName}
+                  onVpnProfileNameChange={setVpnProfileName}
                 />
               )}
             </div>
@@ -853,6 +879,12 @@ export default function App() {
               onMapZoomChange={setTopoZoom}
               mapSort={topoSort}
               onMapSortChange={setTopoSort}
+              hideLocalIdentity={hideLocalIdentity}
+              onHideLocalIdentityChange={setHideLocalIdentity}
+              vpnRouteEnabled={vpnRouteEnabled}
+              onVpnRouteEnabledChange={setVpnRouteEnabled}
+              vpnProfileName={vpnProfileName}
+              onVpnProfileNameChange={setVpnProfileName}
             />
           )}
 

@@ -53,6 +53,20 @@ async function createServer() {
   const app = express();
   const port = Number(process.env.PORT) || 3000;
 
+  // Same-origin observed client exit IP endpoint (used to verify VPN routing)
+  app.get('/api/my-ip', (req, res) => {
+    const fwd = req.headers['x-forwarded-for'];
+    const raw =
+      typeof fwd === 'string'
+        ? fwd.split(',')[0].trim()
+        : Array.isArray(fwd) && fwd.length > 0
+          ? String(fwd[0]).split(',')[0].trim()
+          : req.socket.remoteAddress || '';
+    const cleaned = raw.replace(/^::ffff:/i, '');
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({ ip: cleaned || 'unknown' });
+  });
+
   // Same-origin cached update check proxy to avoid browser CORS/rate-limit issues
   app.get('/api/check-update', async (_req, res) => {
     try {

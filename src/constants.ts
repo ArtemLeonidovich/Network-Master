@@ -1,5 +1,5 @@
 export const APP_NAME = 'Network Master';
-export const APP_VERSION = '1.0.22';
+export const APP_VERSION = '1.0.23';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.23',
+    date: '2026-12-28',
+    changes: {
+      uk: [
+        'Додано функцію приховування IP-адреси та імені локального пристрою під час пінгування мережі (маскування у схемах, таблиці, статусах Ping та виключення власного IP із масового/Live пінгу; у Windows-версії також використовується мінімальний анонімний ICMP-пакет без передачі імені хоста).',
+        'Додано кнопку перенаправлення трафіку через VPN: у Windows-версії — реальне виявлення системних VPN-профілів, підключення/відключення через rasdial, увімкнення режиму повного тунелю (SplitTunneling = false), перевірка зовнішнього IP та швидкий перехід у налаштування VPN Windows.',
+        'У веб-версії додано панель керування VPN-режимом із перевіркою поточного зовнішнього IP (/api/my-ip) та готовими командами для повного тунелювання трафіку через VPN на Windows, Linux і macOS.',
+      ],
+      en: [
+        'Added local IP and hostname hiding during network pinging (masks workstation details across diagrams, tables, and Ping status, excludes self-IP from bulk/live ping, and sends minimal anonymous ICMP payloads without hostname disclosure on desktop).',
+        'Added a VPN traffic redirection button: on Windows desktop it detects native VPN profiles, connects/disconnects via rasdial, toggles full-tunnel routing (SplitTunneling = false), verifies external exit IP, and opens Windows VPN settings.',
+        'In the web app, added a VPN traffic modal with live external exit-IP checking (/api/my-ip) and ready-to-copy full-tunnel VPN routing commands for Windows, Linux, and macOS.',
+      ],
+    },
+  },
   {
     version: '1.0.22',
     date: '2026-12-28',

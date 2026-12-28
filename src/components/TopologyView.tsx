@@ -3,6 +3,8 @@ import {
   Activity,
   Check,
   Copy,
+  Eye,
+  EyeOff,
   Loader2,
   Maximize2,
   Minimize2,
@@ -10,7 +12,10 @@ import {
   Pencil,
   Printer,
   Radar,
+  RefreshCw,
   RotateCcw,
+  Shield,
+  ShieldCheck,
   Smartphone,
   Square,
   Star,
@@ -52,6 +57,12 @@ interface TopologyViewProps {
   onMapZoomChange?: (z: number) => void;
   mapSort?: string;
   onMapSortChange?: (s: string) => void;
+  hideLocalIdentity?: boolean;
+  onHideLocalIdentityChange?: (v: boolean) => void;
+  vpnRouteEnabled?: boolean;
+  onVpnRouteEnabledChange?: (v: boolean) => void;
+  vpnProfileName?: string;
+  onVpnProfileNameChange?: (name: string) => void;
 }
 
 type TopoSortMode =
@@ -120,6 +131,12 @@ export function TopologyView({
   onMapZoomChange,
   mapSort: controlledSort,
   onMapSortChange,
+  hideLocalIdentity: controlledHideId,
+  onHideLocalIdentityChange,
+  vpnRouteEnabled: controlledVpnEnabled,
+  onVpnRouteEnabledChange,
+  vpnProfileName: controlledVpnName,
+  onVpnProfileNameChange,
 }: TopologyViewProps) {
   const t = UI_TEXT[lang];
   const isUk = lang === 'uk';
@@ -168,10 +185,32 @@ export function TopologyView({
   const [liveIps, setLiveIps] = useState<Record<string, boolean>>({});
   const [pingHistory, setPingHistory] = useState<Record<string, number[]>>({});
   const [pingStats, setPingStats] = useState<Record<string, { sent: number; ok: number }>>({});
+  const [localHideId, setLocalHideId] = useState(false);
+  const hideLocalIdentity = controlledHideId ?? localHideId;
+  const setHideLocalIdentity = (next: boolean) => {
+    if (onHideLocalIdentityChange) onHideLocalIdentityChange(next);
+    else setLocalHideId(next);
+  };
+  const [localVpnEnabled, setLocalVpnEnabled] = useState(false);
+  const vpnRouteEnabled = controlledVpnEnabled ?? localVpnEnabled;
+  const setVpnRouteEnabled = (next: boolean) => {
+    if (onVpnRouteEnabledChange) onVpnRouteEnabledChange(next);
+    else setLocalVpnEnabled(next);
+  };
+  const [localVpnName, setLocalVpnName] = useState('');
+  const vpnProfileName = controlledVpnName ?? localVpnName;
+  const setVpnProfileName = (next: string) => {
+    if (onVpnProfileNameChange) onVpnProfileNameChange(next);
+    else setLocalVpnName(next);
+  };
+  const [vpnModalOpen, setVpnModalOpen] = useState(false);
+  const [exitIp, setExitIp] = useState<string>('');
+  const [checkingExitIp, setCheckingExitIp] = useState(false);
   const liveAllRef = useRef(false);
   const liveIpsRef = useRef<Record<string, boolean>>({});
   const inFlightRef = useRef<Set<string>>(new Set());
   const allNodesRef = useRef<TopologyNode[]>([]);
+  const hideIdRef = useRef(false);
 
   useEffect(() => {
     const el = canvasRef.current;
@@ -222,13 +261,39 @@ export function TopologyView({
   }, [spaceHeld]);
 
   useEffect(() => {
-    if (!isExpanded) return;
+    if (!isExpanded && !vpnModalOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsExpanded(false);
+      if (e.key === 'Escape') {
+        setIsExpanded(false);
+        setVpnModalOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isExpanded]);
+  }, [isExpanded, vpnModalOpen]);
+
+  const checkPublicExitIp = async () => {
+    setCheckingExitIp(true);
+    try {
+      const res = await fetch('/api/my-ip', { cache: 'no-store' });
+      if (res.ok) {
+        const data = (await res.json()) as { ip?: string };
+        setExitIp(data.ip || 'unknown');
+      } else {
+        setExitIp('—');
+      }
+    } catch {
+      setExitIp('—');
+    } finally {
+      setCheckingExitIp(false);
+    }
+  };
+
+  useEffect(() => {
+    if (vpnModalOpen && !exitIp && !checkingExitIp) {
+      void checkPublicExitIp();
+    }
+  }, [vpnModalOpen]);
 
   // Seed RTT from already-scanned LAN devices (without overriding live ping results)
   useEffect(() => {
@@ -301,10 +366,24 @@ export function TopologyView({
         id: 'workstation',
         kind: 'pc',
         defaultLabel: wsDef,
-        label: deviceNames['workstation'] || wsDef,
-        ip: myIp,
-        sub: network.ipMode === 'dhcp' ? myIp || t.dhcpAutomatic : myIp || '—',
-        extra: network.workgroup ? `${t.groupPrefix}: ${network.workgroup}` : t.workstation,
+        label: hideLocalIdentity
+          ? isUk
+            ? 'Прихований пристрій'
+            : 'Hidden device'
+          : deviceNames['workstation'] || wsDef,
+        ip: hideLocalIdentity ? '' : myIp,
+        sub: hideLocalIdentity
+          ? '•••.•••.•••.•••'
+          : network.ipMode === 'dhcp'
+            ? myIp || t.dhcpAutomatic
+            : myIp || '—',
+        extra: hideLocalIdentity
+          ? isUk
+            ? 'IP та ім’я приховано'
+            : 'IP & name hidden'
+          : network.workgroup
+            ? `${t.groupPrefix}: ${network.workgroup}`
+            : t.workstation,
         mismatch: false,
         isFavorite: favSet.has('workstation'),
       });
@@ -410,7 +489,7 @@ export function TopologyView({
     }
 
     return list;
-  }, [network, activePrinters, lanDevices, customTargets, t, isUk, deviceNames, favSet]);
+  }, [network, activePrinters, lanDevices, customTargets, t, isUk, deviceNames, favSet, hideLocalIdentity]);
 
   const getNodeLatencyMs = (node: TopologyNode): number => {
     if (node.kind === 'router') return 0;
@@ -477,6 +556,10 @@ export function TopologyView({
     liveIpsRef.current = liveIps;
   }, [liveIps]);
 
+  useEffect(() => {
+    hideIdRef.current = hideLocalIdentity;
+  }, [hideLocalIdentity]);
+
   const recordPingSample = (ip: string, res: PingProbeResult) => {
     setPingResults((prev) => ({ ...prev, [ip]: res }));
     setPingHistory((prev) => {
@@ -517,6 +600,7 @@ export function TopologyView({
 
   const pingAllDevices = async (silent = false) => {
     const targets = allNodesRef.current
+      .filter((n) => !(hideIdRef.current && n.id === 'workstation'))
       .map((n) => n.ip)
       .filter((ip, idx, arr) => Boolean(ip) && arr.indexOf(ip) === idx);
     if (!targets.length || (!silent && pingingAll)) return;
@@ -733,6 +817,61 @@ export function TopologyView({
                     {isUk ? 'Динам. пінг усіх' : 'Live ping all'}
                   </>
                 )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setHideLocalIdentity(!hideLocalIdentity)}
+                aria-pressed={hideLocalIdentity}
+                title={
+                  hideLocalIdentity
+                    ? isUk
+                      ? 'Вимкнути приховування власного IP та імені пристрою'
+                      : 'Show local device IP and hostname again'
+                    : isUk
+                      ? 'Приховати IP та ім’я цього пристрою на схемах, у таблиці та виключити власний IP із масового Ping'
+                      : 'Hide local device IP and hostname across diagrams/tables and exclude self-IP from bulk Ping'
+                }
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-md border whitespace-nowrap transition-colors cursor-pointer ${
+                  hideLocalIdentity
+                    ? 'bg-indigo-600 hover:bg-indigo-700 border-indigo-500 text-white'
+                    : 'bg-[#F4F7FA] hover:bg-[#DCE8F2] dark:bg-[#101822] dark:hover:bg-[#2A475E] border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-[#E3ECF3]'
+                }`}
+              >
+                {hideLocalIdentity ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                {hideLocalIdentity
+                  ? isUk
+                    ? 'IP приховано'
+                    : 'IP hidden'
+                  : isUk
+                    ? 'Сховати мій IP'
+                    : 'Hide my IP'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setVpnModalOpen(true)}
+                title={
+                  isUk
+                    ? 'Перенаправити трафік через VPN: статус, перевірка зовнішнього IP та готові команди повного тунелю'
+                    : 'Route traffic via VPN: status, external exit IP check, and full-tunnel routing commands'
+                }
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-md border whitespace-nowrap transition-colors cursor-pointer ${
+                  vpnRouteEnabled
+                    ? 'bg-emerald-600 hover:bg-emerald-700 border-emerald-500 text-white'
+                    : 'bg-[#F4F7FA] hover:bg-[#DCE8F2] dark:bg-[#101822] dark:hover:bg-[#2A475E] border-[#C5D2DF] dark:border-[#3A5A75] text-[#1A75B8] dark:text-[#66C0F4]'
+                }`}
+              >
+                {vpnRouteEnabled ? (
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                ) : (
+                  <Shield className="w-3.5 h-3.5" />
+                )}
+                {vpnRouteEnabled
+                  ? isUk
+                    ? 'VPN: ON'
+                    : 'VPN: ON'
+                  : isUk
+                    ? 'Через VPN'
+                    : 'Via VPN'}
               </button>
               <button
                 type="button"
@@ -1011,6 +1150,36 @@ export function TopologyView({
                         ? '0 м (базова точка)'
                         : '0 m (reference)'}
               </text>
+              {vpnRouteEnabled && (
+                <g>
+                  <rect
+                    x={svgWidth / 2 - 208}
+                    y={31}
+                    width={74}
+                    height={26}
+                    rx={6}
+                    className="fill-emerald-600/20 stroke-emerald-500"
+                    strokeWidth="1.2"
+                  />
+                  <text
+                    x={svgWidth / 2 - 171}
+                    y={48}
+                    textAnchor="middle"
+                    className="fill-emerald-700 dark:fill-emerald-300 text-[10px] font-bold"
+                  >
+                    VPN ON
+                  </text>
+                  <line
+                    x1={svgWidth / 2 - 134}
+                    y1={44}
+                    x2={svgWidth / 2 - 122}
+                    y2={44}
+                    className="stroke-emerald-500"
+                    strokeWidth="1.5"
+                    strokeDasharray="3 3"
+                  />
+                </g>
+              )}
             </g>
 
             {(network.dnsPrimary || network.dnsSecondary) && (
@@ -1512,7 +1681,7 @@ export function TopologyView({
                         </div>
                       </td>
                       <td className="px-4 py-3 font-mono tabular-nums text-[#354656] dark:text-[#C7D5E0]">
-                        {node.ip || '—'}
+                        {hideLocalIdentity && node.id === 'workstation' ? '•••.•••.•••.•••' : node.ip || '—'}
                       </td>
                       <td className="px-4 py-3 font-mono tabular-nums text-[#171A21] dark:text-white">
                         <div className="flex items-center gap-2">
@@ -1885,6 +2054,149 @@ export function TopologyView({
           </form>
         </div>
       )}
+      {/* VPN Traffic Redirection modal */}
+      {vpnModalOpen && (() => {
+        const safeVpnName = vpnProfileName.trim().replace(/["'`$&|;<>]/g, '') || 'MyVPN';
+        const winEnableCmd =
+          `Set-VpnConnection -Name "${safeVpnName}" -SplitTunneling $false -RememberCredential $false\n` +
+          `rasdial "${safeVpnName}"`;
+        const winDisableCmd =
+          `rasdial "${safeVpnName}" /disconnect\n` +
+          `Set-VpnConnection -Name "${safeVpnName}" -SplitTunneling $true`;
+        const linuxCmd =
+          `nmcli connection modify "${safeVpnName}" ipv4.never-default no\n` +
+          `nmcli connection up "${safeVpnName}"`;
+        const macCmd = `scutil --nc start "${safeVpnName}"`;
+        const activeCmd = targetOS === 'windows' ? winEnableCmd : targetOS === 'linux' ? linuxCmd : macCmd;
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+            onMouseDown={() => setVpnModalOpen(false)}
+          >
+            <div
+              onMouseDown={(e) => e.stopPropagation()}
+              className="w-full max-w-lg rounded-xl bg-white dark:bg-[#1B2838] border border-[#C5D2DF] dark:border-[#3A5A75] shadow-2xl p-5 space-y-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  {vpnRouteEnabled ? (
+                    <ShieldCheck className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
+                  ) : (
+                    <Shield className="w-5 h-5 text-[#1A75B8] dark:text-[#66C0F4] shrink-0 mt-0.5" />
+                  )}
+                  <div>
+                    <h3 className="text-sm font-semibold text-[#171A21] dark:text-white">
+                      {isUk ? 'Перенаправлення трафіку через VPN' : 'Route traffic via VPN'}
+                    </h3>
+                    <p className="mt-0.5 text-[11px] text-[#5B6E7F] dark:text-[#8F98A0]">
+                      {isUk
+                        ? 'Повний тунель (SplitTunneling = false) направляє весь трафік ПК через VPN. У Windows-додатку NetworkMaster.exe підключення виконується напряму через rasdial / PowerShell.'
+                        : 'Full-tunnel mode (SplitTunneling = false) sends all PC traffic through VPN. The Windows desktop NetworkMaster.exe connects natively via rasdial / PowerShell.'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75]/70 flex items-center justify-between gap-3 text-xs">
+                <div>
+                  <div className="text-[10px] uppercase tracking-wider text-[#5B6E7F] dark:text-[#8F98A0]">
+                    {isUk ? 'Поточний зовнішній IP' : 'Current external IP'}
+                  </div>
+                  <div className="font-mono font-semibold text-[#171A21] dark:text-white mt-0.5">
+                    {checkingExitIp ? (isUk ? 'Перевірка…' : 'Checking…') : exitIp || '—'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void checkPublicExitIp()}
+                  disabled={checkingExitIp}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] disabled:opacity-50 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${checkingExitIp ? 'animate-spin' : ''}`} />
+                  {isUk ? 'Перевірити IP' : 'Check IP'}
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <label className="flex items-center gap-2 text-xs font-medium text-[#171A21] dark:text-white cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={vpnRouteEnabled}
+                    onChange={(e) => setVpnRouteEnabled(e.target.checked)}
+                    className="w-4 h-4 rounded accent-emerald-600"
+                  />
+                  {isUk ? 'Позначити VPN-режим активним на схемі' : 'Mark VPN routing active on diagram'}
+                </label>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#B8C7D4] mb-1">
+                  {isUk ? 'Назва VPN-профілю в ОС' : 'OS VPN profile name'}
+                </label>
+                <input
+                  type="text"
+                  value={vpnProfileName}
+                  onChange={(e) => setVpnProfileName(e.target.value)}
+                  placeholder="MyVPN"
+                  className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white focus:outline-none focus:border-[#66C0F4]"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-[#4F6070] dark:text-[#B8C7D4]">
+                    {isUk
+                      ? `Команда повного тунелю (${targetOS === 'windows' ? 'PowerShell Admin' : targetOS === 'linux' ? 'Linux CLI' : 'macOS'})`
+                      : `Full-tunnel command (${targetOS === 'windows' ? 'PowerShell Admin' : targetOS === 'linux' ? 'Linux CLI' : 'macOS'})`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void copyText(activeCmd, 'vpn-enable')}
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-[#C5D2DF] dark:border-[#3A5A75] text-[#1A75B8] dark:text-[#66C0F4] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] cursor-pointer"
+                  >
+                    {copiedKey === 'vpn-enable' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    {copiedKey === 'vpn-enable' ? t.done : t.copyShort}
+                  </button>
+                </div>
+                <pre className="p-2.5 rounded-lg bg-[#101822] text-[#C7D5E0] text-[11px] font-mono overflow-x-auto whitespace-pre-wrap break-all">
+                  {activeCmd}
+                </pre>
+
+                {targetOS === 'windows' && (
+                  <div className="space-y-1.5 pt-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-medium text-[#4F6070] dark:text-[#B8C7D4]">
+                        {isUk ? 'Відключити та повернути звичайний маршрут' : 'Disconnect & restore default route'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void copyText(winDisableCmd, 'vpn-disable')}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] cursor-pointer"
+                      >
+                        {copiedKey === 'vpn-disable' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        {copiedKey === 'vpn-disable' ? t.done : t.copyShort}
+                      </button>
+                    </div>
+                    <pre className="p-2.5 rounded-lg bg-[#101822] text-[#8F98A0] text-[11px] font-mono overflow-x-auto whitespace-pre-wrap break-all">
+                      {winDisableCmd}
+                    </pre>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setVpnModalOpen(false)}
+                  className="steam-btn-primary px-4 py-1.5 text-xs font-semibold rounded-lg cursor-pointer"
+                >
+                  {isUk ? 'Закрити' : 'Close'}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

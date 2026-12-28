@@ -32,6 +32,8 @@ interface NetworkViewProps {
   onMapZoomChange?: (z: number) => void;
   mapSort?: string;
   onMapSortChange?: (s: string) => void;
+  hideLocalIdentity?: boolean;
+  vpnRouteEnabled?: boolean;
 }
 
 const DNS_LABELS_EN: Record<string, string> = {
@@ -61,6 +63,8 @@ export function NetworkView({
   onMapZoomChange,
   mapSort,
   onMapSortChange,
+  hideLocalIdentity = false,
+  vpnRouteEnabled = false,
 }: NetworkViewProps) {
   const t = UI_TEXT[lang];
   const [detecting, setDetecting] = useState(false);
@@ -231,6 +235,8 @@ export function NetworkView({
         onZoomChange={onMapZoomChange}
         sortMode={mapSort}
         onSortModeChange={onMapSortChange}
+        hideLocalIdentity={hideLocalIdentity}
+        vpnRouteEnabled={vpnRouteEnabled}
       />
 
       <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70">
