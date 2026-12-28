@@ -782,7 +782,7 @@ export function PrintersView({
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-auto resize-y min-h-[180px] max-h-[80vh]">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#C5D2DF] dark:border-[#3A5A75]/70 bg-[#F4F7FA] dark:bg-[#171A21]/65 text-xs font-medium text-[#5B6E7F] dark:text-[#8F98A0]">

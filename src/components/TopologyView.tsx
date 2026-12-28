@@ -1119,7 +1119,7 @@ export function TopologyView({
           </form>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-auto resize-y min-h-[140px] max-h-[80vh]">
           {allNodes.length === 0 ? (
             <div className="px-6 py-8 text-center text-xs text-[#5B6E7F] dark:text-[#8F98A0]">
               {isUk

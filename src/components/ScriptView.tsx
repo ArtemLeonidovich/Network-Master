@@ -202,7 +202,7 @@ export function ScriptView({
           </div>
         </div>
 
-        <div className="bg-[#101822] text-slate-100 overflow-auto max-h-[580px] code-scroll">
+        <div className="bg-[#101822] text-slate-100 overflow-auto resize-y min-h-[220px] h-[520px] max-h-[85vh] code-scroll">
           <pre className="py-4 text-[12.5px] leading-6 font-mono">
             <code>
               {lines.map((line, idx) => {

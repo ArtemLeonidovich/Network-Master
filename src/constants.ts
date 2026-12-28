@@ -1,5 +1,5 @@
 export const APP_NAME = 'Network Master';
-export const APP_VERSION = '1.0.19';
+export const APP_VERSION = '1.0.20';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.20',
+    date: '2026-12-28',
+    changes: {
+      uk: [
+        'Виправлено перекриття верхньої панелі вкладок у розділі «Мережа» («Параметри мережі» / «Топологія і підмережа»): переведено вміст вкладок в окремі ізольовані контейнери із гарантованим порядком розміщення.',
+        'Додано вертикальну зміну розміру внутрішніх вікон і блоків (розділювачі ↕ між картою пристроїв, параметрами, таблицями пристроїв/папок, логами, скриптами та історією змін).',
+        'Усунуто потенційні накладання елементів інтерфейсу на різних розмірах вікна та масштабі DPI (статус пінгу vs сортування, заголовок карти, підказки масштабу, чекбокси параметрів, заголовок/хлібні крихти та шлях SMB).',
+      ],
+      en: [
+        'Fixed the overlapping tab bar in the Network section (Network Settings / Topology & Subnet) by isolating tab pages inside dedicated containers with guaranteed dock ordering.',
+        'Added vertical resizing for internal panels and views (draggable ↕ splitters for device maps, device/share tables, RTT table, logs, scripts, and changelog).',
+        'Eliminated potential UI overlaps across window sizes and DPI scales (ping status vs sort box, map title, zoom hints, option checkboxes, page subtitle/breadcrumb, and SMB path field).',
+      ],
+    },
+  },
   {
     version: '1.0.19',
     date: '2026-12-28',

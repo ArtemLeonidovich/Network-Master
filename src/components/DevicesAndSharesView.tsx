@@ -419,7 +419,7 @@ export function DevicesAndSharesView({
                   : `Список пристроїв порожній. Запустіть ${scanScript.filename} і вставте результат із буфера обміну вище або відкрийте ${EXE_DOWNLOAD_FILENAME} для живого сканування в один клік.`}
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="overflow-auto resize-y min-h-[160px] max-h-[80vh]">
                 <table className="w-full text-xs">
                   <thead className="bg-[#F4F7FA] dark:bg-[#171A21]/80 text-[#4F6070] dark:text-[#8F98A0] border-b border-[#C5D2DF] dark:border-[#3A5A75]/60">
                     <tr>
@@ -684,7 +684,7 @@ export function DevicesAndSharesView({
                     : `Для ${currentPath} ще не завантажено список файлів. Запустіть ${browseScript.filename} і вставте результат вище або відкрийте ${EXE_DOWNLOAD_FILENAME} для живого перегляду.`}
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="overflow-auto resize-y min-h-[160px] max-h-[80vh]">
                   <table className="w-full text-xs">
                     <thead className="bg-[#F4F7FA] dark:bg-[#171A21]/80 text-[#4F6070] dark:text-[#8F98A0] border-b border-[#C5D2DF] dark:border-[#3A5A75]/60">
                       <tr>

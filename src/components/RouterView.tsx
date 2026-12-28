@@ -544,7 +544,7 @@ export function RouterView({ lang, network, onDownload }: RouterViewProps) {
               </button>
             </div>
           </div>
-          <pre className="p-5 text-xs font-mono leading-relaxed bg-[#101822] text-[#D1E0EE] overflow-x-auto max-h-72">
+          <pre className="p-5 text-xs font-mono leading-relaxed bg-[#101822] text-[#D1E0EE] overflow-auto resize-y min-h-[160px] h-72 max-h-[82vh]">
             {previewScript.content}
           </pre>
         </section>

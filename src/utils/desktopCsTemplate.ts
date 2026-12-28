@@ -1083,11 +1083,24 @@ __HOSTS_INIT__
 
         // View panels
         private Panel pnlNetwork, pnlNetSettingsBody, pnlPrinters, pnlDevices, pnlRouter, pnlScript, pnlTopology, pnlGuide, pnlUpdates, pnlAboutOverview;
+        private Panel netTabBar, netTabHost, aboutTabBar, aboutTabHost;
         private Button btnNetTabSettings, btnNetTabTopology, btnAboutTabOverview, btnAboutTabGuide;
         private string activeNetworkTab = "settings";
         private string activeAboutTab = "overview";
 
+        // Vertical resize splitters & heights
+        private List<Panel> vSplitters = new List<Panel>();
+        private Panel splitNetMap, splitNetLog, splitTopoMap, splitTopoGrid, splitDevGrid, splitRouterScript, splitAboutChangelog;
+        private int netMapHeight = 256;
+        private int netLogHeight = 120;
+        private int topoMapHeight = 248;
+        private int topoGridHeight = 154;
+        private int devGridHeight = 196;
+        private int routerScriptHeight = 180;
+        private int aboutChangelogHeight = 220;
+
         // Devices & Shares controls
+        private CardPanel devScanCard, devShareBar;
         private TextBox txtScanPrefix, txtShareHost, txtCurrentPath, txtDevStatus;
         private DataGridView gridDevices, gridFiles;
         private ListBox lstShares;
@@ -1095,6 +1108,7 @@ __HOSTS_INIT__
         private ProgressBar prgScanLan;
 
         // Router controls (credentials held in memory only)
+        private CardPanel routerAuthCard, routerCfgCard;
         private TextBox txtRouterIp, txtRouterPort, txtRouterLogin, txtRouterPass, txtRouterScript;
         private ComboBox cmbRouterVendor, cmbRouterProto, cmbRouterSec;
         private TextBox txtRwSsid24, txtRwSsid5, txtRwWifiPass, txtRwLanIp, txtRwLanMask, txtRwDhcpStart, txtRwDhcpEnd, txtRwDns1, txtRwDns2;
@@ -1153,6 +1167,7 @@ __HOSTS_INIT__
         private TextBox txtGuideBody;
 
         // Updates / About controls
+        private CardPanel aboutInfoCard, aboutUpdCard, aboutChangelogCard;
         private Button btnCheckUpdates, btnUpdateApp;
         private ProgressBar prgUpdateApp;
         private CheckBox chkAutoCheck;
@@ -1383,7 +1398,7 @@ __HOSTS_INIT__
             topBar = new Panel { Dock = DockStyle.Top, Height = 60 };
             rightHost.Controls.Add(topBar);
 
-            lblBreadcrumb = new Label { Location = new Point(24, 20), AutoSize = true, Font = new Font("Segoe UI", 9.8f, FontStyle.Bold) };
+            lblBreadcrumb = new Label { Location = new Point(24, 20), Size = new Size(460, 22), AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI", 9.8f, FontStyle.Bold) };
             topBar.Controls.Add(lblBreadcrumb);
 
             btnLangUa = new Button
@@ -1443,9 +1458,9 @@ __HOSTS_INIT__
             rightHost.Controls.Add(pageHeader);
             pageHeader.BringToFront();
 
-            lblPageTitle = new Label { Location = new Point(24, 14), AutoSize = true, Font = new Font("Segoe UI", 16f, FontStyle.Bold), Tag = "title" };
-            lblPageSubtitle = new Label { Location = new Point(26, 44), AutoSize = true, Font = new Font("Segoe UI", 9.2f), Tag = "muted" };
-            lblPageMeta = new Label { Location = new Point(26, 66), AutoSize = true, Font = new Font("Consolas", 8.4f), Tag = "accent" };
+            lblPageTitle = new Label { Location = new Point(24, 14), Size = new Size(560, 30), AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI", 16f, FontStyle.Bold), Tag = "title" };
+            lblPageSubtitle = new Label { Location = new Point(26, 44), Size = new Size(580, 20), AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI", 9.2f), Tag = "muted" };
+            lblPageMeta = new Label { Location = new Point(26, 66), Size = new Size(580, 18), AutoSize = false, AutoEllipsis = true, Font = new Font("Consolas", 8.4f), Tag = "accent" };
 
             btnOsWin = MakeOsBtn("Windows");
             btnOsLinux = MakeOsBtn("Linux");
@@ -1496,6 +1511,8 @@ __HOSTS_INIT__
             btnLangEn.Location = new Point(right - btnLangEn.Width, 14);
             right = btnLangEn.Left - 2;
             btnLangUa.Location = new Point(right - btnLangUa.Width, 14);
+            if (lblBreadcrumb != null)
+                lblBreadcrumb.Width = Math.Max(140, btnLangUa.Left - lblBreadcrumb.Left - 14);
         }
 
         private void LayoutPageHeader()
@@ -1504,6 +1521,76 @@ __HOSTS_INIT__
             btnOsMac.Location = new Point(right - btnOsMac.Width, 30);
             btnOsLinux.Location = new Point(btnOsMac.Left - btnOsLinux.Width - 4, 30);
             btnOsWin.Location = new Point(btnOsLinux.Left - btnOsWin.Width - 4, 30);
+            int maxTextW = Math.Max(200, btnOsWin.Left - 40);
+            if (lblPageTitle != null) lblPageTitle.Width = maxTextW;
+            if (lblPageSubtitle != null) lblPageSubtitle.Width = maxTextW;
+            if (lblPageMeta != null) lblPageMeta.Width = maxTextW;
+        }
+
+        private Panel MakeVerticalSplitter(Action<int> onDragDelta)
+        {
+            Panel sp = new Panel
+            {
+                Height = 10,
+                Cursor = Cursors.SizeNS,
+                BackColor = Color.Transparent
+            };
+            bool dragging = false;
+            bool hovered = false;
+            int lastScreenY = 0;
+            sp.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                Color lineCol = (dragging || hovered) ? cAccent : cCardBorder;
+                int cw = sp.ClientSize.Width;
+                int cy = sp.ClientSize.Height / 2;
+                int barW = Math.Min(64, Math.Max(38, cw / 10));
+                int bx = (cw - barW) / 2;
+                using (Pen p = new Pen(lineCol, dragging ? 2.4f : 1.7f))
+                {
+                    p.StartCap = LineCap.Round;
+                    p.EndCap = LineCap.Round;
+                    e.Graphics.DrawLine(p, bx, cy, bx + barW, cy);
+                }
+                if (dragging || hovered)
+                {
+                    using (Pen pSoft = new Pen(Color.FromArgb(90, cAccent), 1f))
+                    {
+                        e.Graphics.DrawLine(pSoft, 10, cy, bx - 10, cy);
+                        e.Graphics.DrawLine(pSoft, bx + barW + 10, cy, cw - 10, cy);
+                    }
+                }
+            };
+            sp.MouseEnter += (s, e) => { hovered = true; sp.Invalidate(); };
+            sp.MouseLeave += (s, e) => { hovered = false; sp.Invalidate(); };
+            sp.MouseDown += (s, e) =>
+            {
+                if (e.Button != MouseButtons.Left) return;
+                dragging = true;
+                lastScreenY = Control.MousePosition.Y;
+                sp.Capture = true;
+                sp.Invalidate();
+            };
+            sp.MouseMove += (s, e) =>
+            {
+                if (!dragging) return;
+                int curY = Control.MousePosition.Y;
+                int dy = curY - lastScreenY;
+                if (dy != 0)
+                {
+                    lastScreenY = curY;
+                    onDragDelta(dy);
+                }
+            };
+            sp.MouseUp += (s, e) =>
+            {
+                if (!dragging) return;
+                dragging = false;
+                sp.Capture = false;
+                sp.Invalidate();
+            };
+            vSplitters.Add(sp);
+            return sp;
         }
 
         private void BuildNetworkView()
@@ -1511,24 +1598,29 @@ __HOSTS_INIT__
             pnlNetwork = new Panel { Dock = DockStyle.Fill };
             contentHost.Controls.Add(pnlNetwork);
 
-            // Top tab bar inside Network section (Network Settings | Topology & Subnet)
-            Panel netTabBar = new Panel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(4, 4, 4, 4) };
-            btnNetTabSettings = new Button { Text = "Параметри мережі", Location = new Point(4, 4), Size = new Size(168, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Cursor = Cursors.Hand };
+            // Isolated top tab bar & dedicated content host so tab pages can never overlap the tab bar
+            netTabBar = new Panel { Dock = DockStyle.Top, Height = 44, Padding = new Padding(4, 4, 4, 8) };
+            btnNetTabSettings = new Button { Text = "Параметри мережі", Location = new Point(4, 4), Size = new Size(172, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnNetTabSettings.FlatAppearance.BorderSize = 1;
             btnNetTabSettings.Click += (s, e) => SwitchNetworkTab("settings");
 
-            btnNetTabTopology = new Button { Text = "Топологія і підмережа", Location = new Point(178, 4), Size = new Size(186, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnNetTabTopology = new Button { Text = "Топологія і підмережа", Location = new Point(182, 4), Size = new Size(192, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnNetTabTopology.FlatAppearance.BorderSize = 1;
             btnNetTabTopology.Click += (s, e) => SwitchNetworkTab("topology");
             netTabBar.Controls.AddRange(new Control[] { btnNetTabSettings, btnNetTabTopology });
 
+            netTabHost = new Panel { Dock = DockStyle.Fill };
             pnlNetSettingsBody = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
-            pnlNetwork.Controls.Add(pnlNetSettingsBody);
+            netTabHost.Controls.Add(pnlNetSettingsBody);
+
+            pnlNetwork.Controls.Add(netTabHost);
             pnlNetwork.Controls.Add(netTabBar);
+            netTabBar.SendToBack();
+            netTabHost.BringToFront();
 
             // Connected devices map card at top of Network tab
-            netMapCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 344), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            lblNetMapTitle = new Label { Text = "Підключені пристрої мережі (правий клік — IP і папки)", Location = new Point(16, 12), AutoSize = true, Font = new Font("Segoe UI", 9.6f, FontStyle.Bold), Tag = "title" };
+            netMapCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, netMapHeight + 88), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblNetMapTitle = new Label { Text = "Підключені пристрої мережі (правий клік — IP і папки)", Location = new Point(16, 12), Size = new Size(428, 22), AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI", 9.6f, FontStyle.Bold), Tag = "title" };
             cmbNetMapSort = new ComboBox { Location = new Point(456, 9), Size = new Size(184, 24), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.0f), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             cmbNetMapSort.Items.AddRange(new object[] { "За замовч.", "Відстань: ближче → далі", "Відстань: далі → ближче", "Тип: PC → Printer → Phone", "Тип: Printer → PC → Phone", "Тип: Phone → PC → Printer" });
             cmbNetMapSort.SelectedIndex = 0;
@@ -1541,31 +1633,45 @@ __HOSTS_INIT__
             btnNetMapExpand = new Button { Text = "⤢", Location = new Point(840, 8), Size = new Size(28, 26), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnNetMapExpand.Click += (s, e) => { netMapExpanded = !netMapExpanded; ApplyNetMapExpandedLayout(); };
 
-            netMapScroll = new Panel { Location = new Point(10, 46), Size = new Size(864, 256), AutoScroll = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            netMapCanvas = new TopologyCanvas { Location = Point.Empty, Size = new Size(846, 254) };
+            netMapScroll = new Panel { Location = new Point(10, 46), Size = new Size(864, netMapHeight), AutoScroll = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            netMapCanvas = new TopologyCanvas { Location = Point.Empty, Size = new Size(846, netMapHeight - 2) };
             netMapCanvas.ZoomChanged += (z) => { netMapZoom = z; if (trkNetMapZoom != null) trkNetMapZoom.Value = Math.Max(50, Math.Min(200, (int)Math.Round(z * 100))); if (lblNetMapZoom != null) lblNetMapZoom.Text = Math.Round(z * 100) + "%"; SyncCanvas(netMapCanvas); };
             WireTopologyEvents(netMapCanvas);
             netMapScroll.Controls.Add(netMapCanvas);
             netMapScroll.Resize += (s, e) => { if (netMapCanvas != null) SyncCanvas(netMapCanvas); };
 
-            lblNetZoomHint = new Label { Text = "Ctrl+колесо — масштаб · Space+миша — пересування", Location = new Point(16, 312), Size = new Size(440, 20), Font = new Font("Segoe UI", 7.8f), Tag = "muted", BackColor = Color.Transparent };
-            btnNetMapZoomOut = new Button { Text = "−", Location = new Point(618, 309), Size = new Size(26, 24), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            trkNetMapZoom = new TrackBar { Location = new Point(646, 309), Size = new Size(124, 26), Minimum = 50, Maximum = 200, Value = 100, SmallChange = 5, LargeChange = 10, TickStyle = TickStyle.None, AutoSize = false, Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            btnNetMapZoomIn = new Button { Text = "+", Location = new Point(772, 309), Size = new Size(26, 24), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            lblNetMapZoom = new Label { Text = "100%", Location = new Point(800, 312), Size = new Size(40, 18), TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Consolas", 7.9f), Tag = "muted", BackColor = Color.Transparent, Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            btnNetMapZoomReset = new Button { Text = "1:1", Location = new Point(841, 309), Size = new Size(32, 24), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 7.4f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            lblNetZoomHint = new Label { Text = "Ctrl+колесо — масштаб · Space+миша — пересування", Location = new Point(16, netMapHeight + 56), Size = new Size(420, 18), AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI", 7.8f), Tag = "muted", BackColor = Color.Transparent };
+            btnNetMapZoomOut = new Button { Text = "−", Location = new Point(618, netMapHeight + 53), Size = new Size(26, 24), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            trkNetMapZoom = new TrackBar { Location = new Point(646, netMapHeight + 53), Size = new Size(124, 26), Minimum = 50, Maximum = 200, Value = 100, SmallChange = 5, LargeChange = 10, TickStyle = TickStyle.None, AutoSize = false, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnNetMapZoomIn = new Button { Text = "+", Location = new Point(772, netMapHeight + 53), Size = new Size(26, 24), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            lblNetMapZoom = new Label { Text = "100%", Location = new Point(800, netMapHeight + 56), Size = new Size(40, 18), TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Consolas", 7.9f), Tag = "muted", BackColor = Color.Transparent, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnNetMapZoomReset = new Button { Text = "1:1", Location = new Point(841, netMapHeight + 53), Size = new Size(32, 24), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 7.4f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             trkNetMapZoom.Scroll += (s, e) => SetCanvasZoom(netMapCanvas, ref netMapZoom, trkNetMapZoom.Value / 100.0f, lblNetMapZoom, trkNetMapZoom);
             btnNetMapZoomOut.Click += (s, e) => SetCanvasZoom(netMapCanvas, ref netMapZoom, netMapZoom - 0.1f, lblNetMapZoom, trkNetMapZoom);
             btnNetMapZoomIn.Click += (s, e) => SetCanvasZoom(netMapCanvas, ref netMapZoom, netMapZoom + 0.1f, lblNetMapZoom, trkNetMapZoom);
             btnNetMapZoomReset.Click += (s, e) => SetCanvasZoom(netMapCanvas, ref netMapZoom, 1.0f, lblNetMapZoom, trkNetMapZoom);
 
             netMapCard.Controls.AddRange(new Control[] { lblNetMapTitle, cmbNetMapSort, btnNetMapScan, prgNetMapScan, btnNetMapExpand, netMapScroll, lblNetZoomHint, btnNetMapZoomOut, trkNetMapZoom, btnNetMapZoomIn, lblNetMapZoom, btnNetMapZoomReset });
+            netMapCard.Resize += (s, e) =>
+            {
+                if (lblNetMapTitle != null && cmbNetMapSort != null)
+                    lblNetMapTitle.Width = Math.Max(140, cmbNetMapSort.Left - lblNetMapTitle.Left - 12);
+                if (lblNetZoomHint != null && btnNetMapZoomOut != null)
+                    lblNetZoomHint.Width = Math.Max(100, btnNetMapZoomOut.Left - lblNetZoomHint.Left - 12);
+            };
             pnlNetSettingsBody.Controls.Add(netMapCard);
 
-            int yOff = 360;
+            splitNetMap = MakeVerticalSplitter((dy) =>
+            {
+                netMapHeight = Math.Max(140, Math.Min(720, netMapHeight + dy));
+                netMapExpanded = netMapHeight >= 440;
+                LayoutNetworkSettings();
+            });
+            splitNetMap.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pnlNetSettingsBody.Controls.Add(splitNetMap);
 
             // IPv4 card (quick preset template cards removed)
-            netCardIpv4 = new CardPanel { Location = new Point(4, yOff), Size = new Size(884, 212), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            netCardIpv4 = new CardPanel { Location = new Point(4, 360), Size = new Size(884, 212), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             CardPanel cardNet = netCardIpv4;
             pnlNetSettingsBody.Controls.Add(cardNet);
 
@@ -1613,7 +1719,7 @@ __HOSTS_INIT__
             Button btnDnsG = MakeMiniBtn("Google", 790, 127, 74);
             btnDnsG.Click += (s, e) => { txtDns1.Text = "8.8.8.8"; txtDns2.Text = "8.8.4.4"; RefreshScript(); };
 
-            lblSubnetSummary = new Label { Location = new Point(18, 172), AutoSize = true, Font = new Font("Consolas", 8.6f), Tag = "accent" };
+            lblSubnetSummary = new Label { Location = new Point(18, 172), Size = new Size(846, 22), AutoSize = false, AutoEllipsis = true, Font = new Font("Consolas", 8.6f), Tag = "accent", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             EventHandler changed = (s, e) => { if (suppressNetEvents) return; UpdateSubnetLabel(); RefreshPageMeta(); RefreshTopology(); RefreshScript(); };
             txtIp.TextChanged += changed;
             txtMask.TextChanged += changed;
@@ -1625,33 +1731,34 @@ __HOSTS_INIT__
 
             cardNet.Controls.AddRange(new Control[] { txtAdapter, txtWorkgroup, txtDns1, txtDns2, txtIp, txtMask, cmbCidr, txtGw, btnDnsCf, btnDnsG, lblSubnetSummary });
 
-            // Automatic Actions & Permissions Card
-            netCardOpts = new CardPanel { Location = new Point(4, yOff + 224), Size = new Size(884, 148), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            // Automatic Actions & Permissions Card (2 responsive columns so text never overlaps at any DPI)
+            netCardOpts = new CardPanel { Location = new Point(4, 584), Size = new Size(884, 152), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             CardPanel cardOpts = netCardOpts;
             pnlNetSettingsBody.Controls.Add(cardOpts);
             Label lOptTitle = new Label { Text = "Automatic Actions & Permissions", Location = new Point(18, 12), AutoSize = true, Font = new Font("Segoe UI", 10f, FontStyle.Bold), Tag = "title" };
-            chkAutoDetect = new CheckBox { Location = new Point(18, 42), AutoSize = true, Checked = __OPT_AUTODETECT__ };
-            chkPrinterPerms = new CheckBox { Location = new Point(18, 68), AutoSize = true, Checked = __OPT_PERMS__ };
-            chkPrivateProf = new CheckBox { Location = new Point(18, 94), AutoSize = true, Checked = __OPT_PRIVATE__ };
-            chkFirewall = new CheckBox { Location = new Point(18, 118), AutoSize = true, Checked = __OPT_FIREWALL__ };
-            chkSpooler = new CheckBox { Location = new Point(450, 42), AutoSize = true, Checked = __OPT_SPOOLER__ };
-            chkFlushDns = new CheckBox { Location = new Point(450, 68), AutoSize = true, Checked = __OPT_FLUSHDNS__ };
-            chkVerifyPing = new CheckBox { Location = new Point(450, 94), AutoSize = true, Checked = __OPT_PING__ };
-            chkWinsock = new CheckBox { Location = new Point(450, 118), AutoSize = true, Checked = __OPT_WINSOCK__ };
+            chkAutoDetect = new CheckBox { Location = new Point(18, 42), Size = new Size(410, 22), AutoSize = false, AutoEllipsis = true, Checked = __OPT_AUTODETECT__ };
+            chkPrinterPerms = new CheckBox { Location = new Point(18, 68), Size = new Size(410, 22), AutoSize = false, AutoEllipsis = true, Checked = __OPT_PERMS__ };
+            chkPrivateProf = new CheckBox { Location = new Point(18, 94), Size = new Size(410, 22), AutoSize = false, AutoEllipsis = true, Checked = __OPT_PRIVATE__ };
+            chkFirewall = new CheckBox { Location = new Point(18, 120), Size = new Size(410, 22), AutoSize = false, AutoEllipsis = true, Checked = __OPT_FIREWALL__ };
+            chkSpooler = new CheckBox { Location = new Point(448, 42), Size = new Size(410, 22), AutoSize = false, AutoEllipsis = true, Checked = __OPT_SPOOLER__ };
+            chkFlushDns = new CheckBox { Location = new Point(448, 68), Size = new Size(410, 22), AutoSize = false, AutoEllipsis = true, Checked = __OPT_FLUSHDNS__ };
+            chkVerifyPing = new CheckBox { Location = new Point(448, 94), Size = new Size(410, 22), AutoSize = false, AutoEllipsis = true, Checked = __OPT_PING__ };
+            chkWinsock = new CheckBox { Location = new Point(448, 120), Size = new Size(410, 22), AutoSize = false, AutoEllipsis = true, Checked = __OPT_WINSOCK__ };
             cardOpts.Controls.AddRange(new Control[] { lOptTitle, chkAutoDetect, chkPrinterPerms, chkPrivateProf, chkFirewall, chkSpooler, chkFlushDns, chkVerifyPing, chkWinsock });
+            cardOpts.Resize += (s, e) => LayoutNetOptsCard();
 
-            // Action Buttons + Log Console
-            btnApplyNet = new Button { Location = new Point(4, yOff + 386), Size = new Size(250, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.6f, FontStyle.Bold), Cursor = Cursors.Hand };
+            // Action Buttons + Log Console with vertical splitter
+            btnApplyNet = new Button { Location = new Point(4, 748), Size = new Size(250, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.6f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnApplyNet.FlatAppearance.BorderSize = 0;
             btnApplyNet.Click += async (s, e) => await ApplyAllAsync();
 
-            btnRollbackNet = new Button { Location = new Point(266, yOff + 386), Size = new Size(170, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnRollbackNet = new Button { Location = new Point(266, 748), Size = new Size(170, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnRollbackNet.Click += async (s, e) => await RollbackAsync();
 
             txtNetLog = new TextBox
             {
-                Location = new Point(4, yOff + 436),
-                Size = new Size(884, 110),
+                Location = new Point(4, 796),
+                Size = new Size(884, netLogHeight),
                 Multiline = true,
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Vertical,
@@ -1659,8 +1766,33 @@ __HOSTS_INIT__
                 Font = new Font("Consolas", 8.6f),
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
             };
-            pnlNetSettingsBody.Controls.AddRange(new Control[] { btnApplyNet, btnRollbackNet, txtNetLog });
+            splitNetLog = MakeVerticalSplitter((dy) =>
+            {
+                netLogHeight = Math.Max(80, Math.Min(480, netLogHeight + dy));
+                LayoutNetworkSettings();
+            });
+            splitNetLog.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pnlNetSettingsBody.Controls.AddRange(new Control[] { btnApplyNet, btnRollbackNet, txtNetLog, splitNetLog });
+            pnlNetSettingsBody.Resize += (s, e) => LayoutNetworkSettings();
+            LayoutNetOptsCard();
+            LayoutNetworkSettings();
             UpdateIpModeUI();
+        }
+
+        private void LayoutNetOptsCard()
+        {
+            if (netCardOpts == null || chkAutoDetect == null) return;
+            int colW = Math.Max(220, (netCardOpts.ClientSize.Width - 52) / 2);
+            int rightX = 18 + colW + 16;
+            CheckBox[] lefts = new CheckBox[] { chkAutoDetect, chkPrinterPerms, chkPrivateProf, chkFirewall };
+            CheckBox[] rights = new CheckBox[] { chkSpooler, chkFlushDns, chkVerifyPing, chkWinsock };
+            for (int i = 0; i < 4; i++)
+            {
+                lefts[i].Left = 18;
+                lefts[i].Width = colW;
+                rights[i].Left = rightX;
+                rights[i].Width = colW;
+            }
         }
 
         private void BuildPrintersView()
@@ -1683,7 +1815,7 @@ __HOSTS_INIT__
                 px += 56;
             }
 
-            lblPrinterCount = new Label { Location = new Point(544, 14), AutoSize = true, Font = new Font("Segoe UI", 8.6f), Tag = "muted" };
+            lblPrinterCount = new Label { Location = new Point(544, 14), Size = new Size(68, 20), AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI", 8.6f), Tag = "muted" };
             btnScanPrinters = new Button { Location = new Point(620, 6), Size = new Size(140, 28), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnScanPrinters.Click += async (s, e) => await ScanPrintersAsync();
             prgScanPrinters = new ProgressBar { Location = new Point(620, 36), Size = new Size(140, 6), Style = ProgressBarStyle.Continuous, Minimum = 0, Maximum = 100, Value = 0, Visible = false, Anchor = AnchorStyles.Top | AnchorStyles.Right };
@@ -1787,7 +1919,7 @@ __HOSTS_INIT__
             contentHost.Controls.Add(pnlDevices);
 
             // Top scanner toolbar card
-            CardPanel scanCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 62), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            devScanCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 62), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             Label lPref = MakeFieldLabel("Subnet (/24):", 16, 22);
             txtScanPrefix = MakeInput("", 98, 18, 120);
             btnScanLan = new Button { Location = new Point(228, 12), Size = new Size(176, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.6f, FontStyle.Bold), Cursor = Cursors.Hand };
@@ -1802,14 +1934,14 @@ __HOSTS_INIT__
             btnDevOpenWeb.Click += (s, e) => OpenSelectedDeviceWeb();
 
             txtDevStatus = new TextBox { Location = new Point(682, 19), Size = new Size(188, 24), ReadOnly = true, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8f), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            scanCard.Controls.AddRange(new Control[] { lPref, txtScanPrefix, btnScanLan, prgScanLan, btnDevAddPrinter, btnDevOpenWeb, txtDevStatus });
-            pnlDevices.Controls.Add(scanCard);
+            devScanCard.Controls.AddRange(new Control[] { lPref, txtScanPrefix, btnScanLan, prgScanLan, btnDevAddPrinter, btnDevOpenWeb, txtDevStatus });
+            pnlDevices.Controls.Add(devScanCard);
 
             // Connected LAN devices grid
             gridDevices = new DataGridView
             {
                 Location = new Point(4, 76),
-                Size = new Size(884, 196),
+                Size = new Size(884, devGridHeight),
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
@@ -1838,8 +1970,17 @@ __HOSTS_INIT__
             gridDevices.DoubleClick += async (s, e) => await ScanHostSharesAsync(txtShareHost.Text.Trim());
             pnlDevices.Controls.Add(gridDevices);
 
+            // Vertical splitter between LAN devices table and shared folders browser
+            splitDevGrid = MakeVerticalSplitter((dy) =>
+            {
+                devGridHeight = Math.Max(96, Math.Min(540, devGridHeight + dy));
+                LayoutDevicesSection();
+            });
+            splitDevGrid.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pnlDevices.Controls.Add(splitDevGrid);
+
             // Network Shares & File Browser card
-            CardPanel shareBar = new CardPanel { Location = new Point(4, 282), Size = new Size(884, 48), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            devShareBar = new CardPanel { Location = new Point(4, 286), Size = new Size(884, 48), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             Label lSh = MakeFieldLabel("Host / IP:", 16, 15);
             txtShareHost = MakeInput(txtGw.Text.Trim(), 78, 11, 148);
             btnListShares = new Button { Location = new Point(236, 9), Size = new Size(160, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand };
@@ -1849,20 +1990,25 @@ __HOSTS_INIT__
             btnBrowseUp.Click += (s, e) => BrowseShareUp();
             txtCurrentPath = MakeInput("", 456, 11, 224);
             txtCurrentPath.ReadOnly = true;
+            txtCurrentPath.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             btnOpenExplorer = new Button { Location = new Point(688, 9), Size = new Size(106, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnOpenExplorer.Click += (s, e) => OpenCurrentPathInExplorer();
             btnCopyUnc = new Button { Location = new Point(800, 9), Size = new Size(74, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnCopyUnc.Click += (s, e) => { if (!string.IsNullOrEmpty(txtCurrentPath.Text)) Clipboard.SetText(txtCurrentPath.Text); };
-            shareBar.Controls.AddRange(new Control[] { lSh, txtShareHost, btnListShares, btnBrowseUp, txtCurrentPath, btnOpenExplorer, btnCopyUnc });
-            pnlDevices.Controls.Add(shareBar);
+            devShareBar.Controls.AddRange(new Control[] { lSh, txtShareHost, btnListShares, btnBrowseUp, txtCurrentPath, btnOpenExplorer, btnCopyUnc });
+            devShareBar.Resize += (s, e) =>
+            {
+                if (txtCurrentPath != null && btnOpenExplorer != null)
+                    txtCurrentPath.Width = Math.Max(80, btnOpenExplorer.Left - txtCurrentPath.Left - 8);
+            };
+            pnlDevices.Controls.Add(devShareBar);
 
             // Split view: accessible shares list + live file browser grid
             lstShares = new ListBox
             {
-                Location = new Point(4, 338),
-                Size = new Size(256, 238),
+                Location = new Point(4, 342),
+                Size = new Size(256, 220),
                 BorderStyle = BorderStyle.FixedSingle,
-                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left,
                 Font = new Font("Consolas", 8.8f)
             };
             lstShares.SelectedIndexChanged += (s, e) =>
@@ -1878,9 +2024,9 @@ __HOSTS_INIT__
 
             gridFiles = new DataGridView
             {
-                Location = new Point(268, 338),
-                Size = new Size(620, 238),
-                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+                Location = new Point(268, 342),
+                Size = new Size(620, 220),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
                 ReadOnly = true,
@@ -1896,6 +2042,9 @@ __HOSTS_INIT__
             gridFiles.Columns.Add(new DataGridViewTextBoxColumn { Name = "Modified", HeaderText = "Modified", FillWeight = 28 });
             gridFiles.DoubleClick += (s, e) => OpenSelectedFileOrFolder();
             pnlDevices.Controls.Add(gridFiles);
+
+            pnlDevices.Resize += (s, e) => LayoutDevicesSection();
+            LayoutDevicesSection();
         }
 
         private void BuildRouterView()
@@ -1904,7 +2053,8 @@ __HOSTS_INIT__
             contentHost.Controls.Add(pnlRouter);
 
             // Credential Gate Card (Router settings remain locked until login & password entered)
-            CardPanel authCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 128), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            routerAuthCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 128), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            CardPanel authCard = routerAuthCard;
             Label lAuthTitle = new Label { Text = "Router Authentication (in-memory only)", Location = new Point(18, 12), AutoSize = true, Font = new Font("Segoe UI", 10f, FontStyle.Bold), Tag = "title" };
             authCard.Controls.Add(lAuthTitle);
 
@@ -1942,16 +2092,17 @@ __HOSTS_INIT__
             btnRouterWeb = new Button { Location = new Point(534, 88), Size = new Size(132, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.4f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnRouterWeb.Click += (s, e) => OpenRouterWebAdmin();
 
-            lblRouterStatus = new Label { Location = new Point(676, 94), Size = new Size(196, 22), Font = new Font("Segoe UI", 8.2f), Tag = "accent" };
+            lblRouterStatus = new Label { Location = new Point(676, 94), Size = new Size(196, 22), AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI", 8.2f), Tag = "accent", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
 
             authCard.Controls.AddRange(new Control[] { txtRouterIp, cmbRouterProto, txtRouterPort, cmbRouterVendor, txtRouterLogin, txtRouterPass, btnRouterUnlock, btnRouterLock, btnRouterTest, btnRouterWeb, lblRouterStatus });
             pnlRouter.Controls.Add(authCard);
 
-            // Locked settings container
-            pnlRouterLockedBody = new Panel { Location = new Point(4, 140), Size = new Size(884, 436), Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right, Enabled = false };
+            // Locked settings container (sized cleanly via LayoutRouterSection)
+            pnlRouterLockedBody = new Panel { Location = new Point(4, 140), Size = new Size(884, 460), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, Enabled = false };
             pnlRouter.Controls.Add(pnlRouterLockedBody);
 
-            CardPanel cfgCard = new CardPanel { Location = new Point(0, 0), Size = new Size(884, 212), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            routerCfgCard = new CardPanel { Location = new Point(0, 0), Size = new Size(884, 212), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            CardPanel cfgCard = routerCfgCard;
             Label lCfg = new Label { Text = "Wi-Fi, LAN, DHCP & Security", Location = new Point(18, 12), AutoSize = true, Font = new Font("Segoe UI", 10f, FontStyle.Bold), Tag = "title" };
             cfgCard.Controls.Add(lCfg);
 
@@ -2007,7 +2158,7 @@ __HOSTS_INIT__
             txtRouterScript = new TextBox
             {
                 Location = new Point(0, 262),
-                Size = new Size(884, 168),
+                Size = new Size(884, routerScriptHeight),
                 Multiline = true,
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Both,
@@ -2016,9 +2167,17 @@ __HOSTS_INIT__
                 Font = new Font("Consolas", 8.8f),
                 BackColor = Color.FromArgb(16, 24, 34),
                 ForeColor = Color.FromArgb(209, 224, 238),
-                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
             };
-            pnlRouterLockedBody.Controls.AddRange(new Control[] { btnRouterCopy, btnRouterSave, txtRouterScript });
+            splitRouterScript = MakeVerticalSplitter((dy) =>
+            {
+                routerScriptHeight = Math.Max(110, Math.Min(560, routerScriptHeight + dy));
+                LayoutRouterSection();
+            });
+            splitRouterScript.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pnlRouterLockedBody.Controls.AddRange(new Control[] { btnRouterCopy, btnRouterSave, txtRouterScript, splitRouterScript });
+            pnlRouter.Resize += (s, e) => LayoutRouterSection();
+            LayoutRouterSection();
         }
 
         private void BuildScriptView()
@@ -2065,7 +2224,7 @@ __HOSTS_INIT__
         private void BuildTopologyView()
         {
             pnlTopology = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Visible = false };
-            pnlNetwork.Controls.Add(pnlTopology);
+            netTabHost.Controls.Add(pnlTopology);
 
             // Ping, approximate distance, sorting & Excel-style zoom toolbar
             CardPanel pingBar = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 62), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
@@ -2078,7 +2237,7 @@ __HOSTS_INIT__
             btnTopoPingOne = MakeMiniBtn("Ping IP", 336, 13, 76);
             btnTopoPingOne.Click += async (s, e) => await PingSingleDeviceAsync(txtTopoPingIp.Text.Trim(), true);
 
-            lblTopoPingStatus = new Label { Location = new Point(422, 18), Size = new Size(254, 22), Font = new Font("Segoe UI", 8.1f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblTopoPingStatus = new Label { Location = new Point(422, 18), Size = new Size(216, 22), AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI", 8.1f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
 
             cmbTopoSort = new ComboBox { Location = new Point(648, 14), Size = new Size(184, 24), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.0f), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             cmbTopoSort.Items.AddRange(new object[] { "За замовч.", "Відстань: ближче → далі", "Відстань: далі → ближче", "Тип: PC → Printer → Phone", "Тип: Printer → PC → Phone", "Тип: Phone → PC → Printer" });
@@ -2089,10 +2248,15 @@ __HOSTS_INIT__
             btnTopoExpand.Click += (s, e) => { topoExpanded = !topoExpanded; ApplyTopoExpandedLayout(); };
 
             pingBar.Controls.AddRange(new Control[] { btnTopoPingAll, prgTopoPing, txtTopoPingIp, btnTopoPingOne, lblTopoPingStatus, cmbTopoSort, btnTopoExpand });
+            pingBar.Resize += (s, e) =>
+            {
+                if (lblTopoPingStatus != null && cmbTopoSort != null)
+                    lblTopoPingStatus.Width = Math.Max(80, cmbTopoSort.Left - lblTopoPingStatus.Left - 10);
+            };
             pnlTopology.Controls.Add(pingBar);
 
-            topoScroll = new Panel { Location = new Point(4, 72), Size = new Size(884, 248), AutoScroll = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            topoCanvas = new TopologyCanvas { Location = Point.Empty, Size = new Size(866, 246) };
+            topoScroll = new Panel { Location = new Point(4, 72), Size = new Size(884, topoMapHeight), AutoScroll = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            topoCanvas = new TopologyCanvas { Location = Point.Empty, Size = new Size(866, topoMapHeight - 2) };
             topoCanvas.ZoomChanged += (z) => { topoZoom = z; if (trkTopoZoom != null) trkTopoZoom.Value = Math.Max(50, Math.Min(200, (int)Math.Round(z * 100))); if (lblTopoZoom != null) lblTopoZoom.Text = Math.Round(z * 100) + "%"; SyncCanvas(topoCanvas); };
             WireTopologyEvents(topoCanvas);
             topoScroll.Controls.Add(topoCanvas);
@@ -2100,7 +2264,7 @@ __HOSTS_INIT__
             pnlTopology.Controls.Add(topoScroll);
 
             topoZoomBarCard = new CardPanel { Location = new Point(4, 322), Size = new Size(884, 30), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            lblTopoZoomHint = new Label { Text = "Ctrl+колесо — масштаб · Space+миша — пересування", Location = new Point(12, 7), Size = new Size(440, 18), Font = new Font("Segoe UI", 7.8f), Tag = "muted", BackColor = Color.Transparent };
+            lblTopoZoomHint = new Label { Text = "Ctrl+колесо — масштаб · Space+миша — пересування", Location = new Point(12, 7), Size = new Size(420, 18), AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI", 7.8f), Tag = "muted", BackColor = Color.Transparent };
             btnTopoZoomOut = new Button { Text = "−", Location = new Point(618, 3), Size = new Size(26, 23), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             trkTopoZoom = new TrackBar { Location = new Point(646, 3), Size = new Size(124, 24), Minimum = 50, Maximum = 200, Value = 100, SmallChange = 5, LargeChange = 10, TickStyle = TickStyle.None, AutoSize = false, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnTopoZoomIn = new Button { Text = "+", Location = new Point(772, 3), Size = new Size(26, 23), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
@@ -2111,13 +2275,27 @@ __HOSTS_INIT__
             btnTopoZoomIn.Click += (s, e) => SetCanvasZoom(topoCanvas, ref topoZoom, topoZoom + 0.1f, lblTopoZoom, trkTopoZoom);
             btnTopoZoomReset.Click += (s, e) => SetCanvasZoom(topoCanvas, ref topoZoom, 1.0f, lblTopoZoom, trkTopoZoom);
             topoZoomBarCard.Controls.AddRange(new Control[] { lblTopoZoomHint, btnTopoZoomOut, trkTopoZoom, btnTopoZoomIn, lblTopoZoom, btnTopoZoomReset });
+            topoZoomBarCard.Resize += (s, e) =>
+            {
+                if (lblTopoZoomHint != null && btnTopoZoomOut != null)
+                    lblTopoZoomHint.Width = Math.Max(100, btnTopoZoomOut.Left - lblTopoZoomHint.Left - 12);
+            };
             pnlTopology.Controls.Add(topoZoomBarCard);
+
+            splitTopoMap = MakeVerticalSplitter((dy) =>
+            {
+                topoMapHeight = Math.Max(140, Math.Min(720, topoMapHeight + dy));
+                topoExpanded = topoMapHeight >= 440;
+                LayoutTopologySection();
+            });
+            splitTopoMap.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pnlTopology.Controls.Add(splitTopoMap);
 
             // Devices RTT & approximate distance table
             gridTopoDevices = new DataGridView
             {
-                Location = new Point(4, 356),
-                Size = new Size(884, 154),
+                Location = new Point(4, 364),
+                Size = new Size(884, topoGridHeight),
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
@@ -2143,7 +2321,15 @@ __HOSTS_INIT__
             };
             pnlTopology.Controls.Add(gridTopoDevices);
 
-            topoCalcCard = new CardPanel { Location = new Point(4, 520), Size = new Size(884, 232), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            splitTopoGrid = MakeVerticalSplitter((dy) =>
+            {
+                topoGridHeight = Math.Max(90, Math.Min(520, topoGridHeight + dy));
+                LayoutTopologySection();
+            });
+            splitTopoGrid.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pnlTopology.Controls.Add(splitTopoGrid);
+
+            topoCalcCard = new CardPanel { Location = new Point(4, 530), Size = new Size(884, 232), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             CardPanel calcCard = topoCalcCard;
             pnlTopology.Controls.Add(calcCard);
 
@@ -2152,11 +2338,13 @@ __HOSTS_INIT__
             txtCalcMask = MakeInput("__MASK__", 242, 46, 210);
             btnFromProfRef = MakeMiniBtn("From profile", 468, 46, 120);
             btnFromProfRef.Click += (s, e) => { txtCalcIp.Text = txtIp.Text; txtCalcMask.Text = txtMask.Text; };
-            lblCalcResult = new Label { Location = new Point(18, 90), Size = new Size(844, 126), Font = new Font("Consolas", 9.4f), Tag = "text" };
+            lblCalcResult = new Label { Location = new Point(18, 90), Size = new Size(844, 126), Font = new Font("Consolas", 9.4f), Tag = "text", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             txtCalcIp.TextChanged += (s, e) => RefreshCalc();
             txtCalcMask.TextChanged += (s, e) => RefreshCalc();
             calcCard.Controls.AddRange(new Control[] { lblCalcTitle, txtCalcIp, txtCalcMask, btnFromProfRef, lblCalcResult });
+            pnlTopology.Resize += (s, e) => LayoutTopologySection();
             RefreshCalc();
+            LayoutTopologySection();
         }
 
         private void BuildUpdatesView()
@@ -2164,8 +2352,8 @@ __HOSTS_INIT__
             pnlUpdates = new Panel { Dock = DockStyle.Fill };
             contentHost.Controls.Add(pnlUpdates);
 
-            // Top tab bar inside About section (Overview & Updates | Guide)
-            Panel aboutTabBar = new Panel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(4, 4, 4, 4) };
+            // Isolated top tab bar & dedicated content host so tab pages never overlap the tab bar
+            aboutTabBar = new Panel { Dock = DockStyle.Top, Height = 44, Padding = new Padding(4, 4, 4, 8) };
             btnAboutTabOverview = new Button { Text = "Огляд та оновлення", Location = new Point(4, 4), Size = new Size(176, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnAboutTabOverview.FlatAppearance.BorderSize = 1;
             btnAboutTabOverview.Click += (s, e) => SwitchAboutTab("overview");
@@ -2175,27 +2363,33 @@ __HOSTS_INIT__
             btnAboutTabGuide.Click += (s, e) => SwitchAboutTab("guide");
             aboutTabBar.Controls.AddRange(new Control[] { btnAboutTabOverview, btnAboutTabGuide });
 
+            aboutTabHost = new Panel { Dock = DockStyle.Fill };
             pnlAboutOverview = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             pnlGuide = new Panel { Dock = DockStyle.Fill, Visible = false };
-            pnlUpdates.Controls.Add(pnlAboutOverview);
-            pnlUpdates.Controls.Add(pnlGuide);
+            aboutTabHost.Controls.Add(pnlAboutOverview);
+            aboutTabHost.Controls.Add(pnlGuide);
+
+            pnlUpdates.Controls.Add(aboutTabHost);
             pnlUpdates.Controls.Add(aboutTabBar);
+            aboutTabBar.SendToBack();
+            aboutTabHost.BringToFront();
 
             // Short functional overview card (Portable Windows block removed)
-            CardPanel infoCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 146), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            aboutInfoCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 146), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             lblAboutOverviewTitle = new Label { Text = AppName + " v" + AppVersion + "  ·  " + AppAuthor, Location = new Point(20, 14), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
             lblAboutOverviewDesc = new Label
             {
                 Location = new Point(20, 44),
                 Size = new Size(842, 88),
                 Font = new Font("Segoe UI", 8.8f),
-                Tag = "text"
+                Tag = "text",
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
             };
-            infoCard.Controls.AddRange(new Control[] { lblAboutOverviewTitle, lblAboutOverviewDesc });
-            pnlAboutOverview.Controls.Add(infoCard);
+            aboutInfoCard.Controls.AddRange(new Control[] { lblAboutOverviewTitle, lblAboutOverviewDesc });
+            pnlAboutOverview.Controls.Add(aboutInfoCard);
 
             // Updates Card
-            CardPanel updCard = new CardPanel { Location = new Point(4, 162), Size = new Size(884, 134), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            aboutUpdCard = new CardPanel { Location = new Point(4, 162), Size = new Size(884, 134), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             Label luTitle = new Label { Text = "Application Updates", Location = new Point(20, 16), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
             btnUpdateApp = new Button { Location = new Point(468, 14), Size = new Size(208, 34), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right, Cursor = Cursors.Hand, Visible = false };
             btnUpdateApp.FlatAppearance.BorderSize = 0;
@@ -2204,27 +2398,41 @@ __HOSTS_INIT__
             btnCheckUpdates = new Button { Location = new Point(686, 14), Size = new Size(176, 34), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right, Cursor = Cursors.Hand };
             btnCheckUpdates.FlatAppearance.BorderSize = 0;
             btnCheckUpdates.Click += async (s, e) => await CheckUpdatesAsync();
-            chkAutoCheck = new CheckBox { Location = new Point(20, 56), AutoSize = true };
-            lblUpdateStatus = new Label { Location = new Point(20, 88), Size = new Size(840, 28), Font = new Font("Segoe UI", 9f), Tag = "accent" };
-            updCard.Controls.AddRange(new Control[] { luTitle, btnUpdateApp, btnCheckUpdates, prgUpdateApp, chkAutoCheck, lblUpdateStatus });
-            pnlAboutOverview.Controls.Add(updCard);
+            chkAutoCheck = new CheckBox { Location = new Point(20, 56), Size = new Size(420, 22), AutoSize = false, AutoEllipsis = true };
+            lblUpdateStatus = new Label { Location = new Point(20, 88), Size = new Size(840, 28), Font = new Font("Segoe UI", 9f), Tag = "accent", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            aboutUpdCard.Controls.AddRange(new Control[] { luTitle, btnUpdateApp, btnCheckUpdates, prgUpdateApp, chkAutoCheck, lblUpdateStatus });
+            aboutUpdCard.Resize += (s, e) =>
+            {
+                if (chkAutoCheck != null && prgUpdateApp != null)
+                    chkAutoCheck.Width = Math.Max(180, prgUpdateApp.Left - chkAutoCheck.Left - 14);
+            };
+            pnlAboutOverview.Controls.Add(aboutUpdCard);
 
-            // Changelog Card
-            CardPanel aboutCard = new CardPanel { Location = new Point(4, 308), Size = new Size(884, 240), Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
+            // Changelog Card with vertical resize splitter
+            aboutChangelogCard = new CardPanel { Location = new Point(4, 308), Size = new Size(884, aboutChangelogHeight), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             lblAboutChangelogTitle = new Label { Text = "Історія змін", Location = new Point(20, 14), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
             txtChangelog = new TextBox
             {
                 Location = new Point(20, 44),
-                Size = new Size(842, 178),
+                Size = new Size(842, aboutChangelogHeight - 62),
                 Multiline = true,
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Vertical,
                 BorderStyle = BorderStyle.FixedSingle,
                 Font = new Font("Segoe UI", 9f),
-                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
             };
-            aboutCard.Controls.AddRange(new Control[] { lblAboutChangelogTitle, txtChangelog });
-            pnlAboutOverview.Controls.Add(aboutCard);
+            aboutChangelogCard.Controls.AddRange(new Control[] { lblAboutChangelogTitle, txtChangelog });
+            pnlAboutOverview.Controls.Add(aboutChangelogCard);
+
+            splitAboutChangelog = MakeVerticalSplitter((dy) =>
+            {
+                aboutChangelogHeight = Math.Max(130, Math.Min(640, aboutChangelogHeight + dy));
+                LayoutAboutSection();
+            });
+            splitAboutChangelog.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pnlAboutOverview.Controls.Add(splitAboutChangelog);
+            pnlAboutOverview.Resize += (s, e) => LayoutAboutSection();
 
             // Guide panel moved inside About tab
             txtGuideBody = new TextBox
@@ -2240,17 +2448,20 @@ __HOSTS_INIT__
             };
             pnlGuide.Controls.Add(txtGuideBody);
             RefreshGuide();
+            LayoutAboutSection();
         }
 
-        private void ApplyNetMapExpandedLayout()
+        private void LayoutNetworkSettings()
         {
-            int scrollH = netMapExpanded ? 496 : 256;
+            if (pnlNetSettingsBody == null || netMapCard == null) return;
+            pnlNetSettingsBody.SuspendLayout();
+            int w = Math.Max(520, pnlNetSettingsBody.ClientSize.Width - 12);
+            int scrollH = netMapHeight;
             int cardH = scrollH + 88;
             int zoomY = scrollH + 53;
-            int delta = netMapExpanded ? 240 : 0;
 
+            netMapCard.SetBounds(4, 4, w, cardH);
             if (netMapScroll != null) netMapScroll.Height = scrollH;
-            if (netMapCard != null) netMapCard.Height = cardH;
             if (lblNetZoomHint != null) lblNetZoomHint.Top = zoomY + 3;
             if (btnNetMapZoomOut != null) btnNetMapZoomOut.Top = zoomY;
             if (trkNetMapZoom != null) trkNetMapZoom.Top = zoomY;
@@ -2263,30 +2474,98 @@ __HOSTS_INIT__
                 if (appTip != null) appTip.SetToolTip(btnNetMapExpand, netMapExpanded ? (isEn ? "Restore diagram size" : "Зменшити вікно схеми") : (isEn ? "Expand diagram window" : "Збільшити вікно схеми"));
             }
 
-            int baseY = 360 + delta;
-            if (netCardIpv4 != null) netCardIpv4.Top = baseY;
-            if (netCardOpts != null) netCardOpts.Top = baseY + 224;
-            if (btnApplyNet != null) btnApplyNet.Top = baseY + 386;
-            if (btnRollbackNet != null) btnRollbackNet.Top = baseY + 386;
-            if (txtNetLog != null) txtNetLog.Top = baseY + 436;
+            int y = 4 + cardH + 2;
+            if (splitNetMap != null) { splitNetMap.SetBounds(4, y, w, 10); y += 12; }
+            if (netCardIpv4 != null) { netCardIpv4.SetBounds(4, y, w, 212); y += 224; }
+            if (netCardOpts != null) { netCardOpts.SetBounds(4, y, w, 152); y += 164; }
+            if (btnApplyNet != null) btnApplyNet.Top = y;
+            if (btnRollbackNet != null) btnRollbackNet.Top = y;
+            y += 48;
+            if (txtNetLog != null) { txtNetLog.SetBounds(4, y, w, netLogHeight); y += netLogHeight + 2; }
+            if (splitNetLog != null) { splitNetLog.SetBounds(4, y, w, 10); }
             if (netMapCanvas != null) SyncCanvas(netMapCanvas);
+            pnlNetSettingsBody.ResumeLayout(true);
         }
 
-        private void ApplyTopoExpandedLayout()
+        private void LayoutTopologySection()
         {
-            int scrollH = topoExpanded ? 496 : 248;
-            int delta = scrollH - 248;
-
-            if (topoScroll != null) topoScroll.Height = scrollH;
-            if (topoZoomBarCard != null) topoZoomBarCard.Top = 322 + delta;
-            if (gridTopoDevices != null) gridTopoDevices.Top = 356 + delta;
-            if (topoCalcCard != null) topoCalcCard.Top = 520 + delta;
+            if (pnlTopology == null || topoScroll == null) return;
+            pnlTopology.SuspendLayout();
+            int w = Math.Max(520, pnlTopology.ClientSize.Width - 12);
+            int y = 72;
+            topoScroll.SetBounds(4, y, w, topoMapHeight);
+            y += topoMapHeight + 2;
+            if (topoZoomBarCard != null) { topoZoomBarCard.SetBounds(4, y, w, 30); y += 32; }
+            if (splitTopoMap != null) { splitTopoMap.SetBounds(4, y, w, 10); y += 12; }
+            if (gridTopoDevices != null) { gridTopoDevices.SetBounds(4, y, w, topoGridHeight); y += topoGridHeight + 2; }
+            if (splitTopoGrid != null) { splitTopoGrid.SetBounds(4, y, w, 10); y += 12; }
+            if (topoCalcCard != null) { topoCalcCard.SetBounds(4, y, w, 232); }
             if (btnTopoExpand != null)
             {
                 btnTopoExpand.Text = topoExpanded ? "⤡" : "⤢";
                 if (appTip != null) appTip.SetToolTip(btnTopoExpand, topoExpanded ? (isEn ? "Restore diagram size" : "Зменшити вікно схеми") : (isEn ? "Expand diagram window" : "Збільшити вікно схеми"));
             }
             if (topoCanvas != null) SyncCanvas(topoCanvas);
+            pnlTopology.ResumeLayout(true);
+        }
+
+        private void LayoutDevicesSection()
+        {
+            if (pnlDevices == null || gridDevices == null) return;
+            pnlDevices.SuspendLayout();
+            int w = Math.Max(520, pnlDevices.ClientSize.Width - 12);
+            if (devScanCard != null) devScanCard.Width = w;
+            int y = 76;
+            gridDevices.SetBounds(4, y, w, devGridHeight);
+            y += devGridHeight + 2;
+            if (splitDevGrid != null) { splitDevGrid.SetBounds(4, y, w, 10); y += 12; }
+            if (devShareBar != null) { devShareBar.SetBounds(4, y, w, 48); y += 56; }
+            int bottomH = Math.Max(180, pnlDevices.ClientSize.Height - y - 8);
+            int sharesW = 256;
+            if (lstShares != null) lstShares.SetBounds(4, y, sharesW, bottomH);
+            if (gridFiles != null) gridFiles.SetBounds(sharesW + 12, y, Math.Max(220, w - sharesW - 8), bottomH);
+            pnlDevices.ResumeLayout(true);
+        }
+
+        private void LayoutRouterSection()
+        {
+            if (pnlRouter == null || pnlRouterLockedBody == null) return;
+            pnlRouter.SuspendLayout();
+            int w = Math.Max(520, pnlRouter.ClientSize.Width - 12);
+            if (routerAuthCard != null) routerAuthCard.Width = w;
+            int lockedH = 262 + routerScriptHeight + 16;
+            pnlRouterLockedBody.SetBounds(4, 140, w, lockedH);
+            if (routerCfgCard != null) routerCfgCard.Width = w;
+            if (txtRouterScript != null) txtRouterScript.SetBounds(0, 262, w, routerScriptHeight);
+            if (splitRouterScript != null) splitRouterScript.SetBounds(0, 262 + routerScriptHeight + 2, w, 10);
+            pnlRouter.ResumeLayout(true);
+        }
+
+        private void LayoutAboutSection()
+        {
+            if (pnlAboutOverview == null || aboutChangelogCard == null) return;
+            pnlAboutOverview.SuspendLayout();
+            int w = Math.Max(520, pnlAboutOverview.ClientSize.Width - 12);
+            if (aboutInfoCard != null) aboutInfoCard.Width = w;
+            if (aboutUpdCard != null) aboutUpdCard.Width = w;
+            int y = 308;
+            aboutChangelogCard.SetBounds(4, y, w, aboutChangelogHeight);
+            if (txtChangelog != null) txtChangelog.SetBounds(20, 44, Math.Max(200, w - 40), Math.Max(70, aboutChangelogHeight - 62));
+            y += aboutChangelogHeight + 2;
+            if (splitAboutChangelog != null) splitAboutChangelog.SetBounds(4, y, w, 10);
+            pnlAboutOverview.ResumeLayout(true);
+        }
+
+        private void ApplyNetMapExpandedLayout()
+        {
+            netMapHeight = netMapExpanded ? 496 : 256;
+            LayoutNetworkSettings();
+        }
+
+        private void ApplyTopoExpandedLayout()
+        {
+            topoMapHeight = topoExpanded ? 496 : 248;
+            LayoutTopologySection();
         }
 
         private void SwitchAboutTab(string tab)
@@ -2332,6 +2611,8 @@ __HOSTS_INIT__
             if (pnlNetSettingsBody != null) pnlNetSettingsBody.Visible = activeNetworkTab == "settings";
             if (pnlTopology != null) pnlTopology.Visible = activeNetworkTab == "topology";
             UpdateNetworkTabStyles();
+            if (activeNetworkTab == "topology") LayoutTopologySection();
+            else LayoutNetworkSettings();
             RefreshTopology();
         }
 
@@ -2377,6 +2658,17 @@ __HOSTS_INIT__
             topBar.BackColor = cChrome;
             pageHeader.BackColor = cCanvas;
             contentHost.BackColor = cCanvas;
+            if (netTabBar != null) netTabBar.BackColor = cCanvas;
+            if (netTabHost != null) netTabHost.BackColor = cCanvas;
+            if (aboutTabBar != null) aboutTabBar.BackColor = cCanvas;
+            if (aboutTabHost != null) aboutTabHost.BackColor = cCanvas;
+            if (pnlNetSettingsBody != null) pnlNetSettingsBody.BackColor = cCanvas;
+            if (pnlTopology != null) pnlTopology.BackColor = cCanvas;
+            if (pnlAboutOverview != null) pnlAboutOverview.BackColor = cCanvas;
+            if (pnlGuide != null) pnlGuide.BackColor = cCanvas;
+            if (pnlDevices != null) pnlDevices.BackColor = cCanvas;
+            if (pnlRouter != null) pnlRouter.BackColor = cCanvas;
+            foreach (Panel sp in vSplitters) if (sp != null) sp.Invalidate();
             lstProfiles.BackColor = cInput;
             lstProfiles.ForeColor = cText;
 
@@ -2711,8 +3003,8 @@ __HOSTS_INIT__
             if (lblTopoZoomHint != null) lblTopoZoomHint.Text = zoomHintTxt;
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Removed 4 quick network templates, unified zoom slider background with app theme, renamed Updates to About with short overview and Guide moved inside, added profile renaming, added diagram expand controls, and added hover tooltips.\r\nv1.0.18 — Excel-style zoom slider, Ctrl+Scroll zoom, Space+Drag pan, Phone device detection, sorting by distance/type, selection highlight outline, top PC/Printer/Phone legend, type-aware context menu, and improved update checks.\r\nv1.0.17 — Merged Network and Topology & Subnet into tabs, added Zoom In/Out for device diagrams, and added progress bars for scanning and update downloads.\r\nv1.0.16 — Added approximate router distance estimates and live Ping controls on the Topology & Subnet view."
-                : "v" + AppVersion + " — Прибрано 4 швидкі шаблони мережі, фон бігунка масштабу узгоджено зі стилем програми, розділ «Оновлення та EXE» перейменовано на «Про програму» (з коротким описом і вбудованою «Інструкцією», прибрано блок Portable Windows), додано перейменування профілів, збільшення вікна схем та спливаючі підказки.\r\nv1.0.18 — Бігунок масштабу (як у Excel), Ctrl+колесо та Space+миша (як у Photoshop), відображення телефонів (Phone), сортування за відстанню/типом, обводка вибраного пристрою, легенда PC/Printer/Phone, оновлене контекстне меню за типом та покращена перевірка оновлень.\r\nv1.0.17 — Об’єднано «Мережа» і «Топологія і підмережа» закладками, додано масштабування (zoom) для схем пристроїв і прогрес-бари для сканування та завантаження оновлень.\r\nv1.0.16 — Додано приблизну відстань пристроїв від роутера та функцію Ping у розділі «Топологія і підмережа».";
+                ? "v" + AppVersion + " — Fixed overlapping tab bar in Network section by isolating tab hosts, added draggable vertical resize splitters across internal panels/tables/logs/scripts, and eliminated DPI/resize UI overlaps.\r\nv1.0.19 — Removed 4 quick network templates, unified zoom slider background with app theme, renamed Updates to About with short overview and Guide moved inside, added profile renaming, added diagram expand controls, and added hover tooltips.\r\nv1.0.18 — Excel-style zoom slider, Ctrl+Scroll zoom, Space+Drag pan, Phone device detection, sorting by distance/type, selection highlight outline, top PC/Printer/Phone legend, type-aware context menu, and improved update checks.\r\nv1.0.17 — Merged Network and Topology & Subnet into tabs, added Zoom In/Out for device diagrams, and added progress bars for scanning and update downloads.\r\nv1.0.16 — Added approximate router distance estimates and live Ping controls on the Topology & Subnet view."
+                : "v" + AppVersion + " — Виправлено перекриття вкладок у розділі «Мережа» (ізольовані контейнери вкладок), додано вертикальну зміну розміру внутрішніх вікон (розділювачі ↕) та усунуто накладання елементів на різних розмірах і DPI.\r\nv1.0.19 — Прибрано 4 швидкі шаблони мережі, фон бігунка масштабу узгоджено зі стилем програми, розділ «Оновлення та EXE» перейменовано на «Про програму» (з коротким описом і вбудованою «Інструкцією», прибрано блок Portable Windows), додано перейменування профілів, збільшення вікна схем та спливаючі підказки.\r\nv1.0.18 — Бігунок масштабу (як у Excel), Ctrl+колесо та Space+миша (як у Photoshop), відображення телефонів (Phone), сортування за відстанню/типом, обводка вибраного пристрою, легенда PC/Printer/Phone, оновлене контекстне меню за типом та покращена перевірка оновлень.\r\nv1.0.17 — Об’єднано «Мережа» і «Топологія і підмережа» закладками, додано масштабування (zoom) для схем пристроїв і прогрес-бари для сканування та завантаження оновлень.\r\nv1.0.16 — Додано приблизну відстань пристроїв від роутера та функцію Ping у розділі «Топологія і підмережа».";
 
             ApplyTooltips();
             RefreshHeaderMeta();
@@ -2800,6 +3092,9 @@ __HOSTS_INIT__
 
             appTip.SetToolTip(btnCheckUpdates, isEn ? "Check for a newer version of Network Master" : "Перевірити наявність нової версії програми");
             appTip.SetToolTip(btnUpdateApp, isEn ? "Download and launch the updated version" : "Завантажити та запустити нову версію");
+
+            string spTip = isEn ? "Drag vertically to resize panel" : "Потягніть угору/вниз, щоб змінити висоту";
+            foreach (Panel sp in vSplitters) if (sp != null) appTip.SetToolTip(sp, spTip);
         }
 
         private void RefreshHeaderMeta()
