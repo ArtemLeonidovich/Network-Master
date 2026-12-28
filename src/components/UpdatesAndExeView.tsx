@@ -49,6 +49,11 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
   const t = UI_TEXT[lang];
   const [updateState, setUpdateState] = useState<UpdateState>({ status: 'idle' });
   const [downloadingExe, setDownloadingExe] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<{
+    percent: number | null;
+    loadedBytes: number;
+    totalBytes: number;
+  } | null>(null);
   const [exeNotice, setExeNotice] = useState<{ kind: 'success' | 'info'; text: string } | null>(null);
   const [autoCheck, setAutoCheck] = useState<boolean>(() => {
     try {
@@ -136,45 +141,81 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
     return EXE_DOWNLOAD_FILENAME;
   };
 
+  const formatBytes = (bytes: number): string => {
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  };
+
+  const streamToBlobDownload = async (url: string, fallbackName: string, expectedSize?: number) => {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const contentLen = parseInt(res.headers.get('Content-Length') || '', 10);
+    const total = Number.isFinite(contentLen) && contentLen > 0 ? contentLen : expectedSize || 0;
+    const relVer = (res.headers.get('X-Release-Version') || '').trim().replace(/^v/i, '');
+    const finalName = /^\d+\.\d+\.\d+$/.test(relVer)
+      ? resolveExeDownloadName(relVer)
+      : fallbackName;
+
+    setDownloadProgress({ percent: total > 0 ? 0 : null, loadedBytes: 0, totalBytes: total });
+
+    let blob: Blob;
+    if (res.body && typeof res.body.getReader === 'function') {
+      const reader = res.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let loaded = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          chunks.push(value);
+          loaded += value.byteLength;
+          setDownloadProgress({
+            percent: total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : null,
+            loadedBytes: loaded,
+            totalBytes: total,
+          });
+        }
+      }
+      blob = new Blob(chunks as BlobPart[], { type: 'application/octet-stream' });
+    } else {
+      blob = await res.blob();
+      setDownloadProgress({ percent: 100, loadedBytes: blob.size, totalBytes: blob.size });
+    }
+
+    const objUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objUrl;
+    link.download = finalName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(objUrl);
+    return finalName;
+  };
+
   const triggerAssetDownload = async (asset: ReleaseAsset, versionOverride?: string) => {
     const cleanVer = (versionOverride || APP_VERSION).replace(/^v/i, '').trim();
     const downloadName = resolveExeDownloadName(cleanVer);
     const proxyUrl = `/api/download-exe?version=${encodeURIComponent(cleanVer)}`;
     try {
-      const checkRes = await fetch(proxyUrl, { method: 'HEAD' });
-      if (checkRes.ok) {
+      try {
+        return await streamToBlobDownload(proxyUrl, downloadName, asset.size);
+      } catch {
+        // fall through to direct fetch
+      }
+      try {
+        return await streamToBlobDownload(asset.browser_download_url, downloadName, asset.size);
+      } catch {
         const link = document.createElement('a');
-        link.href = proxyUrl;
+        link.href = asset.browser_download_url;
         link.download = downloadName;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
         return downloadName;
       }
-    } catch {
-      // fall through to direct fetch
-    }
-    try {
-      const res = await fetch(asset.browser_download_url);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = downloadName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-      return downloadName;
-    } catch {
-      const link = document.createElement('a');
-      link.href = asset.browser_download_url;
-      link.download = downloadName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      return downloadName;
+    } finally {
+      setTimeout(() => setDownloadProgress(null), 900);
     }
   };
 
@@ -259,15 +300,45 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
         </div>
 
         <div className="p-6 space-y-4">
-          <button
-            type="button"
-            onClick={handleDownloadExe}
-            disabled={downloadingExe}
-            className="steam-btn-green inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold rounded-lg transition-all disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
-          >
-            <Download className="w-4 h-4" />
-            {downloadingExe ? t.searchingExe : t.downloadExeBtn(EXE_DOWNLOAD_FILENAME)}
-          </button>
+          <div className="space-y-2 max-w-md">
+            <button
+              type="button"
+              onClick={handleDownloadExe}
+              disabled={downloadingExe}
+              className="steam-btn-green inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold rounded-lg transition-all disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+            >
+              <Download className="w-4 h-4" />
+              {downloadingExe ? t.searchingExe : t.downloadExeBtn(EXE_DOWNLOAD_FILENAME)}
+            </button>
+
+            {downloadingExe && downloadProgress && (
+              <div className="space-y-1">
+                <div className="h-2 w-full rounded-full bg-[#DCE5EE] dark:bg-[#101822] overflow-hidden border border-[#C5D2DF]/60 dark:border-[#3A5A75]/60">
+                  <div
+                    className={`h-full bg-[#5C7E10] dark:bg-[#A4D007] transition-all duration-150 ${
+                      downloadProgress.percent === null ? 'animate-pulse w-2/3' : ''
+                    }`}
+                    style={
+                      downloadProgress.percent !== null
+                        ? { width: `${downloadProgress.percent}%` }
+                        : undefined
+                    }
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#4F6070] dark:text-[#B8C7D4]">
+                  <span>
+                    {downloadProgress.percent !== null ? `${downloadProgress.percent}%` : '…'}
+                  </span>
+                  <span>
+                    {formatBytes(downloadProgress.loadedBytes)}
+                    {downloadProgress.totalBytes > 0
+                      ? ` / ${formatBytes(downloadProgress.totalBytes)}`
+                      : ''}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
 
           {exeNotice && (
             <div
@@ -381,6 +452,33 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
                   {downloadingExe ? t.updatingProgram : t.updateNow(updateState.version)}
                 </button>
               </div>
+              {downloadingExe && downloadProgress && (
+                <div className="space-y-1">
+                  <div className="h-2 w-full rounded-full bg-white/70 dark:bg-[#101822] overflow-hidden border border-[#8AC4EA]/70 dark:border-[#3A5A75]">
+                    <div
+                      className={`h-full bg-[#5C7E10] dark:bg-[#A4D007] transition-all duration-150 ${
+                        downloadProgress.percent === null ? 'animate-pulse w-2/3' : ''
+                      }`}
+                      style={
+                        downloadProgress.percent !== null
+                          ? { width: `${downloadProgress.percent}%` }
+                          : undefined
+                      }
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#4F6070] dark:text-[#C7D5E0]">
+                    <span>
+                      {downloadProgress.percent !== null ? `${downloadProgress.percent}%` : '…'}
+                    </span>
+                    <span>
+                      {formatBytes(downloadProgress.loadedBytes)}
+                      {downloadProgress.totalBytes > 0
+                        ? ` / ${formatBytes(downloadProgress.totalBytes)}`
+                        : ''}
+                    </span>
+                  </div>
+                </div>
+              )}
               {updateState.notes && (
                 <p className="text-xs whitespace-pre-wrap text-[#4F6070] dark:text-[#C7D5E0] leading-relaxed">
                   {updateState.notes}

@@ -335,6 +335,11 @@ export function DevicesAndSharesView({
                       {isEn ? 'Detect' : 'Авто'}
                     </button>
                   </div>
+                  {detecting && (
+                    <div className="h-1.5 w-full rounded-full bg-[#DCE5EE] dark:bg-[#101822] overflow-hidden">
+                      <div className="h-full w-2/3 rounded-full bg-[#1A9FFF] dark:bg-[#66C0F4] animate-pulse" />
+                    </div>
+                  )}
                   {detectNotice && (
                     <p className="text-[11px] text-[#4F6070] dark:text-[#8FA3B5] leading-snug">
                       {detectNotice}

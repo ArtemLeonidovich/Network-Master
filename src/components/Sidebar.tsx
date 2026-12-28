@@ -10,7 +10,6 @@ import {
   Printer,
   Radar,
   Router,
-  Share2,
   Trash2,
   Upload,
   X,
@@ -41,7 +40,6 @@ const NAV_ICONS: Array<{ id: NavSection; icon: typeof Network }> = [
   { id: 'devices', icon: Radar },
   { id: 'router', icon: Router },
   { id: 'script', icon: FileCode2 },
-  { id: 'topology', icon: Share2 },
   { id: 'guide', icon: BookOpen },
   { id: 'updates', icon: Package },
 ];

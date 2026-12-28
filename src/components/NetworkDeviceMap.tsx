@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, ExternalLink, FolderOpen, Printer, Radar } from 'lucide-react';
+import { Copy, ExternalLink, FolderOpen, Printer, Radar, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import { Lang } from '../i18n';
 import { NetworkConfig, NetworkPrinter } from '../types';
 import {
@@ -46,6 +46,8 @@ export function NetworkDeviceMap({
 }: NetworkDeviceMapProps) {
   const isEn = lang === 'en';
   const menuRef = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
+  const clampZoom = (v: number) => Math.round(Math.min(2, Math.max(0.5, v)) * 10) / 10;
   const [menuState, setMenuState] = useState<{
     x: number;
     y: number;
@@ -246,19 +248,76 @@ export function NetworkDeviceMap({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenDevices}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white hover:bg-[#DCE8F2] dark:bg-[#1F3448] dark:hover:bg-[#2A475E] border border-[#C5D2DF] dark:border-[#3A5A75] text-[#1A75B8] dark:text-[#66C0F4] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Radar className="w-3.5 h-3.5" />
-          {isEn ? 'Scan all devices' : 'Сканувати пристрої'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div
+            role="group"
+            aria-label={isEn ? 'Diagram zoom' : 'Масштаб схеми'}
+            className="inline-flex items-center rounded-lg bg-white dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75] overflow-hidden"
+          >
+            <button
+              type="button"
+              onClick={() => setZoom((z) => clampZoom(z - 0.1))}
+              disabled={zoom <= 0.5}
+              title={isEn ? 'Zoom out' : 'Зменшити'}
+              aria-label={isEn ? 'Zoom out' : 'Зменшити'}
+              className="p-1.5 text-[#4F6070] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] disabled:opacity-40 transition-colors cursor-pointer"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <span className="px-2 text-[11px] font-mono tabular-nums text-[#171A21] dark:text-white min-w-[44px] text-center select-none">
+              {Math.round(zoom * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => setZoom((z) => clampZoom(z + 0.1))}
+              disabled={zoom >= 2}
+              title={isEn ? 'Zoom in' : 'Збільшити'}
+              aria-label={isEn ? 'Zoom in' : 'Збільшити'}
+              className="p-1.5 text-[#4F6070] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] disabled:opacity-40 transition-colors cursor-pointer"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+            {zoom !== 1 && (
+              <button
+                type="button"
+                onClick={() => setZoom(1)}
+                title={isEn ? 'Reset zoom' : 'Скинути масштаб'}
+                aria-label={isEn ? 'Reset zoom' : 'Скинути масштаб'}
+                className="p-1.5 border-l border-[#C5D2DF] dark:border-[#3A5A75] text-[#1A75B8] dark:text-[#66C0F4] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenDevices}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white hover:bg-[#DCE8F2] dark:bg-[#1F3448] dark:hover:bg-[#2A475E] border border-[#C5D2DF] dark:border-[#3A5A75] text-[#1A75B8] dark:text-[#66C0F4] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Radar className="w-3.5 h-3.5" />
+            {isEn ? 'Scan all devices' : 'Сканувати пристрої'}
+          </button>
+        </div>
       </div>
 
       {/* Topology Diagram Canvas (matches screenshot style in Dark mode) */}
-      <div className="px-4 py-7 sm:px-8 overflow-x-auto bg-[#F4F7FA] dark:bg-[#101822]">
-        <div className="min-w-[540px] max-w-[920px] mx-auto flex flex-col items-center">
+      <div
+        className="px-4 py-7 sm:px-8 overflow-auto bg-[#F4F7FA] dark:bg-[#101822]"
+        onWheel={(e) => {
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            setZoom((z) => clampZoom(z + (e.deltaY < 0 ? 0.1 : -0.1)));
+          }
+        }}
+      >
+        <div
+          className="min-w-[540px] max-w-[920px] mx-auto flex flex-col items-center transition-transform duration-150"
+          style={{
+            transform: `scale(${zoom})`,
+            transformOrigin: 'top center',
+          }}
+        >
           {/* Top row: Router / Gateway + optional horizontal link to DNS */}
           <div className="relative flex items-center justify-center w-full">
             <button

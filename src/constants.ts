@@ -1,5 +1,5 @@
 export const APP_NAME = 'Network Master';
-export const APP_VERSION = '1.0.16';
+export const APP_VERSION = '1.0.17';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,24 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.17',
+    date: '2026-12-28',
+    changes: {
+      uk: [
+        'Об’єднано пункти меню «Мережа» і «Топологія і підмережа» в один розділ із вкладками («Параметри мережі» та «Топологія і підмережа»).',
+        'Додано наближення та віддалення (Zoom In / Zoom Out, скидання 1:1 та Ctrl+коліщатко) для схем розташування пристроїв у веб- та десктопній версіях.',
+        'Додано компактні індикатори прогресу (progress bar) під кнопками сканування мереж, пристроїв і масового пінгу.',
+        'Додано індикатор прогресу завантаження під час скачування EXE та оновлення програми.',
+      ],
+      en: [
+        'Merged the Network and Topology & Subnet menu items into a single section with tabs (Network Settings and Topology & Subnet).',
+        'Added Zoom In / Zoom Out controls (plus 1:1 reset and Ctrl+Wheel) for device layout diagrams in both web and desktop versions.',
+        'Added compact progress bars right beneath the network/device scan and bulk ping buttons.',
+        'Added download progress bars when downloading the EXE or updating the program.',
+      ],
+    },
+  },
   {
     version: '1.0.16',
     date: '2026-12-28',

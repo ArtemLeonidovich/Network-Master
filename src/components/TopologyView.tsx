@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, Check, Copy, Loader2, Radar, Terminal, Wifi } from 'lucide-react';
+import { Activity, Check, Copy, Loader2, Radar, RotateCcw, Terminal, Wifi, ZoomIn, ZoomOut } from 'lucide-react';
 import { Lang, UI_TEXT } from '../i18n';
 import { NetworkConfig, NetworkPrinter, TargetOS } from '../types';
 import {
@@ -58,6 +58,9 @@ export function TopologyView({
   const [pingResults, setPingResults] = useState<Record<string, PingProbeResult>>({});
   const [pingingIps, setPingingIps] = useState<Record<string, boolean>>({});
   const [pingingAll, setPingingAll] = useState(false);
+  const [pingProgress, setPingProgress] = useState<{ done: number; total: number } | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const clampZoom = (v: number) => Math.round(Math.min(2, Math.max(0.5, v)) * 10) / 10;
   const [customTargets, setCustomTargets] = useState<string[]>([]);
 
   // Seed RTT from already-scanned LAN devices (without overriding live ping results)
@@ -245,13 +248,17 @@ export function TopologyView({
       .filter((ip, idx, arr) => Boolean(ip) && arr.indexOf(ip) === idx);
     if (!targets.length || pingingAll) return;
     setPingingAll(true);
+    setPingProgress({ done: 0, total: targets.length });
     const busyMap: Record<string, boolean> = {};
     for (const ip of targets) busyMap[ip] = true;
     setPingingIps((prev) => ({ ...prev, ...busyMap }));
 
+    let doneCount = 0;
     await Promise.all(
       targets.map(async (ip) => {
         const res = await probeDeviceHttp(ip, 1800);
+        doneCount += 1;
+        setPingProgress({ done: doneCount, total: targets.length });
         setPingResults((prev) => ({ ...prev, [ip]: res }));
         setPingingIps((prev) => {
           const next = { ...prev };
@@ -261,6 +268,7 @@ export function TopologyView({
       })
     );
     setPingingAll(false);
+    setTimeout(() => setPingProgress(null), 900);
   };
 
   const handleManualPing = async (e: React.FormEvent) => {
@@ -307,32 +315,101 @@ export function TopologyView({
                 : `Click any device to ping · approximate distance (≈) estimated from RTT latency (${shownSvgEndpoints.length})`}
             </p>
           </div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            {network.ipMode === 'static' && network.subnetMask && (
-              <span className="text-xs font-mono tabular-nums text-[#5B6E7F] dark:text-[#8F98A0]">
-                {t.maskLabel}: {network.subnetMask}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={pingAllDevices}
-              disabled={pingingAll || pingableCount === 0}
-              className="steam-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md disabled:opacity-50 whitespace-nowrap"
-            >
-              {pingingAll ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Activity className="w-3.5 h-3.5" />
+          <div className="flex flex-col items-end gap-1.5 shrink-0">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              {network.ipMode === 'static' && network.subnetMask && (
+                <span className="text-xs font-mono tabular-nums text-[#5B6E7F] dark:text-[#8F98A0]">
+                  {t.maskLabel}: {network.subnetMask}
+                </span>
               )}
-              {isUk ? 'Пінг усіх' : 'Ping all'}
-            </button>
+              <div
+                role="group"
+                aria-label={isUk ? 'Масштаб схеми' : 'Diagram zoom'}
+                className="inline-flex items-center rounded-md bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75] overflow-hidden"
+              >
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => clampZoom(z - 0.1))}
+                  disabled={zoom <= 0.5}
+                  title={isUk ? 'Зменшити' : 'Zoom out'}
+                  aria-label={isUk ? 'Зменшити' : 'Zoom out'}
+                  className="p-1.5 text-[#4F6070] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] disabled:opacity-40 transition-colors cursor-pointer"
+                >
+                  <ZoomOut className="w-3.5 h-3.5" />
+                </button>
+                <span className="px-2 text-[11px] font-mono tabular-nums text-[#171A21] dark:text-white min-w-[44px] text-center select-none">
+                  {Math.round(zoom * 100)}%
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => clampZoom(z + 0.1))}
+                  disabled={zoom >= 2}
+                  title={isUk ? 'Збільшити' : 'Zoom in'}
+                  aria-label={isUk ? 'Збільшити' : 'Zoom in'}
+                  className="p-1.5 text-[#4F6070] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] disabled:opacity-40 transition-colors cursor-pointer"
+                >
+                  <ZoomIn className="w-3.5 h-3.5" />
+                </button>
+                {zoom !== 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setZoom(1)}
+                    title={isUk ? 'Скинути масштаб' : 'Reset zoom'}
+                    aria-label={isUk ? 'Скинути масштаб' : 'Reset zoom'}
+                    className="p-1.5 border-l border-[#C5D2DF] dark:border-[#3A5A75] text-[#1A75B8] dark:text-[#66C0F4] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={pingAllDevices}
+                disabled={pingingAll || pingableCount === 0}
+                className="steam-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md disabled:opacity-50 whitespace-nowrap"
+              >
+                {pingingAll ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Activity className="w-3.5 h-3.5" />
+                )}
+                {isUk ? 'Пінг усіх' : 'Ping all'}
+              </button>
+            </div>
+            {pingProgress && (
+              <div className="w-full max-w-[210px] space-y-0.5">
+                <div className="h-1.5 w-full rounded-full bg-[#DCE5EE] dark:bg-[#101822] overflow-hidden">
+                  <div
+                    className="h-full bg-[#1A9FFF] dark:bg-[#66C0F4] transition-all duration-150"
+                    style={{
+                      width: `${Math.round((pingProgress.done / Math.max(1, pingProgress.total)) * 100)}%`,
+                    }}
+                  />
+                </div>
+                <div className="text-[10px] font-mono tabular-nums text-right text-[#5B6E7F] dark:text-[#8F98A0]">
+                  {pingProgress.done}/{pingProgress.total} ({Math.round((pingProgress.done / Math.max(1, pingProgress.total)) * 100)}%)
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="p-6 overflow-x-auto">
+        <div
+          className="p-6 overflow-auto"
+          onWheel={(e) => {
+            if (e.ctrlKey || e.metaKey) {
+              e.preventDefault();
+              setZoom((z) => clampZoom(z + (e.deltaY < 0 ? 0.1 : -0.1)));
+            }
+          }}
+        >
           <svg
             viewBox={`0 0 ${svgWidth} 330`}
-            className="w-full min-w-[680px] h-auto"
+            className="h-auto mx-auto transition-all duration-150"
+            style={{
+              width: `${Math.round(zoom * 100)}%`,
+              minWidth: `${Math.round(680 * zoom)}px`,
+            }}
             role="img"
             aria-label={t.topologyTitle}
           >

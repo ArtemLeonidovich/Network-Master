@@ -255,15 +255,22 @@ export function NetworkView({
             <p className="mt-0.5 text-xs text-[#5B6E7F] dark:text-[#8F98A0]">{t.ipv4Hint}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => void handleAutoDetect()}
-              disabled={detecting}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#1A9FFF]/60 text-[#1A75B8] dark:text-[#66C0F4] hover:bg-[#E1F1FC] dark:hover:bg-[#171A21]/60 transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Radar className={`w-3.5 h-3.5 ${detecting ? 'animate-pulse' : ''}`} />
-              {detecting ? t.autoDetecting : t.autoDetectBtn}
-            </button>
+            <div className="flex flex-col gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => void handleAutoDetect()}
+                disabled={detecting}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-[#1A9FFF]/60 text-[#1A75B8] dark:text-[#66C0F4] hover:bg-[#E1F1FC] dark:hover:bg-[#171A21]/60 transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Radar className={`w-3.5 h-3.5 ${detecting ? 'animate-pulse' : ''}`} />
+                {detecting ? t.autoDetecting : t.autoDetectBtn}
+              </button>
+              {detecting && (
+                <div className="h-1.5 w-full rounded-full bg-[#DCE5EE] dark:bg-[#101822] overflow-hidden">
+                  <div className="h-full w-2/3 rounded-full bg-[#1A9FFF] dark:bg-[#66C0F4] animate-pulse" />
+                </div>
+              )}
+            </div>
 
             <div
               role="group"

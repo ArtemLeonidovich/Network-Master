@@ -65,6 +65,7 @@ function readJson<T>(key: string, fallback: T): T {
 
 export default function App() {
   const [section, setSection] = useState<NavSection>('network');
+  const [networkTab, setNetworkTab] = useState<'settings' | 'topology'>('settings');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [lang, setLang] = useState<Lang>(() => {
@@ -456,57 +457,102 @@ export default function App() {
           </div>
 
           {section === 'network' && (
-            <NetworkView
-              lang={lang}
-              config={network}
-              printers={printers}
-              lanDevices={lanDevices}
-              targetOS={targetOS}
-              issues={issues}
-              onChange={setNetwork}
-              onOpenDevices={() => {
-                void (async () => {
-                  const detected = await detectLocalNetworkPrefix();
-                  if (detected) {
-                    setNetwork((prev) => ({
-                      ...prev,
-                      ipMode: 'static',
-                      ipAddress: detected.ip,
-                      subnetMask: detected.subnetMask,
-                      gateway: detected.gatewayGuess,
-                      options: { ...prev.options, autoDetectNetwork: true },
-                    }));
+            <div className="space-y-6">
+              <div
+                role="tablist"
+                aria-label={t.nav.network}
+                className="inline-flex p-1 rounded-lg bg-[#DCE5EE] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75]/70"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={networkTab === 'settings'}
+                  onClick={() => setNetworkTab('settings')}
+                  className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    networkTab === 'settings'
+                      ? 'bg-white dark:bg-[#2A475E] text-[#171A21] dark:text-white shadow-sm'
+                      : 'text-[#4F6070] dark:text-[#B8C7D4] hover:text-[#171A21] dark:hover:text-white'
+                  }`}
+                >
+                  {lang === 'uk' ? 'Параметри мережі' : 'Network Settings'}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={networkTab === 'topology'}
+                  onClick={() => setNetworkTab('topology')}
+                  className={`px-4 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    networkTab === 'topology'
+                      ? 'bg-white dark:bg-[#2A475E] text-[#171A21] dark:text-white shadow-sm'
+                      : 'text-[#4F6070] dark:text-[#B8C7D4] hover:text-[#171A21] dark:hover:text-white'
+                  }`}
+                >
+                  {t.nav.topology}
+                </button>
+              </div>
+
+              {networkTab === 'settings' ? (
+                <NetworkView
+                  lang={lang}
+                  config={network}
+                  printers={printers}
+                  lanDevices={lanDevices}
+                  targetOS={targetOS}
+                  issues={issues}
+                  onChange={setNetwork}
+                  onOpenDevices={() => {
+                    void (async () => {
+                      const detected = await detectLocalNetworkPrefix();
+                      if (detected) {
+                        setNetwork((prev) => ({
+                          ...prev,
+                          ipMode: 'static',
+                          ipAddress: detected.ip,
+                          subnetMask: detected.subnetMask,
+                          gateway: detected.gatewayGuess,
+                          options: { ...prev.options, autoDetectNetwork: true },
+                        }));
+                        showToast(
+                          lang === 'en'
+                            ? `Detected connected network: ${detected.prefix}.0/24`
+                            : `Визначено підключену мережу: ${detected.prefix}.0/24`
+                        );
+                      }
+                    })();
+                    setDevicesSubTab('devices');
+                    setSection('devices');
+                  }}
+                  onBrowseShares={(ip) => {
+                    setSelectedShareHost(ip);
+                    setDevicesSubTab('shares');
+                    setSection('devices');
+                  }}
+                  onCopyIp={(ip) => {
+                    void navigator.clipboard.writeText(ip);
+                    showToast(lang === 'en' ? `Copied IP: ${ip}` : `IP скопійовано: ${ip}`);
+                  }}
+                  onAddPrinter={(p) => {
+                    setPrinters((prev) => {
+                      if (prev.some((x) => x.host === p.host && x.port === p.port)) return prev;
+                      return [...prev, p];
+                    });
                     showToast(
                       lang === 'en'
-                        ? `Detected connected network: ${detected.prefix}.0/24`
-                        : `Визначено підключену мережу: ${detected.prefix}.0/24`
+                        ? `Added printer "${p.name}"`
+                        : `Принтер «${p.name}» додано до списку`
                     );
-                  }
-                })();
-                setDevicesSubTab('devices');
-                setSection('devices');
-              }}
-              onBrowseShares={(ip) => {
-                setSelectedShareHost(ip);
-                setDevicesSubTab('shares');
-                setSection('devices');
-              }}
-              onCopyIp={(ip) => {
-                void navigator.clipboard.writeText(ip);
-                showToast(lang === 'en' ? `Copied IP: ${ip}` : `IP скопійовано: ${ip}`);
-              }}
-              onAddPrinter={(p) => {
-                setPrinters((prev) => {
-                  if (prev.some((x) => x.host === p.host && x.port === p.port)) return prev;
-                  return [...prev, p];
-                });
-                showToast(
-                  lang === 'en'
-                    ? `Added printer "${p.name}"`
-                    : `Принтер «${p.name}» додано до списку`
-                );
-              }}
-            />
+                  }}
+                />
+              ) : (
+                <TopologyView
+                  lang={lang}
+                  network={network}
+                  printers={printers}
+                  targetOS={targetOS}
+                  lanDevices={lanDevices}
+                />
+              )}
+            </div>
           )}
 
           {section === 'printers' && (
