@@ -11,6 +11,7 @@ import {
   Radar,
   RotateCcw,
   Smartphone,
+  Square,
   Terminal,
   Wifi,
   ZoomIn,
@@ -125,6 +126,14 @@ export function TopologyView({
   const [isExpanded, setIsExpanded] = useState(false);
   const clampZoom = (v: number) => Math.round(Math.min(2, Math.max(0.5, v)) * 20) / 20;
   const [customTargets, setCustomTargets] = useState<string[]>([]);
+  const [liveAllActive, setLiveAllActive] = useState(false);
+  const [liveIps, setLiveIps] = useState<Record<string, boolean>>({});
+  const [pingHistory, setPingHistory] = useState<Record<string, number[]>>({});
+  const [pingStats, setPingStats] = useState<Record<string, { sent: number; ok: number }>>({});
+  const liveAllRef = useRef(false);
+  const liveIpsRef = useRef<Record<string, boolean>>({});
+  const inFlightRef = useRef<Set<string>>(new Set());
+  const allNodesRef = useRef<TopologyNode[]>([]);
 
   useEffect(() => {
     const el = canvasRef.current;
@@ -395,55 +404,157 @@ export function TopologyView({
     [allNodes]
   );
 
-  const pingDevice = async (ip: string) => {
-    const clean = ip.trim();
-    if (!clean || pingingIps[clean]) return;
-    setPingingIps((prev) => ({ ...prev, [clean]: true }));
-    const res = await probeDeviceHttp(clean, 1800);
-    setPingResults((prev) => ({ ...prev, [clean]: res }));
-    setPingingIps((prev) => {
-      const next = { ...prev };
-      delete next[clean];
-      return next;
+  useEffect(() => {
+    allNodesRef.current = allNodes;
+  }, [allNodes]);
+
+  useEffect(() => {
+    liveAllRef.current = liveAllActive;
+  }, [liveAllActive]);
+
+  useEffect(() => {
+    liveIpsRef.current = liveIps;
+  }, [liveIps]);
+
+  const recordPingSample = (ip: string, res: PingProbeResult) => {
+    setPingResults((prev) => ({ ...prev, [ip]: res }));
+    setPingHistory((prev) => {
+      const sample = res.reachable && res.latencyMs !== null ? res.latencyMs : -1;
+      const list = [...(prev[ip] || []), sample].slice(-10);
+      return { ...prev, [ip]: list };
+    });
+    setPingStats((prev) => {
+      const cur = prev[ip] || { sent: 0, ok: 0 };
+      return {
+        ...prev,
+        [ip]: { sent: cur.sent + 1, ok: cur.ok + (res.reachable ? 1 : 0) },
+      };
     });
   };
 
-  const pingAllDevices = async () => {
-    const targets = allNodes
+  const pingDevice = async (ip: string, silent = false) => {
+    const clean = ip.trim();
+    if (!clean || inFlightRef.current.has(clean)) return;
+    inFlightRef.current.add(clean);
+    if (!silent) {
+      setPingingIps((prev) => ({ ...prev, [clean]: true }));
+    }
+    try {
+      const res = await probeDeviceHttp(clean, 1400);
+      recordPingSample(clean, res);
+    } finally {
+      inFlightRef.current.delete(clean);
+      if (!silent) {
+        setPingingIps((prev) => {
+          const next = { ...prev };
+          delete next[clean];
+          return next;
+        });
+      }
+    }
+  };
+
+  const pingAllDevices = async (silent = false) => {
+    const targets = allNodesRef.current
       .map((n) => n.ip)
       .filter((ip, idx, arr) => Boolean(ip) && arr.indexOf(ip) === idx);
-    if (!targets.length || pingingAll) return;
-    setPingingAll(true);
-    setPingProgress({ done: 0, total: targets.length });
-    const busyMap: Record<string, boolean> = {};
-    for (const ip of targets) busyMap[ip] = true;
-    setPingingIps((prev) => ({ ...prev, ...busyMap }));
+    if (!targets.length || (!silent && pingingAll)) return;
+    if (!silent) {
+      setPingingAll(true);
+      setPingProgress({ done: 0, total: targets.length });
+      const busyMap: Record<string, boolean> = {};
+      for (const ip of targets) busyMap[ip] = true;
+      setPingingIps((prev) => ({ ...prev, ...busyMap }));
+    }
 
     let doneCount = 0;
     await Promise.all(
       targets.map(async (ip) => {
-        const res = await probeDeviceHttp(ip, 1800);
-        doneCount += 1;
-        setPingProgress({ done: doneCount, total: targets.length });
-        setPingResults((prev) => ({ ...prev, [ip]: res }));
-        setPingingIps((prev) => {
-          const next = { ...prev };
-          delete next[ip];
-          return next;
-        });
+        if (inFlightRef.current.has(ip)) return;
+        inFlightRef.current.add(ip);
+        try {
+          const res = await probeDeviceHttp(ip, 1400);
+          recordPingSample(ip, res);
+        } finally {
+          inFlightRef.current.delete(ip);
+          doneCount += 1;
+          if (!silent) {
+            setPingProgress({ done: doneCount, total: targets.length });
+            setPingingIps((prev) => {
+              const next = { ...prev };
+              delete next[ip];
+              return next;
+            });
+          }
+        }
       })
     );
-    setPingingAll(false);
-    setTimeout(() => setPingProgress(null), 900);
+    if (!silent) {
+      setPingingAll(false);
+      setTimeout(() => setPingProgress(null), 900);
+    }
   };
+
+  const ensureCustomTarget = (clean: string) => {
+    if (!clean) return;
+    setCustomTargets((prev) => {
+      if (prev.includes(clean) || allNodesRef.current.some((n) => n.ip === clean)) return prev;
+      return [...prev, clean];
+    });
+  };
+
+  const toggleLiveIp = (ip: string) => {
+    const clean = ip.trim();
+    if (!clean) return;
+    ensureCustomTarget(clean);
+    setLiveIps((prev) => {
+      const next = { ...prev };
+      if (next[clean]) {
+        delete next[clean];
+      } else {
+        next[clean] = true;
+        void pingDevice(clean, true);
+      }
+      return next;
+    });
+  };
+
+  const toggleLiveAll = () => {
+    setLiveAllActive((prev) => {
+      const next = !prev;
+      if (next) {
+        void pingAllDevices(true);
+      }
+      return next;
+    });
+  };
+
+  const hasAnyLiveIp = Object.keys(liveIps).length > 0;
+
+  useEffect(() => {
+    if (!liveAllActive && !hasAnyLiveIp) return;
+    const timer = window.setInterval(() => {
+      const targets = new Set<string>();
+      if (liveAllRef.current) {
+        for (const n of allNodesRef.current) {
+          if (n.ip) targets.add(n.ip.trim());
+        }
+      }
+      for (const ip of Object.keys(liveIpsRef.current)) {
+        if (liveIpsRef.current[ip]) targets.add(ip.trim());
+      }
+      targets.forEach((ip) => {
+        if (ip) void pingDevice(ip, true);
+      });
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [liveAllActive, hasAnyLiveIp]);
 
   const handleManualPing = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = manualPingIp.trim();
     if (!clean) return;
-    if (!customTargets.includes(clean) && !allNodes.some((n) => n.ip === clean)) {
-      setCustomTargets((prev) => [...prev, clean]);
-    }
+    ensureCustomTarget(clean);
     await pingDevice(clean);
   };
 
@@ -514,12 +625,12 @@ export function TopologyView({
               </select>
               <button
                 type="button"
-                onClick={pingAllDevices}
+                onClick={() => void pingAllDevices(false)}
                 disabled={pingingAll || pingableCount === 0}
                 title={
                   isUk
-                    ? 'Перевірити доступність і затримку всіх пристроїв на схемі'
-                    : 'Check reachability and latency for all devices on the diagram'
+                    ? 'Одноразово перевірити доступність і затримку всіх пристроїв'
+                    : 'Run a one-shot ping for all devices on the diagram'
                 }
                 className="steam-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md disabled:opacity-50 whitespace-nowrap cursor-pointer"
               >
@@ -529,6 +640,37 @@ export function TopologyView({
                   <Activity className="w-3.5 h-3.5" />
                 )}
                 {isUk ? 'Пінг усіх' : 'Ping all'}
+              </button>
+              <button
+                type="button"
+                onClick={toggleLiveAll}
+                disabled={!liveAllActive && pingableCount === 0}
+                title={
+                  liveAllActive
+                    ? isUk
+                      ? 'Зупинити постійний динамічний Ping усіх пристроїв'
+                      : 'Stop continuous dynamic Ping for all devices'
+                    : isUk
+                      ? 'Запустити постійний динамічний Ping усіх пристроїв у реальному часі'
+                      : 'Start continuous dynamic real-time Ping for all devices'
+                }
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border whitespace-nowrap transition-colors disabled:opacity-50 cursor-pointer ${
+                  liveAllActive
+                    ? 'bg-rose-600 hover:bg-rose-700 border-rose-500 text-white'
+                    : 'bg-emerald-600/15 hover:bg-emerald-600/25 border-emerald-500/50 text-emerald-700 dark:text-emerald-300'
+                }`}
+              >
+                {liveAllActive ? (
+                  <>
+                    <Square className="w-3 h-3 fill-current" />
+                    {isUk ? 'Стоп (усі)' : 'Stop (all)'}
+                  </>
+                ) : (
+                  <>
+                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                    {isUk ? 'Динам. пінг усіх' : 'Live ping all'}
+                  </>
+                )}
               </button>
               <button
                 type="button"
@@ -1098,7 +1240,7 @@ export function TopologyView({
             </div>
           </div>
 
-          <form onSubmit={handleManualPing} className="flex items-center gap-2 shrink-0">
+          <form onSubmit={handleManualPing} className="flex flex-wrap items-center gap-2 shrink-0">
             <input
               type="text"
               value={manualPingIp}
@@ -1110,11 +1252,42 @@ export function TopologyView({
             <button
               type="submit"
               disabled={!manualPingIp.trim() || Boolean(pingingIps[manualPingIp.trim()])}
-              title={isUk ? 'Виконати Ping для вказаної IP-адреси' : 'Ping the entered IP address'}
+              title={isUk ? 'Одноразовий Ping для вказаної IP-адреси' : 'One-shot Ping for the entered IP address'}
               className="steam-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md disabled:opacity-50 whitespace-nowrap cursor-pointer"
             >
               <Radar className="w-3.5 h-3.5" />
               Ping
+            </button>
+            <button
+              type="button"
+              disabled={!manualPingIp.trim()}
+              onClick={() => toggleLiveIp(manualPingIp)}
+              title={
+                liveIps[manualPingIp.trim()]
+                  ? isUk
+                    ? 'Зупинити постійний динамічний Ping для вказаного IP'
+                    : 'Stop continuous dynamic Ping for the entered IP'
+                  : isUk
+                    ? 'Постійний динамічний Ping для вказаного IP у реальному часі'
+                    : 'Start continuous dynamic real-time Ping for the entered IP'
+              }
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border whitespace-nowrap transition-colors disabled:opacity-50 cursor-pointer ${
+                liveIps[manualPingIp.trim()]
+                  ? 'bg-rose-600 hover:bg-rose-700 border-rose-500 text-white'
+                  : 'bg-emerald-600/15 hover:bg-emerald-600/25 border-emerald-500/50 text-emerald-700 dark:text-emerald-300'
+              }`}
+            >
+              {liveIps[manualPingIp.trim()] ? (
+                <>
+                  <Square className="w-3 h-3 fill-current" />
+                  {isUk ? 'Стоп IP' : 'Stop IP'}
+                </>
+              ) : (
+                <>
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  {isUk ? 'Динам. IP' : 'Live IP'}
+                </>
+              )}
             </button>
           </form>
         </div>
@@ -1144,6 +1317,11 @@ export function TopologyView({
                 {sortedAllNodes.map((node) => {
                   const res = getLatencyForNode(node);
                   const isBusy = Boolean(node.ip && pingingIps[node.ip]);
+                  const isLive = Boolean(node.ip && (liveAllActive || liveIps[node.ip]));
+                  const isLiveIndividual = Boolean(node.ip && liveIps[node.ip]);
+                  const hist = node.ip ? pingHistory[node.ip] || [] : [];
+                  const stats = node.ip ? pingStats[node.ip] : undefined;
+                  const maxHist = Math.max(20, ...hist.filter((v) => v > 0));
                   const dist = estimateDistanceFromLatency(
                     res?.reachable ? res.latencyMs : null,
                     node.kind === 'router',
@@ -1154,7 +1332,9 @@ export function TopologyView({
                   return (
                     <tr
                       key={node.id}
-                      className="hover:bg-[#F4F7FA]/60 dark:hover:bg-[#171A21]/40 transition-colors"
+                      className={`hover:bg-[#F4F7FA]/60 dark:hover:bg-[#171A21]/40 transition-colors ${
+                        isLive ? 'bg-emerald-500/[0.04] dark:bg-emerald-400/[0.04]' : ''
+                      }`}
                     >
                       <td className="px-6 py-3 font-medium text-[#171A21] dark:text-white">
                         <div>{node.label}</div>
@@ -1166,11 +1346,49 @@ export function TopologyView({
                         {node.ip || '—'}
                       </td>
                       <td className="px-4 py-3 font-mono tabular-nums text-[#171A21] dark:text-white">
-                        {isBusy
-                          ? '…'
-                          : res?.reachable && res.latencyMs !== null
-                            ? `${res.latencyMs} ms`
-                            : '—'}
+                        <div className="flex items-center gap-2">
+                          <span>
+                            {isBusy
+                              ? '…'
+                              : res?.reachable && res.latencyMs !== null
+                                ? `${res.latencyMs} ms`
+                                : '—'}
+                          </span>
+                          {hist.length > 0 && (
+                            <span
+                              className="inline-flex items-end gap-[2px] h-4"
+                              title={
+                                isUk
+                                  ? `Останні ${hist.length} замірів`
+                                  : `Last ${hist.length} samples`
+                              }
+                            >
+                              {hist.map((v, i) => {
+                                const hPct = v < 0 ? 100 : Math.max(20, Math.round((v / maxHist) * 100));
+                                const col =
+                                  v < 0
+                                    ? 'bg-rose-500'
+                                    : v < 40
+                                      ? 'bg-emerald-500'
+                                      : v < 120
+                                        ? 'bg-amber-500'
+                                        : 'bg-rose-500';
+                                return (
+                                  <span
+                                    key={i}
+                                    className={`w-[3px] rounded-t-sm ${col}`}
+                                    style={{ height: `${hPct}%` }}
+                                  />
+                                );
+                              })}
+                            </span>
+                          )}
+                        </div>
+                        {stats && (
+                          <div className="text-[10px] text-[#5B6E7F] dark:text-[#8F98A0] mt-0.5">
+                            {stats.ok}/{stats.sent} ok
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3 font-mono tabular-nums">
                         <span
@@ -1195,6 +1413,21 @@ export function TopologyView({
                             <Loader2 className="w-3 h-3 animate-spin" />
                             {isUk ? 'Перевірка…' : 'Pinging…'}
                           </span>
+                        ) : isLive && res?.reachable ? (
+                          <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                            {isUk ? 'Live · Відповідає' : 'Live · Reachable'}
+                          </span>
+                        ) : isLive && res && !res.reachable ? (
+                          <span className="inline-flex items-center gap-1.5 text-rose-700 dark:text-rose-400 font-medium">
+                            <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                            {isUk ? 'Live · Таймаут' : 'Live · Timeout'}
+                          </span>
+                        ) : isLive ? (
+                          <span className="inline-flex items-center gap-1.5 text-[#1A75B8] dark:text-[#66C0F4] font-medium">
+                            <span className="w-2 h-2 rounded-full bg-[#1A9FFF] animate-pulse" />
+                            {isUk ? 'Live · Опитування…' : 'Live · Polling…'}
+                          </span>
                         ) : res?.reachable ? (
                           <span className="text-emerald-700 dark:text-emerald-400 font-medium">
                             {isUk ? 'Відповідає' : 'Reachable'}
@@ -1215,10 +1448,42 @@ export function TopologyView({
                             type="button"
                             disabled={!node.ip || isBusy}
                             onClick={() => node.ip && void pingDevice(node.ip)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-[#C7D5E0] hover:border-[#1A9FFF] hover:text-[#1A75B8] dark:hover:text-[#66C0F4] disabled:opacity-40 transition-colors"
+                            title={isUk ? 'Одноразовий Ping цього пристрою' : 'One-shot Ping for this device'}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-[#C7D5E0] hover:border-[#1A9FFF] hover:text-[#1A75B8] dark:hover:text-[#66C0F4] disabled:opacity-40 transition-colors cursor-pointer"
                           >
                             <Activity className="w-3 h-3" />
                             Ping
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!node.ip}
+                            onClick={() => node.ip && toggleLiveIp(node.ip)}
+                            title={
+                              isLiveIndividual
+                                ? isUk
+                                  ? 'Зупинити постійний Ping цього IP'
+                                  : 'Stop continuous Ping for this IP'
+                                : isUk
+                                  ? 'Запустити постійний динамічний Ping цього IP'
+                                  : 'Start continuous dynamic Ping for this IP'
+                            }
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border transition-colors disabled:opacity-40 cursor-pointer ${
+                              isLiveIndividual
+                                ? 'bg-rose-600 hover:bg-rose-700 border-rose-500 text-white'
+                                : 'border-emerald-500/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600/15'
+                            }`}
+                          >
+                            {isLiveIndividual ? (
+                              <>
+                                <Square className="w-2.5 h-2.5 fill-current" />
+                                {isUk ? 'Стоп' : 'Stop'}
+                              </>
+                            ) : (
+                              <>
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                Live
+                              </>
+                            )}
                           </button>
                           {pingCmd && (
                             <button
@@ -1226,7 +1491,7 @@ export function TopologyView({
                               onClick={() => void copyText(pingCmd, copyKey)}
                               title={pingCmd}
                               aria-label={pingCmd}
-                              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0] hover:bg-[#F4F7FA] dark:hover:bg-slate-800 transition-colors"
+                              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0] hover:bg-[#F4F7FA] dark:hover:bg-slate-800 transition-colors cursor-pointer"
                             >
                               {copiedKey === copyKey ? (
                                 <Check className="w-3 h-3 text-emerald-600" />

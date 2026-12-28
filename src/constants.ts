@@ -1,5 +1,5 @@
 export const APP_NAME = 'Network Master';
-export const APP_VERSION = '1.0.20';
+export const APP_VERSION = '1.0.21';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.21',
+    date: '2026-12-28',
+    changes: {
+      uk: [
+        'У вкладці «Топологія і підмережа» додано кнопки постійного динамічного Ping для окремого IP («Live IP» / «Стоп») та для всіх пристроїв одразу («Live усі» / «Стоп»).',
+        'У таблиці пристроїв додано відображення затримки (RTT) у реальному часі з міні-графіком останніх відгуків (у веб-версії), лічильником успішних пакетів (ok/всього) та індикацією активного Live Ping без мерехтіння.',
+        'У Windows-версії додано контекстне меню правою кнопкою миші на таблиці топології (Live Ping / Ping зараз / Копіювати IP) та дворядкову панель Ping без перекриття елементів.',
+      ],
+      en: [
+        'Added continuous dynamic Ping toggle buttons for individual IPs (Live IP / Stop) and for all devices (Live all / Stop) on the Topology & Subnet tab.',
+        'Enhanced the device table with real-time RTT updates, mini latency sparkline bars (web), live ok/sent counters, and flicker-free live status indicators.',
+        'Added a right-click context menu on the desktop topology table (Live Ping / Ping now / Copy IP) and reorganized the Ping toolbar onto two clean rows.',
+      ],
+    },
+  },
   {
     version: '1.0.20',
     date: '2026-12-28',

@@ -1156,11 +1156,18 @@ __HOSTS_INIT__
         private TopologyCanvas topoCanvas;
         private TextBox txtCalcIp, txtCalcMask, txtTopoPingIp;
         private Label lblCalcResult, lblTopoPingStatus, lblCalcTitle;
-        private Button btnTopoPingAll, btnTopoPingOne, btnFromProfRef;
+        private Button btnTopoPingAll, btnTopoLiveAll, btnTopoPingOne, btnTopoLiveOne, btnFromProfRef;
         private ProgressBar prgTopoPing;
         private DataGridView gridTopoDevices;
         private Dictionary<string, int> topoPingLatency = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private HashSet<string> topoPingFailed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, int> topoPingSent = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, int> topoPingOk = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private List<string> topoCustomIps = new List<string>();
+        private System.Windows.Forms.Timer topoLiveTimer;
+        private bool topoLiveAll = false;
+        private bool topoLiveTickBusy = false;
+        private HashSet<string> topoLiveIps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private string workstationDistance = "";
 
         // Guide controls
@@ -1222,6 +1229,15 @@ __HOSTS_INIT__
                 isSpacePanHeld = false;
                 if (netMapCanvas != null) { netMapCanvas.SpaceHeld = false; netMapCanvas.Cursor = Cursors.Default; }
                 if (topoCanvas != null) { topoCanvas.SpaceHeld = false; topoCanvas.Cursor = Cursors.Default; }
+            };
+            FormClosing += (s, e) =>
+            {
+                if (topoLiveTimer != null)
+                {
+                    topoLiveTimer.Stop();
+                    topoLiveTimer.Dispose();
+                    topoLiveTimer = null;
+                }
             };
 
             appTip = new ToolTip { AutoPopDelay = 8000, InitialDelay = 280, ReshowDelay = 120, ShowAlways = true };
@@ -2226,34 +2242,42 @@ __HOSTS_INIT__
             pnlTopology = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Visible = false };
             netTabHost.Controls.Add(pnlTopology);
 
-            // Ping, approximate distance, sorting & Excel-style zoom toolbar
-            CardPanel pingBar = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 62), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            btnTopoPingAll = new Button { Location = new Point(16, 11), Size = new Size(168, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Cursor = Cursors.Hand };
+            // Two-row Ping toolbar (zero overlap): Ping All / Live All / IP + Ping / Live IP / Sort / Expand + full-width status line
+            CardPanel pingBar = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 78), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            btnTopoPingAll = new Button { Location = new Point(16, 10), Size = new Size(108, 29), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnTopoPingAll.FlatAppearance.BorderSize = 0;
             btnTopoPingAll.Click += async (s, e) => await PingAllTopologyAsync();
-            prgTopoPing = new ProgressBar { Location = new Point(16, 45), Size = new Size(168, 6), Style = ProgressBarStyle.Continuous, Minimum = 0, Maximum = 100, Value = 0, Visible = false };
+            prgTopoPing = new ProgressBar { Location = new Point(16, 41), Size = new Size(108, 5), Style = ProgressBarStyle.Continuous, Minimum = 0, Maximum = 100, Value = 0, Visible = false };
 
-            txtTopoPingIp = MakeInput("", 198, 15, 130);
-            btnTopoPingOne = MakeMiniBtn("Ping IP", 336, 13, 76);
+            btnTopoLiveAll = new Button { Location = new Point(130, 10), Size = new Size(106, 29), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnTopoLiveAll.FlatAppearance.BorderSize = 1;
+            btnTopoLiveAll.Click += (s, e) => ToggleLivePingAll();
+
+            txtTopoPingIp = MakeInput("", 248, 12, 122);
+            txtTopoPingIp.TextChanged += (s, e) => UpdateLivePingButtons();
+            btnTopoPingOne = MakeMiniBtn("Ping IP", 376, 11, 68);
+            btnTopoPingOne.Height = 28;
             btnTopoPingOne.Click += async (s, e) => await PingSingleDeviceAsync(txtTopoPingIp.Text.Trim(), true);
 
-            lblTopoPingStatus = new Label { Location = new Point(422, 18), Size = new Size(216, 22), AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI", 8.1f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            btnTopoLiveOne = new Button { Location = new Point(450, 10), Size = new Size(88, 29), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnTopoLiveOne.FlatAppearance.BorderSize = 1;
+            btnTopoLiveOne.Click += (s, e) => ToggleLivePingIp(txtTopoPingIp.Text.Trim());
 
-            cmbTopoSort = new ComboBox { Location = new Point(648, 14), Size = new Size(184, 24), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.0f), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            cmbTopoSort = new ComboBox { Location = new Point(648, 12), Size = new Size(184, 24), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.0f), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             cmbTopoSort.Items.AddRange(new object[] { "За замовч.", "Відстань: ближче → далі", "Відстань: далі → ближче", "Тип: PC → Printer → Phone", "Тип: Printer → PC → Phone", "Тип: Phone → PC → Printer" });
             cmbTopoSort.SelectedIndex = 0;
             cmbTopoSort.SelectedIndexChanged += (s, e) => ApplySortSelection(cmbTopoSort.SelectedIndex);
 
-            btnTopoExpand = new Button { Text = "⤢", Location = new Point(840, 12), Size = new Size(28, 26), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnTopoExpand = new Button { Text = "⤢", Location = new Point(840, 11), Size = new Size(28, 26), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnTopoExpand.Click += (s, e) => { topoExpanded = !topoExpanded; ApplyTopoExpandedLayout(); };
 
-            pingBar.Controls.AddRange(new Control[] { btnTopoPingAll, prgTopoPing, txtTopoPingIp, btnTopoPingOne, lblTopoPingStatus, cmbTopoSort, btnTopoExpand });
-            pingBar.Resize += (s, e) =>
-            {
-                if (lblTopoPingStatus != null && cmbTopoSort != null)
-                    lblTopoPingStatus.Width = Math.Max(80, cmbTopoSort.Left - lblTopoPingStatus.Left - 10);
-            };
+            lblTopoPingStatus = new Label { Location = new Point(16, 51), Size = new Size(852, 20), AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI", 8.1f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+
+            pingBar.Controls.AddRange(new Control[] { btnTopoPingAll, prgTopoPing, btnTopoLiveAll, txtTopoPingIp, btnTopoPingOne, btnTopoLiveOne, lblTopoPingStatus, cmbTopoSort, btnTopoExpand });
             pnlTopology.Controls.Add(pingBar);
+
+            topoLiveTimer = new System.Windows.Forms.Timer { Interval = 1500 };
+            topoLiveTimer.Tick += async (s, e) => await RunLivePingTickAsync();
 
             topoScroll = new Panel { Location = new Point(4, 72), Size = new Size(884, topoMapHeight), AutoScroll = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             topoCanvas = new TopologyCanvas { Location = Point.Empty, Size = new Size(866, topoMapHeight - 2) };
@@ -2318,6 +2342,27 @@ __HOSTS_INIT__
                 if (e.RowIndex < 0) return;
                 string rip = Convert.ToString(gridTopoDevices.Rows[e.RowIndex].Cells["Ip"].Value ?? "").Trim();
                 if (!string.IsNullOrEmpty(rip)) { txtTopoPingIp.Text = rip; await PingSingleDeviceAsync(rip, false); }
+            };
+            gridTopoDevices.CellMouseDown += (s, e) =>
+            {
+                if (e.Button != MouseButtons.Right || e.RowIndex < 0) return;
+                gridTopoDevices.ClearSelection();
+                gridTopoDevices.Rows[e.RowIndex].Selected = true;
+                string rip = Convert.ToString(gridTopoDevices.Rows[e.RowIndex].Cells["Ip"].Value ?? "").Trim();
+                if (string.IsNullOrEmpty(rip)) return;
+                txtTopoPingIp.Text = rip;
+                ContextMenuStrip menu = new ContextMenuStrip();
+                bool isRowLive = topoLiveIps.Contains(rip);
+                ToolStripMenuItem miLive = new ToolStripMenuItem(isRowLive
+                    ? (isEn ? "Stop Live Ping (" + rip + ")" : "Зупинити Live Ping (" + rip + ")")
+                    : (isEn ? "Start Live Ping (" + rip + ")" : "Запустити Live Ping (" + rip + ")"));
+                miLive.Click += (ms, me) => ToggleLivePingIp(rip);
+                ToolStripMenuItem miOnce = new ToolStripMenuItem(isEn ? "Ping now" : "Пінг зараз");
+                miOnce.Click += async (ms, me) => await PingSingleDeviceAsync(rip, false);
+                ToolStripMenuItem miCopy = new ToolStripMenuItem(isEn ? "Copy IP" : "Копіювати IP");
+                miCopy.Click += (ms, me) => Clipboard.SetText(rip);
+                menu.Items.AddRange(new ToolStripItem[] { miLive, miOnce, new ToolStripSeparator(), miCopy });
+                menu.Show(Cursor.Position);
             };
             pnlTopology.Controls.Add(gridTopoDevices);
 
@@ -2492,7 +2537,7 @@ __HOSTS_INIT__
             if (pnlTopology == null || topoScroll == null) return;
             pnlTopology.SuspendLayout();
             int w = Math.Max(520, pnlTopology.ClientSize.Width - 12);
-            int y = 72;
+            int y = 88;
             topoScroll.SetBounds(4, y, w, topoMapHeight);
             y += topoMapHeight + 2;
             if (topoZoomBarCard != null) { topoZoomBarCard.SetBounds(4, y, w, 30); y += 32; }
@@ -2782,6 +2827,7 @@ __HOSTS_INIT__
                 btnTopoPingAll.BackColor = cAccent;
                 btnTopoPingAll.ForeColor = darkMode ? Color.FromArgb(16, 24, 34) : Color.White;
             }
+            UpdateLivePingButtons();
             if (gridTopoDevices != null)
             {
                 gridTopoDevices.BackgroundColor = cCard;
@@ -2830,7 +2876,7 @@ __HOSTS_INIT__
                 }
                 else if (c is Button && c.Parent is CardPanel)
                 {
-                    if (c != btnAutoDetect && c != btnModeStatic && c != btnModeDhcp && c != btnCheckUpdates && c != btnUpdateApp && c != btnNetMapScan && c != btnTopoPingAll && c != btnNetTabSettings && c != btnNetTabTopology && c != btnAboutTabOverview && c != btnAboutTabGuide)
+                    if (c != btnAutoDetect && c != btnModeStatic && c != btnModeDhcp && c != btnCheckUpdates && c != btnUpdateApp && c != btnNetMapScan && c != btnTopoPingAll && c != btnTopoLiveAll && c != btnTopoLiveOne && c != btnNetTabSettings && c != btnNetTabTopology && c != btnAboutTabOverview && c != btnAboutTabGuide)
                     {
                         c.BackColor = cInput;
                         c.ForeColor = cText;
@@ -2968,9 +3014,10 @@ __HOSTS_INIT__
             if (btnNetMapScan != null)
                 btnNetMapScan.Text = isEn ? "Scan devices" : "Сканувати пристрої";
             if (btnTopoPingAll != null)
-                btnTopoPingAll.Text = isEn ? "Ping all devices" : "Пінг усіх пристроїв";
+                btnTopoPingAll.Text = isEn ? "Ping all" : "Пінг усіх";
             if (btnTopoPingOne != null)
                 btnTopoPingOne.Text = isEn ? "Ping IP" : "Пінг IP";
+            UpdateLivePingButtons();
             if (lblCalcTitle != null)
                 lblCalcTitle.Text = isEn ? "IPv4 Subnet Calculator" : "Калькулятор підмережі IPv4";
             if (btnFromProfRef != null)
@@ -3053,8 +3100,10 @@ __HOSTS_INIT__
             if (trkNetMapZoom != null) appTip.SetToolTip(trkNetMapZoom, isEn ? "Adjust diagram zoom" : "Повзунок масштабу схеми");
             if (cmbNetMapSort != null) appTip.SetToolTip(cmbNetMapSort, isEn ? "Sort devices by distance or type" : "Сортування пристроїв за відстанню або типом");
 
-            if (btnTopoPingAll != null) appTip.SetToolTip(btnTopoPingAll, isEn ? "Ping all devices on the topology diagram" : "Виконати Ping для всіх пристроїв на схемі");
-            if (btnTopoPingOne != null) appTip.SetToolTip(btnTopoPingOne, isEn ? "Ping the entered IP address" : "Виконати Ping для вказаного IP");
+            if (btnTopoPingAll != null) appTip.SetToolTip(btnTopoPingAll, isEn ? "One-shot Ping for all devices on the diagram" : "Одноразовий Ping для всіх пристроїв на схемі");
+            if (btnTopoLiveAll != null) appTip.SetToolTip(btnTopoLiveAll, topoLiveAll ? (isEn ? "Stop continuous dynamic Ping for all devices" : "Зупинити постійний динамічний Ping усіх пристроїв") : (isEn ? "Start continuous real-time Ping for all devices" : "Запустити постійний динамічний Ping усіх пристроїв"));
+            if (btnTopoPingOne != null) appTip.SetToolTip(btnTopoPingOne, isEn ? "One-shot Ping for the entered IP address" : "Одноразовий Ping для вказаного IP");
+            if (btnTopoLiveOne != null) appTip.SetToolTip(btnTopoLiveOne, isEn ? "Toggle continuous real-time Ping for the entered IP" : "Увімкнути/вимкнути постійний динамічний Ping для вказаного IP");
             if (btnTopoExpand != null) appTip.SetToolTip(btnTopoExpand, topoExpanded ? (isEn ? "Restore diagram size" : "Зменшити вікно схеми") : (isEn ? "Expand diagram window" : "Збільшити вікно схеми"));
             if (btnTopoZoomOut != null) appTip.SetToolTip(btnTopoZoomOut, isEn ? "Zoom out (-10%)" : "Зменшити масштаб (-10%)");
             if (btnTopoZoomIn != null) appTip.SetToolTip(btnTopoZoomIn, isEn ? "Zoom in (+10%)" : "Збільшити масштаб (+10%)");
@@ -3292,6 +3341,7 @@ __HOSTS_INIT__
                 if (showPopup) MessageBox.Show(isEn ? "Enter an IP address to ping." : "Введіть IP-адресу для перевірки Ping.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
+            EnsureCustomTopoIp(ip);
             if (lblTopoPingStatus != null) lblTopoPingStatus.Text = (isEn ? "Pinging " : "Пінг ") + ip + "...";
             if (btnTopoPingOne != null) btnTopoPingOne.Enabled = false;
             int avgRtt = -1;
@@ -3318,16 +3368,7 @@ __HOSTS_INIT__
                 if (okCount > 0) avgRtt = total / okCount;
             });
 
-            if (okCount > 0)
-            {
-                topoPingLatency[ip] = avgRtt;
-                topoPingFailed.Remove(ip);
-            }
-            else
-            {
-                topoPingLatency.Remove(ip);
-                topoPingFailed.Add(ip);
-            }
+            RecordTopoPingSample(ip, okCount > 0, avgRtt);
             string gwIp = txtGw.Text.Trim();
             bool isGw = !string.IsNullOrEmpty(gwIp) && string.Equals(ip, gwIp, StringComparison.OrdinalIgnoreCase);
             string distTxt = TopologyCanvas.EstimateDistance(avgRtt, isGw, isEn);
@@ -3345,6 +3386,187 @@ __HOSTS_INIT__
                     ? ((isEn ? "Host is reachable: " : "Пристрій відповідає: ") + ip + "\nRTT: " + avgRtt + " ms (" + okCount + "/2)\n" + (isEn ? "Approx. distance from router: " : "Приблизна відстань від роутера: ") + distTxt)
                     : ((isEn ? "No ping reply from: " : "Немає відповіді на Ping від: ") + ip);
                 MessageBox.Show(msg, "Ping", MessageBoxButtons.OK, okCount > 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            }
+        }
+
+        private void EnsureCustomTopoIp(string ip)
+        {
+            string clean = (ip ?? "").Trim();
+            if (string.IsNullOrEmpty(clean)) return;
+            foreach (string existing in topoCustomIps)
+                if (string.Equals(existing, clean, StringComparison.OrdinalIgnoreCase)) return;
+            if (string.Equals(txtGw.Text.Trim(), clean, StringComparison.OrdinalIgnoreCase)) return;
+            if (string.Equals(txtIp.Text.Trim(), clean, StringComparison.OrdinalIgnoreCase)) return;
+            foreach (var p in printers)
+                if (p.Enabled && string.Equals((p.Host ?? "").Trim(), clean, StringComparison.OrdinalIgnoreCase)) return;
+            foreach (var d in lanDevices)
+                if (string.Equals((d.Ip ?? "").Trim(), clean, StringComparison.OrdinalIgnoreCase)) return;
+            topoCustomIps.Add(clean);
+        }
+
+        private void RecordTopoPingSample(string ip, bool ok, int rttMs)
+        {
+            int sCnt = 0;
+            topoPingSent.TryGetValue(ip, out sCnt);
+            topoPingSent[ip] = sCnt + 1;
+            int oCnt = 0;
+            topoPingOk.TryGetValue(ip, out oCnt);
+            if (ok)
+            {
+                topoPingOk[ip] = oCnt + 1;
+                topoPingLatency[ip] = rttMs;
+                topoPingFailed.Remove(ip);
+            }
+            else
+            {
+                topoPingOk[ip] = oCnt;
+                topoPingLatency.Remove(ip);
+                topoPingFailed.Add(ip);
+            }
+        }
+
+        private List<string> CollectAllTopoTargets()
+        {
+            HashSet<string> targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string gw = txtGw.Text.Trim();
+            if (!string.IsNullOrEmpty(gw)) targets.Add(gw);
+            string myIp = txtIp.Text.Trim();
+            if (!string.IsNullOrEmpty(myIp)) targets.Add(myIp);
+            foreach (var p in printers) { if (p.Enabled && !string.IsNullOrWhiteSpace(p.Host)) targets.Add(p.Host.Trim()); }
+            foreach (var d in lanDevices) { if (!string.IsNullOrWhiteSpace(d.Ip)) targets.Add(d.Ip.Trim()); }
+            foreach (var c in topoCustomIps) { if (!string.IsNullOrWhiteSpace(c)) targets.Add(c.Trim()); }
+            return new List<string>(targets);
+        }
+
+        private void UpdateLivePingButtons()
+        {
+            Color greenBg = darkMode ? Color.FromArgb(24, 56, 46) : Color.FromArgb(224, 245, 234);
+            Color greenFg = darkMode ? Color.FromArgb(74, 222, 128) : Color.FromArgb(21, 128, 61);
+            Color greenBr = darkMode ? Color.FromArgb(34, 197, 94) : Color.FromArgb(74, 222, 128);
+            Color stopBg = Color.FromArgb(220, 38, 38);
+
+            if (btnTopoLiveAll != null)
+            {
+                btnTopoLiveAll.Text = topoLiveAll ? (isEn ? "■ Stop all" : "■ Стоп усі") : (isEn ? "● Live all" : "● Live усі");
+                btnTopoLiveAll.BackColor = topoLiveAll ? stopBg : greenBg;
+                btnTopoLiveAll.ForeColor = topoLiveAll ? Color.White : greenFg;
+                btnTopoLiveAll.FlatAppearance.BorderColor = topoLiveAll ? stopBg : greenBr;
+                if (appTip != null) appTip.SetToolTip(btnTopoLiveAll, topoLiveAll ? (isEn ? "Stop continuous dynamic Ping for all devices" : "Зупинити постійний динамічний Ping усіх пристроїв") : (isEn ? "Start continuous real-time Ping for all devices" : "Запустити постійний динамічний Ping усіх пристроїв"));
+            }
+
+            if (btnTopoLiveOne != null)
+            {
+                string curIp = txtTopoPingIp != null ? txtTopoPingIp.Text.Trim() : "";
+                bool curActive = !string.IsNullOrEmpty(curIp) && topoLiveIps.Contains(curIp);
+                btnTopoLiveOne.Text = curActive ? (isEn ? "■ Stop IP" : "■ Стоп IP") : (isEn ? "● Live IP" : "● Live IP");
+                btnTopoLiveOne.BackColor = curActive ? stopBg : greenBg;
+                btnTopoLiveOne.ForeColor = curActive ? Color.White : greenFg;
+                btnTopoLiveOne.FlatAppearance.BorderColor = curActive ? stopBg : greenBr;
+            }
+        }
+
+        private void SyncLivePingTimer()
+        {
+            if (topoLiveTimer == null) return;
+            bool need = topoLiveAll || topoLiveIps.Count > 0;
+            if (need && !topoLiveTimer.Enabled) topoLiveTimer.Start();
+            else if (!need && topoLiveTimer.Enabled) topoLiveTimer.Stop();
+        }
+
+        private void ToggleLivePingAll()
+        {
+            topoLiveAll = !topoLiveAll;
+            if (topoLiveAll && CollectAllTopoTargets().Count == 0)
+            {
+                topoLiveAll = false;
+                MessageBox.Show(isEn ? "No devices found yet. Run Auto-detect, Scan LAN, or enter an IP." : "Поки немає пристроїв. Виконайте автовиявлення, сканування LAN або введіть IP.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            UpdateLivePingButtons();
+            SyncLivePingTimer();
+            RefreshTopology();
+            if (topoLiveAll) { var _ = RunLivePingTickAsync(); }
+        }
+
+        private void ToggleLivePingIp(string rawIp)
+        {
+            string ip = (rawIp ?? "").Trim();
+            if (string.IsNullOrEmpty(ip))
+            {
+                MessageBox.Show(isEn ? "Enter an IP address for live Ping." : "Введіть IP-адресу для постійного динамічного Ping.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            EnsureCustomTopoIp(ip);
+            if (topoLiveIps.Contains(ip)) topoLiveIps.Remove(ip);
+            else topoLiveIps.Add(ip);
+            UpdateLivePingButtons();
+            SyncLivePingTimer();
+            RefreshTopology();
+            if (topoLiveIps.Contains(ip)) { var _ = RunLivePingTickAsync(); }
+        }
+
+        private async Task RunLivePingTickAsync()
+        {
+            if (topoLiveTickBusy) return;
+            HashSet<string> targetSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (topoLiveAll)
+            {
+                foreach (string ip in CollectAllTopoTargets()) targetSet.Add(ip);
+            }
+            foreach (string ip in topoLiveIps)
+            {
+                if (!string.IsNullOrWhiteSpace(ip)) targetSet.Add(ip.Trim());
+            }
+            if (targetSet.Count == 0) { SyncLivePingTimer(); return; }
+
+            topoLiveTickBusy = true;
+            List<string> list = new List<string>(targetSet);
+            Dictionary<string, int> okMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            List<string> failList = new List<string>();
+            object lk = new object();
+
+            try
+            {
+                await Task.Run(() =>
+                {
+                    Parallel.ForEach(list, new ParallelOptions { MaxDegreeOfParallelism = 12 }, ip =>
+                    {
+                        bool ok = false;
+                        int rtt = -1;
+                        try
+                        {
+                            using (Ping p = new Ping())
+                            {
+                                PingReply rep = p.Send(ip, 850);
+                                if (rep != null && rep.Status == IPStatus.Success)
+                                {
+                                    ok = true;
+                                    rtt = (int)rep.RoundtripTime;
+                                }
+                            }
+                        }
+                        catch { }
+                        lock (lk)
+                        {
+                            if (ok) okMap[ip] = rtt;
+                            else failList.Add(ip);
+                        }
+                    });
+                });
+
+                if (this.IsDisposed || !this.IsHandleCreated) return;
+                foreach (var kv in okMap) RecordTopoPingSample(kv.Key, true, kv.Value);
+                foreach (var f in failList) RecordTopoPingSample(f, false, -1);
+
+                if (lblTopoPingStatus != null && (topoLiveAll || topoLiveIps.Count > 0))
+                {
+                    string modeTxt = topoLiveAll ? (isEn ? "ALL" : "УСІ") : string.Join(", ", new List<string>(topoLiveIps).ToArray());
+                    lblTopoPingStatus.Text = "● LIVE [" + modeTxt + "]  " + okMap.Count + "/" + list.Count + " online  ·  " + DateTime.Now.ToString("HH:mm:ss");
+                }
+                RefreshTopology();
+            }
+            finally
+            {
+                topoLiveTickBusy = false;
             }
         }
 
@@ -3425,11 +3647,12 @@ __HOSTS_INIT__
         private void RefreshTopoDevicesGrid()
         {
             if (gridTopoDevices == null) return;
-            gridTopoDevices.Rows.Clear();
             HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             List<object[]> rows = new List<object[]>();
             List<int> rowRtts = new List<int>();
             List<string> rowKinds = new List<string>();
+            List<string> rowIps = new List<string>();
+            List<int> rowStates = new List<int>(); // 0=neutral, 1=ok, 2=fail, 3=live ok, 4=live fail, 5=live polling
 
             string gw = txtGw.Text.Trim();
             if (!string.IsNullOrEmpty(gw))
@@ -3438,16 +3661,19 @@ __HOSTS_INIT__
                 int rtt;
                 bool ok = topoPingLatency.TryGetValue(gw, out rtt);
                 bool fail = !ok && topoPingFailed.Contains(gw);
+                bool live = topoLiveAll || topoLiveIps.Contains(gw);
                 rows.Add(new object[] {
                     isEn ? "Router / Gateway" : "Роутер / Шлюз",
                     gw,
                     "Router",
-                    ok ? (rtt + " ms") : "—",
+                    FormatTopoRtt(gw, ok, rtt),
                     TopologyCanvas.EstimateDistance(0, true, isEn),
-                    ok ? (isEn ? "Reachable" : "Відповідає") : (fail ? (isEn ? "Timeout" : "Таймаут") : "—")
+                    FormatTopoStatus(gw, ok, fail, live)
                 });
                 rowRtts.Add(0);
                 rowKinds.Add("router");
+                rowIps.Add(gw);
+                rowStates.Add(live ? (ok ? 3 : (fail ? 4 : 5)) : (ok ? 1 : (fail ? 2 : 0)));
             }
 
             string myIp = txtIp.Text.Trim();
@@ -3457,17 +3683,20 @@ __HOSTS_INIT__
                 int rtt;
                 bool ok = topoPingLatency.TryGetValue(myIp, out rtt);
                 bool fail = !ok && topoPingFailed.Contains(myIp);
+                bool live = topoLiveAll || topoLiveIps.Contains(myIp);
                 string dist = !string.IsNullOrEmpty(workstationDistance) ? workstationDistance : TopologyCanvas.EstimateDistance(ok ? rtt : -1, false, isEn);
                 rows.Add(new object[] {
                     isEn ? "Workstation" : "Робоча станція",
                     myIp,
                     txtAdapter.Text.Trim(),
-                    ok ? (rtt + " ms") : "—",
+                    FormatTopoRtt(myIp, ok, rtt),
                     dist,
-                    ok ? (isEn ? "Reachable" : "Відповідає") : (fail ? (isEn ? "Timeout" : "Таймаут") : "—")
+                    FormatTopoStatus(myIp, ok, fail, live)
                 });
                 rowRtts.Add(ok ? rtt : -1);
                 rowKinds.Add("pc");
+                rowIps.Add(myIp);
+                rowStates.Add(live ? (ok ? 3 : (fail ? 4 : 5)) : (ok ? 1 : (fail ? 2 : 0)));
             }
 
             foreach (var p in printers)
@@ -3479,16 +3708,19 @@ __HOSTS_INIT__
                 int rtt;
                 bool ok = topoPingLatency.TryGetValue(h, out rtt);
                 bool fail = !ok && topoPingFailed.Contains(h);
+                bool live = topoLiveAll || topoLiveIps.Contains(h);
                 rows.Add(new object[] {
                     string.IsNullOrEmpty(p.Name) ? h : p.Name,
                     h,
                     "Printer (" + p.Protocol.ToUpper() + ")",
-                    ok ? (rtt + " ms") : "—",
+                    FormatTopoRtt(h, ok, rtt),
                     TopologyCanvas.EstimateDistance(ok ? rtt : -1, false, isEn),
-                    ok ? (isEn ? "Reachable" : "Відповідає") : (fail ? (isEn ? "Timeout" : "Таймаут") : "—")
+                    FormatTopoStatus(h, ok, fail, live)
                 });
                 rowRtts.Add(ok ? rtt : -1);
                 rowKinds.Add("printer");
+                rowIps.Add(h);
+                rowStates.Add(live ? (ok ? 3 : (fail ? 4 : 5)) : (ok ? 1 : (fail ? 2 : 0)));
             }
 
             foreach (var d in lanDevices)
@@ -3503,6 +3735,7 @@ __HOSTS_INIT__
                 if (topoPingLatency.TryGetValue(ip, out tmpR)) { rtt = tmpR; ok = true; }
                 else if (topoPingFailed.Contains(ip)) { rtt = -1; fail = true; }
                 else if (d.LatencyMs > 0) ok = true;
+                bool live = topoLiveAll || topoLiveIps.Contains(ip);
 
                 bool isPh = !d.IsPrinter && (d.IsPhone || string.Equals(d.DeviceType, "Phone", StringComparison.OrdinalIgnoreCase) || TopologyCanvas.IsPhoneHost(d.Hostname, null));
                 string kindKey = d.IsPrinter ? "printer" : (isPh ? "phone" : (d.HasSmb ? "pc" : "device"));
@@ -3510,12 +3743,37 @@ __HOSTS_INIT__
                     (!string.IsNullOrEmpty(d.Hostname) && d.Hostname != ip) ? d.Hostname : ip,
                     ip,
                     d.DeviceType,
-                    ok ? (rtt + " ms") : "—",
+                    FormatTopoRtt(ip, ok, rtt),
                     TopologyCanvas.EstimateDistance(ok ? rtt : -1, false, isEn),
-                    ok ? (isEn ? "Reachable" : "Відповідає") : (fail ? (isEn ? "Timeout" : "Таймаут") : "—")
+                    FormatTopoStatus(ip, ok, fail, live)
                 });
                 rowRtts.Add(ok ? rtt : -1);
                 rowKinds.Add(kindKey);
+                rowIps.Add(ip);
+                rowStates.Add(live ? (ok ? 3 : (fail ? 4 : 5)) : (ok ? 1 : (fail ? 2 : 0)));
+            }
+
+            foreach (var cip in topoCustomIps)
+            {
+                string ip = (cip ?? "").Trim();
+                if (string.IsNullOrEmpty(ip) || seen.Contains(ip)) continue;
+                seen.Add(ip);
+                int rtt;
+                bool ok = topoPingLatency.TryGetValue(ip, out rtt);
+                bool fail = !ok && topoPingFailed.Contains(ip);
+                bool live = topoLiveAll || topoLiveIps.Contains(ip);
+                rows.Add(new object[] {
+                    ip,
+                    ip,
+                    isEn ? "Manual IP" : "Вручну",
+                    FormatTopoRtt(ip, ok, rtt),
+                    TopologyCanvas.EstimateDistance(ok ? rtt : -1, false, isEn),
+                    FormatTopoStatus(ip, ok, fail, live)
+                });
+                rowRtts.Add(ok ? rtt : -1);
+                rowKinds.Add("device");
+                rowIps.Add(ip);
+                rowStates.Add(live ? (ok ? 3 : (fail ? 4 : 5)) : (ok ? 1 : (fail ? 2 : 0)));
             }
 
             List<int> order = new List<int>();
@@ -3549,10 +3807,71 @@ __HOSTS_INIT__
                     return TopologyCanvas.GetTypeSortOrder(rowKinds[a], topoSortMode).CompareTo(TopologyCanvas.GetTypeSortOrder(rowKinds[b], topoSortMode));
                 });
             }
-            foreach (int idx in order)
+
+            // Update existing rows in place when order is unchanged (prevents flicker & preserves selection during Live Ping)
+            bool canPatch = gridTopoDevices.Rows.Count == order.Count;
+            if (canPatch)
             {
-                gridTopoDevices.Rows.Add(rows[idx]);
+                for (int i = 0; i < order.Count; i++)
+                {
+                    string existingIp = Convert.ToString(gridTopoDevices.Rows[i].Cells["Ip"].Value ?? "");
+                    if (!string.Equals(existingIp, rowIps[order[i]], StringComparison.OrdinalIgnoreCase))
+                    {
+                        canPatch = false;
+                        break;
+                    }
+                }
             }
+
+            if (!canPatch)
+            {
+                gridTopoDevices.Rows.Clear();
+                foreach (int idx in order) gridTopoDevices.Rows.Add(rows[idx]);
+            }
+            else
+            {
+                for (int i = 0; i < order.Count; i++)
+                {
+                    object[] vals = rows[order[i]];
+                    DataGridViewRow gr = gridTopoDevices.Rows[i];
+                    for (int c = 0; c < vals.Length && c < gr.Cells.Count; c++) gr.Cells[c].Value = vals[c];
+                }
+            }
+
+            Color okCol = darkMode ? Color.FromArgb(74, 222, 128) : Color.FromArgb(21, 128, 61);
+            Color errCol = darkMode ? Color.FromArgb(248, 113, 113) : Color.FromArgb(185, 28, 28);
+            for (int i = 0; i < order.Count && i < gridTopoDevices.Rows.Count; i++)
+            {
+                int st = rowStates[order[i]];
+                DataGridViewCell statusCell = gridTopoDevices.Rows[i].Cells["Status"];
+                if (st == 1 || st == 3) statusCell.Style.ForeColor = okCol;
+                else if (st == 2 || st == 4) statusCell.Style.ForeColor = errCol;
+                else if (st == 5) statusCell.Style.ForeColor = cAccent;
+                else statusCell.Style.ForeColor = cTextMuted;
+            }
+        }
+
+        private string FormatTopoRtt(string ip, bool ok, int rtt)
+        {
+            int sent = 0;
+            int okCnt = 0;
+            topoPingSent.TryGetValue(ip, out sent);
+            topoPingOk.TryGetValue(ip, out okCnt);
+            string baseTxt = ok ? (rtt + " ms") : "—";
+            return sent > 0 ? (baseTxt + " (" + okCnt + "/" + sent + ")") : baseTxt;
+        }
+
+        private string FormatTopoStatus(string ip, bool ok, bool fail, bool live)
+        {
+            if (live)
+            {
+                if (ok) return isEn ? "● Live · Reachable" : "● Live · Відповідає";
+                if (fail) return isEn ? "● Live · Timeout" : "● Live · Таймаут";
+                return isEn ? "● Live · Polling..." : "● Live · Опитування...";
+            }
+            if (ok) return isEn ? "Reachable" : "Відповідає";
+            if (fail) return isEn ? "Timeout" : "Таймаут";
+            return "—";
         }
 
         private void RefreshTopology()
