@@ -1,5 +1,5 @@
 export const APP_NAME = 'Network Master';
-export const APP_VERSION = '1.0.17';
+export const APP_VERSION = '1.0.18';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,28 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.18',
+    date: '2026-12-28',
+    changes: {
+      uk: [
+        'Для обох схем розташування пристроїв додано бігунок масштабу (як у Excel), масштабування через Ctrl+коліщатко та пересування схеми захопленням із затиснутим Space (як у Photoshop).',
+        'Додано виявлення та відображення підключених мобільних телефонів (Phone) із назвами пристроїв.',
+        'Додано сортування пристроїв за відстанню від роутера та за типом (PC, Printer, Phone).',
+        'На схемах додано обводку вибраного кліком пристрою та верхній блок опису PC, Printer і Phone із назвами пристроїв.',
+        'Оновлено контекстне меню відповідно до типу пристрою: прибрано «Додати як принтер» для не-принтерів і неактуальні пункти для кожного типу.',
+        'Покращено перевірку та завантаження оновлень із репозиторію: додано кешований серверний проксі /api/check-update, коректну обробку помилок HTTP та індикатор прогресу для всіх кнопок завантаження.',
+      ],
+      en: [
+        'Added an Excel-style zoom slider, Ctrl+Scroll zooming, and Photoshop-style Space+Drag panning on both device layout diagrams.',
+        'Added detection and display of connected mobile phones (Phone) with device names.',
+        'Added sorting by distance from the router and by device type (PC, Printer, Phone).',
+        'Added a selection highlight outline on click and a top PC/Printer/Phone summary legend with device names on both diagrams.',
+        'Made the right-click context menu strictly type-aware: removed "Add as printer" for non-printers and hid irrelevant actions per device type.',
+        'Improved repository update checking and downloads: added a cached /api/check-update proxy, accurate HTTP error reporting, and progress bars for all download triggers.',
+      ],
+    },
+  },
   {
     version: '1.0.17',
     date: '2026-12-28',

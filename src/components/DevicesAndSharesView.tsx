@@ -16,6 +16,7 @@ import {
   Router,
   Search,
   Server,
+  Smartphone,
   Trash2,
 } from 'lucide-react';
 import { EXE_DOWNLOAD_FILENAME } from '../constants';
@@ -208,6 +209,7 @@ export function DevicesAndSharesView({
       router: { uk: 'Роутер', en: 'Router' },
       printer: { uk: 'Принтер', en: 'Printer' },
       pc: { uk: 'ПК / Сервер', en: 'PC / Server' },
+      phone: { uk: 'Телефон', en: 'Phone' },
       web: { uk: 'Web-пристрій', en: 'Web Device' },
       ssh: { uk: 'SSH / Linux', en: 'SSH / Linux' },
       other: { uk: 'Інший пристрій', en: 'Other' },
@@ -219,6 +221,7 @@ export function DevicesAndSharesView({
     if (type === 'router') return <Router className="w-4 h-4 text-[#1A75B8] dark:text-[#66C0F4]" />;
     if (type === 'printer') return <Printer className="w-4 h-4 text-[#4C6B22] dark:text-[#A4D007]" />;
     if (type === 'pc') return <Monitor className="w-4 h-4 text-[#1A75B8] dark:text-[#66C0F4]" />;
+    if (type === 'phone') return <Smartphone className="w-4 h-4 text-violet-600 dark:text-violet-400" />;
     if (type === 'web') return <Globe className="w-4 h-4 text-[#4F6070] dark:text-[#C7D5E0]" />;
     if (type === 'ssh') return <Server className="w-4 h-4 text-[#4F6070] dark:text-[#C7D5E0]" />;
     return <HardDrive className="w-4 h-4 text-[#6B7C8D] dark:text-[#8F98A0]" />;
@@ -379,7 +382,7 @@ export function DevicesAndSharesView({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                {(['all', 'router', 'pc', 'printer', 'web', 'other'] as const).map((f) => (
+                {(['all', 'router', 'pc', 'printer', 'phone', 'web', 'other'] as const).map((f) => (
                   <button
                     key={f}
                     type="button"

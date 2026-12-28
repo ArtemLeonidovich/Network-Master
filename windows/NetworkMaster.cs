@@ -1,4 +1,4 @@
-// Network Master v1.0.17 — Portable Windows Desktop Application
+// Network Master v1.0.18 — Portable Windows Desktop Application
 // Developed by Artem Leonidovych
 
 using System;
@@ -24,8 +24,8 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("Artem Leonidovych")]
 [assembly: AssemblyProduct("Network Master")]
 [assembly: AssemblyCopyright("Developed by Artem Leonidovych")]
-[assembly: AssemblyVersion("1.0.17.0")]
-[assembly: AssemblyFileVersion("1.0.17.0")]
+[assembly: AssemblyVersion("1.0.18.0")]
+[assembly: AssemblyFileVersion("1.0.18.0")]
 
 namespace NetworkMasterPortable
 {
@@ -74,6 +74,7 @@ namespace NetworkMasterPortable
         public int LatencyMs = 0;
         public bool HasSmb = false;
         public bool IsPrinter = false;
+        public bool IsPhone = false;
     }
 
     public class ShareRow
@@ -237,6 +238,9 @@ namespace NetworkMasterPortable
         public string WorkstationDistance = "";
         public float Zoom = 1.0f;
         public int LogicalWidth = 840;
+        public string SelectedKey = "";
+        public string SortMode = "default";
+        public bool SpaceHeld = false;
 
         public event Action<string> CopyIpRequested;
         public event Action<string> BrowseSharesRequested;
@@ -244,6 +248,35 @@ namespace NetworkMasterPortable
         public event Action<string> OpenWebRequested;
         public event Action<string> PingRequested;
         public event Action<float> ZoomChanged;
+
+        public static bool IsPhoneHost(string hostname, IList<int> ports)
+        {
+            if (ports != null && (ports.Contains(62078) || ports.Contains(5555))) return true;
+            if (string.IsNullOrEmpty(hostname)) return false;
+            return Regex.IsMatch(hostname, @"(?i)\b(iphone|ipad|android|galaxy|samsung|xiaomi|redmi|poco|huawei|honor|pixel|oneplus|oppo|vivo|realme|nokia|motorola|moto|smartphone|phone|mobile|sm-[a-z]\d)");
+        }
+
+        public static int GetTypeSortOrder(string kind, string mode)
+        {
+            if (mode == "type_printer")
+            {
+                if (kind == "printer") return 0;
+                if (kind == "workstation" || kind == "pc") return 1;
+                if (kind == "phone") return 2;
+                return 3;
+            }
+            if (mode == "type_phone")
+            {
+                if (kind == "phone") return 0;
+                if (kind == "workstation" || kind == "pc") return 1;
+                if (kind == "printer") return 2;
+                return 3;
+            }
+            if (kind == "workstation" || kind == "pc") return 0;
+            if (kind == "printer") return 1;
+            if (kind == "phone") return 2;
+            return 3;
+        }
 
         public static string EstimateDistance(int rttMs, bool isRouter, bool isEn)
         {
@@ -259,6 +292,7 @@ namespace NetworkMasterPortable
 
         private class MapItem
         {
+            public string Key = "";
             public string Name = "";
             public string Ip = "";
             public string DisplayAddress = "";
@@ -267,6 +301,7 @@ namespace NetworkMasterPortable
             public bool OutOfSubnet = false;
             public string WebUrl = "";
             public int PrinterPort = 9100;
+            public bool HasSmb = false;
             public bool CanAddPrinter = false;
             public int LatencyMs = -1;
             public bool PingFail = false;
@@ -283,6 +318,9 @@ namespace NetworkMasterPortable
         private ContextMenuStrip ctxMenu;
         private ToolTip mapTip;
         private string lastTipText = "";
+        private bool isPanning = false;
+        private Point panStartScreen = Point.Empty;
+        private Point panStartScroll = Point.Empty;
         private Font cachedTitleFont = new Font("Segoe UI", 8.8f, FontStyle.Bold);
         private Font cachedSubFont = new Font("Consolas", 7.8f);
         private Font cachedBadgeFont = new Font("Consolas", 7.1f, FontStyle.Bold);
@@ -295,9 +333,25 @@ namespace NetworkMasterPortable
             Cursor = Cursors.Default;
             ctxMenu = new ContextMenuStrip();
             mapTip = new ToolTip();
+            this.MouseDown += OnCanvasMouseDown;
             this.MouseUp += OnCanvasMouseUp;
             this.MouseMove += OnCanvasMouseMove;
             this.MouseWheel += OnCanvasMouseWheel;
+        }
+
+        private void OnCanvasMouseDown(object sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left && SpaceHeld)
+            {
+                Panel sc = this.Parent as Panel;
+                if (sc != null)
+                {
+                    isPanning = true;
+                    panStartScreen = Cursor.Position;
+                    panStartScroll = new Point(-sc.AutoScrollPosition.X, -sc.AutoScrollPosition.Y);
+                    Cursor = Cursors.SizeAll;
+                }
+            }
         }
 
         private void OnCanvasMouseWheel(object sender, MouseEventArgs e)
@@ -307,7 +361,7 @@ namespace NetworkMasterPortable
                 float next = Zoom + (e.Delta > 0 ? 0.1f : -0.1f);
                 if (next < 0.5f) next = 0.5f;
                 if (next > 2.0f) next = 2.0f;
-                next = (float)Math.Round(next, 1);
+                next = (float)Math.Round(next, 2);
                 if (Math.Abs(next - Zoom) > 0.001f)
                 {
                     Zoom = next;
@@ -352,11 +406,13 @@ namespace NetworkMasterPortable
             string wsDist = !string.IsNullOrEmpty(WorkstationDistance) ? WorkstationDistance : EstimateDistance(wsLat, false, IsEn);
             MapItem ws = new MapItem
             {
+                Key = "workstation",
                 Name = IsEn ? "Workstation" : "Робоча станція",
                 Ip = myIp,
                 DisplayAddress = Dhcp ? (string.IsNullOrEmpty(myIp) ? "DHCP" : myIp) : myIp,
                 Subtitle = Adapter + (string.IsNullOrEmpty(Workgroup) ? "" : " · " + Workgroup),
                 Kind = "workstation",
+                HasSmb = true,
                 LatencyMs = wsLat,
                 PingFail = wsFail,
                 DistanceText = wsDist
@@ -379,6 +435,7 @@ namespace NetworkMasterPortable
                 else if (PingFailed != null && PingFailed.Contains(safeHost)) pFail = true;
                 items.Add(new MapItem
                 {
+                    Key = "printer-" + safeHost,
                     Name = string.IsNullOrEmpty(p.Name) ? host : p.Name,
                     Ip = safeHost,
                     DisplayAddress = host + ":" + p.Port,
@@ -387,6 +444,7 @@ namespace NetworkMasterPortable
                     OutOfSubnet = outSub,
                     WebUrl = string.IsNullOrEmpty(safeHost) ? "" : ("http://" + safeHost + "/"),
                     PrinterPort = p.Port,
+                    HasSmb = false,
                     CanAddPrinter = false,
                     LatencyMs = pLat,
                     PingFail = pFail,
@@ -405,9 +463,13 @@ namespace NetworkMasterPortable
                 int pPort = 9100;
                 if (d.Ports.Contains("631")) pPort = 631;
                 else if (d.Ports.Contains("515")) pPort = 515;
+                bool isPh = !d.IsPrinter && (d.IsPhone || string.Equals(d.DeviceType, "Phone", StringComparison.OrdinalIgnoreCase) || IsPhoneHost(d.Hostname, null));
+                bool isPc = !d.IsPrinter && !isPh && (d.HasSmb || d.Ports.Contains("3389") || (d.DeviceType != null && d.DeviceType.IndexOf("PC", StringComparison.OrdinalIgnoreCase) >= 0));
                 string sub = d.DeviceType;
-                if (d.IsPrinter) sub = pPort == 631 ? "IPP" : (pPort == 515 ? "LPR" : "RAW");
-                else if (d.HasSmb) sub = IsEn ? "PC · SMB" : "ПК · SMB";
+                string kind = "device";
+                if (d.IsPrinter) { kind = "printer"; sub = "Printer · " + (pPort == 631 ? "IPP" : (pPort == 515 ? "LPR" : "RAW")); }
+                else if (isPh) { kind = "phone"; sub = "Phone"; }
+                else if (isPc) { kind = "pc"; sub = d.HasSmb ? (IsEn ? "PC · SMB" : "ПК · SMB") : (IsEn ? "PC / Server" : "ПК / Сервер"); }
                 string web = "";
                 if (d.Ports.Contains("443")) web = "https://" + safeIp + "/";
                 else if (d.Ports.Contains("80")) web = "http://" + safeIp + "/";
@@ -420,19 +482,44 @@ namespace NetworkMasterPortable
 
                 items.Add(new MapItem
                 {
+                    Key = "lan-" + safeIp,
                     Name = (!string.IsNullOrEmpty(d.Hostname) && d.Hostname != ip) ? d.Hostname : ip,
                     Ip = safeIp,
                     DisplayAddress = d.IsPrinter ? (ip + ":" + pPort) : ip,
                     Subtitle = sub,
-                    Kind = d.IsPrinter ? "printer" : "device",
+                    Kind = kind,
                     OutOfSubnet = outSub,
                     WebUrl = web,
                     PrinterPort = pPort,
-                    CanAddPrinter = !d.IsPrinter,
+                    HasSmb = d.HasSmb,
+                    CanAddPrinter = d.IsPrinter,
                     LatencyMs = dLat,
                     PingFail = dFail,
                     DistanceText = EstimateDistance(dLat, false, IsEn)
                 });
+            }
+
+            if (SortMode == "distance_asc")
+            {
+                items.Sort((a, b) =>
+                {
+                    int la = a.LatencyMs >= 0 ? a.LatencyMs : int.MaxValue;
+                    int lb = b.LatencyMs >= 0 ? b.LatencyMs : int.MaxValue;
+                    return la.CompareTo(lb);
+                });
+            }
+            else if (SortMode == "distance_desc")
+            {
+                items.Sort((a, b) =>
+                {
+                    int la = a.LatencyMs >= 0 ? a.LatencyMs : -1;
+                    int lb = b.LatencyMs >= 0 ? b.LatencyMs : -1;
+                    return lb.CompareTo(la);
+                });
+            }
+            else if (!string.IsNullOrEmpty(SortMode) && SortMode.StartsWith("type_"))
+            {
+                items.Sort((a, b) => GetTypeSortOrder(a.Kind, SortMode).CompareTo(GetTypeSortOrder(b.Kind, SortMode)));
             }
 
             return items;
@@ -443,13 +530,27 @@ namespace NetworkMasterPortable
             List<MapItem> items = BuildEndpointItems();
             int rows = (items.Count + 3) / 4;
             if (rows < 1) rows = 1;
-            return 162 + rows * 114 + 18;
+            return 198 + rows * 114 + 18;
         }
 
         private void OnCanvasMouseMove(object sender, MouseEventArgs e)
         {
+            if (isPanning)
+            {
+                Panel sc = this.Parent as Panel;
+                if (sc != null)
+                {
+                    Point cur = Cursor.Position;
+                    int nx = panStartScroll.X - (cur.X - panStartScreen.X);
+                    int ny = panStartScroll.Y - (cur.Y - panStartScreen.Y);
+                    if (nx < 0) nx = 0;
+                    if (ny < 0) ny = 0;
+                    sc.AutoScrollPosition = new Point(nx, ny);
+                }
+                return;
+            }
             NodeHit hit = FindHit(e.Location);
-            Cursor = hit != null ? Cursors.Hand : Cursors.Default;
+            Cursor = SpaceHeld ? Cursors.SizeAll : (hit != null ? Cursors.Hand : Cursors.Default);
             string extraInfo = "";
             if (hit != null)
             {
@@ -458,7 +559,7 @@ namespace NetworkMasterPortable
                 else if (hit.Item.PingFail) extraInfo += (IsEn ? " (timeout)" : " (таймаут)");
             }
             string nextTip = hit != null
-                ? (hit.Item.Name + " (" + hit.Item.DisplayAddress + ")" + extraInfo + " — " + (IsEn ? "Right-click for Ping & actions" : "Правий клік для Ping і меню"))
+                ? (hit.Item.Name + " (" + hit.Item.DisplayAddress + ")" + extraInfo + " — " + (IsEn ? "Click to select · Right-click for menu" : "Клік — виділити · Правий клік — меню"))
                 : "";
             if (nextTip != lastTipText)
             {
@@ -469,10 +570,21 @@ namespace NetworkMasterPortable
 
         private void OnCanvasMouseUp(object sender, MouseEventArgs e)
         {
-            if (e.Button != MouseButtons.Right) return;
+            if (isPanning)
+            {
+                isPanning = false;
+                Cursor = SpaceHeld ? Cursors.SizeAll : Cursors.Default;
+                return;
+            }
+            if (SpaceHeld) return;
             NodeHit hit = FindHit(e.Location);
             if (hit == null) return;
-            ShowNodeMenu(hit.Item, e.Location);
+            SelectedKey = hit.Item.Key;
+            Invalidate();
+            if (e.Button == MouseButtons.Right)
+            {
+                ShowNodeMenu(hit.Item, e.Location);
+            }
         }
 
         private NodeHit FindHit(Point pt)
@@ -518,7 +630,7 @@ namespace NetworkMasterPortable
                 ctxMenu.Items.Add(miPing);
             }
 
-            if (item.Kind != "dns" && !string.IsNullOrEmpty(item.Ip) && item.Ip != "DHCP")
+            if ((item.Kind == "workstation" || item.Kind == "pc" || item.HasSmb) && !string.IsNullOrEmpty(item.Ip) && item.Ip != "DHCP")
             {
                 string shareIp = item.Ip;
                 ToolStripMenuItem miShares = new ToolStripMenuItem(IsEn ? "Network folders & files" : "Мережеві папки та файли");
@@ -574,6 +686,42 @@ namespace NetworkMasterPortable
             int w = Math.Max(640, LogicalWidth);
             int cx = w / 2;
 
+            List<MapItem> items = BuildEndpointItems();
+
+            // Top Legend bar: PC, Printer, Phone with device names
+            List<string> pcNames = new List<string>();
+            List<string> prnNames = new List<string>();
+            List<string> phNames = new List<string>();
+            foreach (var li in items)
+            {
+                if (li.Kind == "workstation" || li.Kind == "pc") pcNames.Add(li.Name);
+                else if (li.Kind == "printer") prnNames.Add(li.Name);
+                else if (li.Kind == "phone") phNames.Add(li.Name);
+            }
+            string pcSummary = "PC (" + pcNames.Count + "): " + (pcNames.Count > 0 ? string.Join(", ", pcNames.ToArray()) : "—");
+            string prnSummary = "Printer (" + prnNames.Count + "): " + (prnNames.Count > 0 ? string.Join(", ", prnNames.ToArray()) : "—");
+            string phSummary = "Phone (" + phNames.Count + "): " + (phNames.Count > 0 ? string.Join(", ", phNames.ToArray()) : "—");
+            Color phoneCol = Color.FromArgb(167, 139, 250);
+            Color selCol = Color.FromArgb(251, 191, 36);
+            int topOff = 36;
+            using (SolidBrush legBg = new SolidBrush(DarkMode ? Color.FromArgb(20, 30, 43) : Color.FromArgb(236, 241, 246)))
+            using (Pen legPen = new Pen(cardBorder, 1f))
+            using (SolidBrush bt = new SolidBrush(textMuted))
+            using (SolidBrush bPc = new SolidBrush(green))
+            using (SolidBrush bPr = new SolidBrush(dotBlue))
+            using (SolidBrush bPh = new SolidBrush(phoneCol))
+            {
+                Rectangle legRect = new Rectangle(12, 6, w - 24, 24);
+                g.FillRectangle(legBg, legRect);
+                g.DrawRectangle(legPen, legRect);
+                string combined = pcSummary + "   |   " + prnSummary + "   |   " + phSummary;
+                if (combined.Length > 125) combined = combined.Substring(0, 124) + "…";
+                g.FillEllipse(bPc, 20, 14, 7, 7);
+                g.FillEllipse(bPr, 30, 14, 7, 7);
+                g.FillEllipse(bPh, 40, 14, 7, 7);
+                g.DrawString(combined, cachedBadgeFont, bt, new RectangleF(53, 8, w - 72, 20));
+            }
+
             using (Pen busPen = new Pen(lineCol, 2f))
             {
                 // Router / Gateway box at top
@@ -590,16 +738,18 @@ namespace NetworkMasterPortable
                 }
                 string gwLine = gwDisp + "\n" + EstimateDistance(0, true, IsEn) + (gwLat >= 0 ? (" · " + gwLat + " ms") : (gwFail ? (IsEn ? " · timeout" : " · таймаут") : ""));
                 Color gwBorder = gwLat >= 0 ? Color.FromArgb(34, 197, 94) : (gwFail ? Color.FromArgb(239, 68, 68) : accent);
-                Rectangle routerRect = new Rectangle(cx - 122, 12, 244, 62);
+                Rectangle routerRect = new Rectangle(cx - 122, 12 + topOff, 244, 62);
                 DrawNode(g, routerRect, card, gwBorder, textMain, textMuted,
                     IsEn ? "Router / Gateway" : "Роутер / Шлюз",
                     gwLine,
-                    gwLat >= 0 ? Color.FromArgb(34, 197, 94) : (gwFail ? Color.FromArgb(239, 68, 68) : dotBlue));
+                    gwLat >= 0 ? Color.FromArgb(34, 197, 94) : (gwFail ? Color.FromArgb(239, 68, 68) : dotBlue),
+                    SelectedKey == "router", selCol);
                 nodeHits.Add(new NodeHit
                 {
                     Bounds = routerRect,
                     Item = new MapItem
                     {
+                        Key = "router",
                         Name = IsEn ? "Router / Gateway" : "Роутер / Шлюз",
                         Ip = gwSafe,
                         DisplayAddress = gwDisp,
@@ -614,18 +764,18 @@ namespace NetworkMasterPortable
                 // DNS node to the right
                 if (!string.IsNullOrWhiteSpace(DnsText))
                 {
-                    Rectangle dnsRect = new Rectangle(cx + 155, 22, 154, 44);
-                    g.DrawLine(busPen, routerRect.Right, 44, dnsRect.Left, 44);
-                    DrawNode(g, dnsRect, card, cardBorder, textMain, textMuted, "DNS", DnsText.Trim(), dotBlue);
+                    Rectangle dnsRect = new Rectangle(cx + 155, 22 + topOff, 154, 44);
+                    g.DrawLine(busPen, routerRect.Right, 44 + topOff, dnsRect.Left, 44 + topOff);
+                    DrawNode(g, dnsRect, card, cardBorder, textMain, textMuted, "DNS", DnsText.Trim(), dotBlue, SelectedKey == "dns", selCol);
                     nodeHits.Add(new NodeHit
                     {
                         Bounds = dnsRect,
-                        Item = new MapItem { Name = "DNS", Ip = DnsText.Trim(), DisplayAddress = DnsText.Trim(), Kind = "dns" }
+                        Item = new MapItem { Key = "dns", Name = "DNS", Ip = DnsText.Trim(), DisplayAddress = DnsText.Trim(), Kind = "dns" }
                     });
                 }
 
                 // Vertical line to Switch pill
-                int busY = 108;
+                int busY = 108 + topOff;
                 g.DrawLine(busPen, cx, routerRect.Bottom, cx, busY - 14);
 
                 Rectangle swRect = new Rectangle(cx - 82, busY - 14, 164, 28);
@@ -642,7 +792,6 @@ namespace NetworkMasterPortable
                 }
 
                 // Endpoint rows (4 cards per row max so nothing overlaps)
-                List<MapItem> items = BuildEndpointItems();
                 int perRow = 4;
                 int rowCount = (items.Count + perRow - 1) / perRow;
                 int prevBusBottomY = swRect.Bottom;
@@ -654,7 +803,7 @@ namespace NetworkMasterPortable
                 {
                     int rowStart = r * perRow;
                     int countInRow = Math.Min(perRow, items.Count - rowStart);
-                    int nodeY = 176 + r * 114;
+                    int nodeY = 176 + topOff + r * 114;
                     int rowBusY = nodeY - 38;
                     int cardW = Math.Min(182, Math.Max(140, (w - 60 - (countInRow - 1) * 16) / countInRow));
                     int totalW = countInRow * cardW + (countInRow - 1) * 16;
@@ -669,9 +818,11 @@ namespace NetworkMasterPortable
                     {
                         MapItem it = items[rowStart + c];
                         int nx = firstCenter + c * step;
-                        bool isWs = it.Kind == "workstation";
-                        Color nBorder = it.OutOfSubnet ? warn : (it.LatencyMs >= 0 ? okCol : (it.PingFail ? errCol : (isWs ? green : cardBorder)));
-                        Color nDot = it.OutOfSubnet ? warn : (it.LatencyMs >= 0 ? okCol : (it.PingFail ? errCol : (isWs ? green : dotBlue)));
+                        bool isWs = it.Kind == "workstation" || it.Kind == "pc";
+                        bool isPh = it.Kind == "phone";
+                        Color kindColor = isWs ? green : (isPh ? phoneCol : dotBlue);
+                        Color nBorder = it.OutOfSubnet ? warn : (it.LatencyMs >= 0 ? okCol : (it.PingFail ? errCol : (isWs || isPh ? kindColor : cardBorder)));
+                        Color nDot = it.OutOfSubnet ? warn : (it.LatencyMs >= 0 ? okCol : (it.PingFail ? errCol : kindColor));
 
                         using (Pen pPen = new Pen(it.OutOfSubnet ? warn : (it.LatencyMs >= 0 ? okCol : (it.PingFail ? errCol : lineCol)), 2f))
                         {
@@ -702,7 +853,8 @@ namespace NetworkMasterPortable
                         DrawNode(g, nRect, card, nBorder, textMain, textMuted,
                             shortTitle,
                             it.DisplayAddress + "\n" + it.Subtitle,
-                            nDot);
+                            nDot,
+                            SelectedKey == it.Key, selCol);
                         nodeHits.Add(new NodeHit { Bounds = nRect, Item = it });
                     }
                     prevBusBottomY = rowBusY;
@@ -710,14 +862,23 @@ namespace NetworkMasterPortable
             }
         }
 
-        private void DrawNode(Graphics g, Rectangle r, Color fill, Color border, Color textMain, Color textMuted, string title, string sub, Color dotColor)
+        private void DrawNode(Graphics g, Rectangle r, Color fill, Color border, Color textMain, Color textMuted, string title, string sub, Color dotColor, bool selected, Color selColor)
         {
             using (GraphicsPath path = CardPanel.RoundedRect(r, 9))
             using (SolidBrush br = new SolidBrush(fill))
-            using (Pen pen = new Pen(border, 1.5f))
+            using (Pen pen = new Pen(selected ? selColor : border, selected ? 2.4f : 1.5f))
             {
                 g.FillPath(br, path);
                 g.DrawPath(pen, path);
+            }
+            if (selected)
+            {
+                Rectangle outer = new Rectangle(r.X - 3, r.Y - 3, r.Width + 6, r.Height + 6);
+                using (GraphicsPath op = CardPanel.RoundedRect(outer, 11))
+                using (Pen open = new Pen(Color.FromArgb(180, selColor), 1.8f))
+                {
+                    g.DrawPath(open, op);
+                }
             }
             using (SolidBrush db = new SolidBrush(dotColor))
             {
@@ -832,7 +993,7 @@ namespace NetworkMasterPortable
     public class MainForm : Form
     {
         private const string AppName = "Network Master";
-        private const string AppVersion = "1.0.17";
+        private const string AppVersion = "1.0.18";
         private const string AppAuthor = "Developed by Artem Leonidovych";
         private const string UpdateApi = "https://api.github.com/repos/ArtemLeonidovich/Network-Master/releases/latest";
         private const string LogoBase64 = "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";
@@ -862,7 +1023,7 @@ namespace NetworkMasterPortable
         private string latestVersion = "";
         private string latestPublishedVersion = "";
         private string lastAutoPrefix = "";
-        private string latestExeName = "NetworkMaster v" + "1.0.17" + ".exe";
+        private string latestExeName = "NetworkMaster v" + "1.0.18" + ".exe";
         private bool routerUnlocked = false;
         private string currentShareRoot = "";
         private string currentBrowsePath = "";
@@ -919,9 +1080,13 @@ namespace NetworkMasterPortable
         private Label lblNetMapTitle, lblNetMapZoom, lblTopoZoom;
         private Button btnNetMapScan, btnNetMapZoomOut, btnNetMapZoomIn, btnNetMapZoomReset;
         private Button btnTopoZoomOut, btnTopoZoomIn, btnTopoZoomReset;
+        private TrackBar trkNetMapZoom, trkTopoZoom;
+        private ComboBox cmbNetMapSort, cmbTopoSort;
         private ProgressBar prgNetMapScan;
         private float netMapZoom = 1.0f;
         private float topoZoom = 1.0f;
+        private string topoSortMode = "default";
+        private bool isSpacePanHeld = false;
         private TextBox txtAdapter, txtWorkgroup, txtIp, txtMask, txtGw, txtDns1, txtDns2, txtNetLog;
         private ComboBox cmbCidr;
         private Button btnModeStatic, btnModeDhcp, btnAutoDetect, btnApplyNet, btnRollbackNet;
@@ -982,6 +1147,35 @@ namespace NetworkMasterPortable
             MinimumSize = new Size(1020, 680);
             StartPosition = FormStartPosition.CenterScreen;
             Font = new Font("Segoe UI", 9.2f);
+            KeyPreview = true;
+            KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Space && !(ActiveControl is TextBoxBase) && !(ActiveControl is ComboBox))
+                {
+                    if (!isSpacePanHeld)
+                    {
+                        isSpacePanHeld = true;
+                        if (netMapCanvas != null) { netMapCanvas.SpaceHeld = true; netMapCanvas.Cursor = Cursors.SizeAll; }
+                        if (topoCanvas != null) { topoCanvas.SpaceHeld = true; topoCanvas.Cursor = Cursors.SizeAll; }
+                    }
+                    e.SuppressKeyPress = true;
+                }
+            };
+            KeyUp += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Space)
+                {
+                    isSpacePanHeld = false;
+                    if (netMapCanvas != null) { netMapCanvas.SpaceHeld = false; netMapCanvas.Cursor = Cursors.Default; }
+                    if (topoCanvas != null) { topoCanvas.SpaceHeld = false; topoCanvas.Cursor = Cursors.Default; }
+                }
+            };
+            Deactivate += (s, e) =>
+            {
+                isSpacePanHeld = false;
+                if (netMapCanvas != null) { netMapCanvas.SpaceHeld = false; netMapCanvas.Cursor = Cursors.Default; }
+                if (topoCanvas != null) { topoCanvas.SpaceHeld = false; topoCanvas.Cursor = Cursors.Default; }
+            };
 
             LoadAppLogo();
             LoadProfiles();
@@ -1299,30 +1493,39 @@ namespace NetworkMasterPortable
             pnlNetwork.Controls.Add(netTabBar);
 
             // Connected devices map card at top of Network tab
-            CardPanel cardMap = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 310), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            CardPanel cardMap = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 344), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             lblNetMapTitle = new Label { Text = "Підключені пристрої мережі (правий клік — IP і папки)", Location = new Point(16, 12), AutoSize = true, Font = new Font("Segoe UI", 9.6f, FontStyle.Bold), Tag = "title" };
-            btnNetMapZoomOut = new Button { Text = "−", Location = new Point(526, 9), Size = new Size(28, 26), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            lblNetMapZoom = new Label { Text = "100%", Location = new Point(556, 14), Size = new Size(44, 18), TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Consolas", 8f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            btnNetMapZoomIn = new Button { Text = "+", Location = new Point(602, 9), Size = new Size(28, 26), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            btnNetMapZoomReset = new Button { Text = "1:1", Location = new Point(634, 9), Size = new Size(38, 26), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 7.8f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            btnNetMapZoomOut.Click += (s, e) => SetCanvasZoom(netMapCanvas, ref netMapZoom, netMapZoom - 0.1f, lblNetMapZoom);
-            btnNetMapZoomIn.Click += (s, e) => SetCanvasZoom(netMapCanvas, ref netMapZoom, netMapZoom + 0.1f, lblNetMapZoom);
-            btnNetMapZoomReset.Click += (s, e) => SetCanvasZoom(netMapCanvas, ref netMapZoom, 1.0f, lblNetMapZoom);
+            cmbNetMapSort = new ComboBox { Location = new Point(488, 9), Size = new Size(184, 24), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.0f), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            cmbNetMapSort.Items.AddRange(new object[] { "За замовч.", "Відстань: ближче → далі", "Відстань: далі → ближче", "Тип: PC → Printer → Phone", "Тип: Printer → PC → Phone", "Тип: Phone → PC → Printer" });
+            cmbNetMapSort.SelectedIndex = 0;
+            cmbNetMapSort.SelectedIndexChanged += (s, e) => ApplySortSelection(cmbNetMapSort.SelectedIndex);
 
             btnNetMapScan = new Button { Text = "Сканувати пристрої", Location = new Point(682, 8), Size = new Size(186, 26), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnNetMapScan.Click += async (s, e) => { await ScanLanDevicesAsync(true); };
             prgNetMapScan = new ProgressBar { Location = new Point(682, 36), Size = new Size(186, 6), Style = ProgressBarStyle.Continuous, Minimum = 0, Maximum = 100, Value = 0, Visible = false, Anchor = AnchorStyles.Top | AnchorStyles.Right };
 
-            netMapScroll = new Panel { Location = new Point(10, 46), Size = new Size(864, 252), AutoScroll = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            netMapCanvas = new TopologyCanvas { Location = Point.Empty, Size = new Size(846, 250) };
-            netMapCanvas.ZoomChanged += (z) => { netMapZoom = z; if (lblNetMapZoom != null) lblNetMapZoom.Text = Math.Round(z * 100) + "%"; SyncCanvas(netMapCanvas); };
+            netMapScroll = new Panel { Location = new Point(10, 46), Size = new Size(864, 256), AutoScroll = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            netMapCanvas = new TopologyCanvas { Location = Point.Empty, Size = new Size(846, 254) };
+            netMapCanvas.ZoomChanged += (z) => { netMapZoom = z; if (trkNetMapZoom != null) trkNetMapZoom.Value = Math.Max(50, Math.Min(200, (int)Math.Round(z * 100))); if (lblNetMapZoom != null) lblNetMapZoom.Text = Math.Round(z * 100) + "%"; SyncCanvas(netMapCanvas); };
             WireTopologyEvents(netMapCanvas);
             netMapScroll.Controls.Add(netMapCanvas);
             netMapScroll.Resize += (s, e) => { if (netMapCanvas != null) SyncCanvas(netMapCanvas); };
-            cardMap.Controls.AddRange(new Control[] { lblNetMapTitle, btnNetMapZoomOut, lblNetMapZoom, btnNetMapZoomIn, btnNetMapZoomReset, btnNetMapScan, prgNetMapScan, netMapScroll });
+
+            Label lblNetZoomHint = new Label { Text = "Ctrl+колесо — масштаб · Space+миша — пересування", Location = new Point(16, 312), Size = new Size(440, 20), Font = new Font("Segoe UI", 7.8f), Tag = "muted" };
+            btnNetMapZoomOut = new Button { Text = "−", Location = new Point(618, 309), Size = new Size(26, 24), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            trkNetMapZoom = new TrackBar { Location = new Point(646, 309), Size = new Size(124, 26), Minimum = 50, Maximum = 200, Value = 100, SmallChange = 5, LargeChange = 10, TickStyle = TickStyle.None, AutoSize = false, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnNetMapZoomIn = new Button { Text = "+", Location = new Point(772, 309), Size = new Size(26, 24), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            lblNetMapZoom = new Label { Text = "100%", Location = new Point(800, 312), Size = new Size(40, 18), TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Consolas", 7.9f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnNetMapZoomReset = new Button { Text = "1:1", Location = new Point(841, 309), Size = new Size(32, 24), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 7.4f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            trkNetMapZoom.Scroll += (s, e) => SetCanvasZoom(netMapCanvas, ref netMapZoom, trkNetMapZoom.Value / 100.0f, lblNetMapZoom, trkNetMapZoom);
+            btnNetMapZoomOut.Click += (s, e) => SetCanvasZoom(netMapCanvas, ref netMapZoom, netMapZoom - 0.1f, lblNetMapZoom, trkNetMapZoom);
+            btnNetMapZoomIn.Click += (s, e) => SetCanvasZoom(netMapCanvas, ref netMapZoom, netMapZoom + 0.1f, lblNetMapZoom, trkNetMapZoom);
+            btnNetMapZoomReset.Click += (s, e) => SetCanvasZoom(netMapCanvas, ref netMapZoom, 1.0f, lblNetMapZoom, trkNetMapZoom);
+
+            cardMap.Controls.AddRange(new Control[] { lblNetMapTitle, cmbNetMapSort, btnNetMapScan, prgNetMapScan, netMapScroll, lblNetZoomHint, btnNetMapZoomOut, trkNetMapZoom, btnNetMapZoomIn, lblNetMapZoom, btnNetMapZoomReset });
             pnlNetSettingsBody.Controls.Add(cardMap);
 
-            int yOff = 320;
+            int yOff = 356;
 
             // Quick templates row
             string[,] presets = new string[,]
@@ -1859,37 +2062,48 @@ namespace NetworkMasterPortable
             pnlTopology = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Visible = false };
             pnlNetwork.Controls.Add(pnlTopology);
 
-            // Ping, approximate distance & zoom toolbar
+            // Ping, approximate distance, sorting & Excel-style zoom toolbar
             CardPanel pingBar = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 62), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             btnTopoPingAll = new Button { Location = new Point(16, 11), Size = new Size(168, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnTopoPingAll.FlatAppearance.BorderSize = 0;
             btnTopoPingAll.Click += async (s, e) => await PingAllTopologyAsync();
             prgTopoPing = new ProgressBar { Location = new Point(16, 45), Size = new Size(168, 6), Style = ProgressBarStyle.Continuous, Minimum = 0, Maximum = 100, Value = 0, Visible = false };
 
-            txtTopoPingIp = MakeInput("", 198, 15, 136);
-            btnTopoPingOne = MakeMiniBtn("Ping IP", 342, 13, 82);
+            txtTopoPingIp = MakeInput("", 198, 15, 130);
+            btnTopoPingOne = MakeMiniBtn("Ping IP", 336, 13, 76);
             btnTopoPingOne.Click += async (s, e) => await PingSingleDeviceAsync(txtTopoPingIp.Text.Trim(), true);
 
-            lblTopoPingStatus = new Label { Location = new Point(436, 18), Size = new Size(270, 22), Font = new Font("Segoe UI", 8.2f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblTopoPingStatus = new Label { Location = new Point(422, 18), Size = new Size(254, 22), Font = new Font("Segoe UI", 8.1f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
 
-            btnTopoZoomOut = new Button { Text = "−", Location = new Point(718, 13), Size = new Size(28, 26), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            lblTopoZoom = new Label { Text = "100%", Location = new Point(748, 18), Size = new Size(44, 18), TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Consolas", 8f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            btnTopoZoomIn = new Button { Text = "+", Location = new Point(794, 13), Size = new Size(28, 26), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            btnTopoZoomReset = new Button { Text = "1:1", Location = new Point(826, 13), Size = new Size(42, 26), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 7.8f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            btnTopoZoomOut.Click += (s, e) => SetCanvasZoom(topoCanvas, ref topoZoom, topoZoom - 0.1f, lblTopoZoom);
-            btnTopoZoomIn.Click += (s, e) => SetCanvasZoom(topoCanvas, ref topoZoom, topoZoom + 0.1f, lblTopoZoom);
-            btnTopoZoomReset.Click += (s, e) => SetCanvasZoom(topoCanvas, ref topoZoom, 1.0f, lblTopoZoom);
+            cmbTopoSort = new ComboBox { Location = new Point(682, 14), Size = new Size(188, 24), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.0f), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            cmbTopoSort.Items.AddRange(new object[] { "За замовч.", "Відстань: ближче → далі", "Відстань: далі → ближче", "Тип: PC → Printer → Phone", "Тип: Printer → PC → Phone", "Тип: Phone → PC → Printer" });
+            cmbTopoSort.SelectedIndex = 0;
+            cmbTopoSort.SelectedIndexChanged += (s, e) => ApplySortSelection(cmbTopoSort.SelectedIndex);
 
-            pingBar.Controls.AddRange(new Control[] { btnTopoPingAll, prgTopoPing, txtTopoPingIp, btnTopoPingOne, lblTopoPingStatus, btnTopoZoomOut, lblTopoZoom, btnTopoZoomIn, btnTopoZoomReset });
+            pingBar.Controls.AddRange(new Control[] { btnTopoPingAll, prgTopoPing, txtTopoPingIp, btnTopoPingOne, lblTopoPingStatus, cmbTopoSort });
             pnlTopology.Controls.Add(pingBar);
 
-            topoScroll = new Panel { Location = new Point(4, 74), Size = new Size(884, 278), AutoScroll = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            topoCanvas = new TopologyCanvas { Location = Point.Empty, Size = new Size(866, 276) };
-            topoCanvas.ZoomChanged += (z) => { topoZoom = z; if (lblTopoZoom != null) lblTopoZoom.Text = Math.Round(z * 100) + "%"; SyncCanvas(topoCanvas); };
+            topoScroll = new Panel { Location = new Point(4, 72), Size = new Size(884, 248), AutoScroll = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            topoCanvas = new TopologyCanvas { Location = Point.Empty, Size = new Size(866, 246) };
+            topoCanvas.ZoomChanged += (z) => { topoZoom = z; if (trkTopoZoom != null) trkTopoZoom.Value = Math.Max(50, Math.Min(200, (int)Math.Round(z * 100))); if (lblTopoZoom != null) lblTopoZoom.Text = Math.Round(z * 100) + "%"; SyncCanvas(topoCanvas); };
             WireTopologyEvents(topoCanvas);
             topoScroll.Controls.Add(topoCanvas);
             topoScroll.Resize += (s, e) => { if (topoCanvas != null) SyncCanvas(topoCanvas); };
             pnlTopology.Controls.Add(topoScroll);
+
+            CardPanel topoZoomBar = new CardPanel { Location = new Point(4, 322), Size = new Size(884, 30), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            Label lblTopoZoomHint = new Label { Text = "Ctrl+колесо — масштаб · Space+миша — пересування", Location = new Point(12, 7), Size = new Size(440, 18), Font = new Font("Segoe UI", 7.8f), Tag = "muted" };
+            btnTopoZoomOut = new Button { Text = "−", Location = new Point(618, 3), Size = new Size(26, 23), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            trkTopoZoom = new TrackBar { Location = new Point(646, 3), Size = new Size(124, 24), Minimum = 50, Maximum = 200, Value = 100, SmallChange = 5, LargeChange = 10, TickStyle = TickStyle.None, AutoSize = false, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnTopoZoomIn = new Button { Text = "+", Location = new Point(772, 3), Size = new Size(26, 23), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            lblTopoZoom = new Label { Text = "100%", Location = new Point(800, 6), Size = new Size(40, 18), TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Consolas", 7.9f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnTopoZoomReset = new Button { Text = "1:1", Location = new Point(841, 3), Size = new Size(34, 23), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 7.4f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            trkTopoZoom.Scroll += (s, e) => SetCanvasZoom(topoCanvas, ref topoZoom, trkTopoZoom.Value / 100.0f, lblTopoZoom, trkTopoZoom);
+            btnTopoZoomOut.Click += (s, e) => SetCanvasZoom(topoCanvas, ref topoZoom, topoZoom - 0.1f, lblTopoZoom, trkTopoZoom);
+            btnTopoZoomIn.Click += (s, e) => SetCanvasZoom(topoCanvas, ref topoZoom, topoZoom + 0.1f, lblTopoZoom, trkTopoZoom);
+            btnTopoZoomReset.Click += (s, e) => SetCanvasZoom(topoCanvas, ref topoZoom, 1.0f, lblTopoZoom, trkTopoZoom);
+            topoZoomBar.Controls.AddRange(new Control[] { lblTopoZoomHint, btnTopoZoomOut, trkTopoZoom, btnTopoZoomIn, lblTopoZoom, btnTopoZoomReset });
+            pnlTopology.Controls.Add(topoZoomBar);
 
             // Devices RTT & approximate distance table
             gridTopoDevices = new DataGridView
@@ -2417,9 +2631,22 @@ namespace NetworkMasterPortable
                 gridTopoDevices.Columns["Status"].HeaderText = isEn ? "Status" : "Статус";
             }
 
+            string[] sortLabels = isEn
+                ? new string[] { "Sort: Default", "Distance: Nearest", "Distance: Farthest", "Type: PC → Printer → Phone", "Type: Printer → PC → Phone", "Type: Phone → PC → Printer" }
+                : new string[] { "За замовч.", "Відстань: ближче → далі", "Відстань: далі → ближче", "Тип: PC → Printer → Phone", "Тип: Printer → PC → Phone", "Тип: Phone → PC → Printer" };
+            ComboBox[] sortBoxes = new ComboBox[] { cmbNetMapSort, cmbTopoSort };
+            foreach (var sb in sortBoxes)
+            {
+                if (sb == null) continue;
+                int prevIdx = sb.SelectedIndex >= 0 ? sb.SelectedIndex : 0;
+                sb.Items.Clear();
+                sb.Items.AddRange(sortLabels);
+                sb.SelectedIndex = Math.Min(prevIdx, sortLabels.Length - 1);
+            }
+
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Merged Network and Topology & Subnet into tabs, added Zoom In/Out for device diagrams, and added progress bars for scanning and update downloads.\r\nv1.0.16 — Added approximate router distance estimates and live Ping controls on the Topology & Subnet view.\r\nv1.0.15 — Removed default preset values from network auto-scanning so clicking Scan always detects and scans the active connected network.\r\nv1.0.14 — Added Windows 10/11 app manifest and SHA-256 verification."
-                : "v" + AppVersion + " — Об’єднано «Мережа» і «Топологія і підмережа» закладками, додано масштабування (zoom) для схем пристроїв і прогрес-бари для сканування та завантаження оновлень.\r\nv1.0.16 — Додано приблизну відстань пристроїв від роутера та функцію Ping у розділі «Топологія і підмережа».\r\nv1.0.15 — Прибрано всі значення за замовчуванням при автоскануванні: натискання «Сканувати» автоматично визначає й сканує поточну підключену мережу.\r\nv1.0.14 — Додано маніфест Windows 10/11 та перевірку SHA-256.";
+                ? "v" + AppVersion + " — Excel-style zoom slider, Ctrl+Scroll zoom, Space+Drag pan, Phone device detection, sorting by distance/type, selection highlight outline, top PC/Printer/Phone legend, type-aware context menu, and improved update checks.\r\nv1.0.17 — Merged Network and Topology & Subnet into tabs, added Zoom In/Out for device diagrams, and added progress bars for scanning and update downloads.\r\nv1.0.16 — Added approximate router distance estimates and live Ping controls on the Topology & Subnet view.\r\nv1.0.15 — Removed default preset values from network auto-scanning so clicking Scan always detects and scans the active connected network."
+                : "v" + AppVersion + " — Бігунок масштабу (як у Excel), Ctrl+колесо та Space+миша (як у Photoshop), відображення телефонів (Phone), сортування за відстанню/типом, обводка вибраного пристрою, легенда PC/Printer/Phone, оновлене контекстне меню за типом та покращена перевірка оновлень.\r\nv1.0.17 — Об’єднано «Мережа» і «Топологія і підмережа» закладками, додано масштабування (zoom) для схем пристроїв і прогрес-бари для сканування та завантаження оновлень.\r\nv1.0.16 — Додано приблизну відстань пристроїв від роутера та функцію Ping у розділі «Топологія і підмережа».\r\nv1.0.15 — Прибрано всі значення за замовчуванням при автоскануванні: натискання «Сканувати» автоматично визначає й сканує поточну підключену мережу.";
 
             RefreshHeaderMeta();
             RefreshGuide();
@@ -2535,12 +2762,24 @@ namespace NetworkMasterPortable
             };
         }
 
-        private void SetCanvasZoom(TopologyCanvas c, ref float field, float nextZoom, Label lbl)
+        private void ApplySortSelection(int idx)
+        {
+            string[] modes = new string[] { "default", "distance_asc", "distance_desc", "type_pc", "type_printer", "type_phone" };
+            if (idx < 0 || idx >= modes.Length) idx = 0;
+            topoSortMode = modes[idx];
+            if (cmbNetMapSort != null && cmbNetMapSort.SelectedIndex != idx) cmbNetMapSort.SelectedIndex = idx;
+            if (cmbTopoSort != null && cmbTopoSort.SelectedIndex != idx) cmbTopoSort.SelectedIndex = idx;
+            RefreshTopology();
+        }
+
+        private void SetCanvasZoom(TopologyCanvas c, ref float field, float nextZoom, Label lbl, TrackBar trk)
         {
             if (nextZoom < 0.5f) nextZoom = 0.5f;
             if (nextZoom > 2.0f) nextZoom = 2.0f;
-            field = (float)Math.Round(nextZoom, 1);
+            field = (float)Math.Round(nextZoom, 2);
             if (lbl != null) lbl.Text = Math.Round(field * 100) + "%";
+            int pct = Math.Max(50, Math.Min(200, (int)Math.Round(field * 100)));
+            if (trk != null && trk.Value != pct) trk.Value = pct;
             if (c != null) SyncCanvas(c);
         }
 
@@ -2561,6 +2800,7 @@ namespace NetworkMasterPortable
             c.PingLatency = topoPingLatency;
             c.PingFailed = topoPingFailed;
             c.WorkstationDistance = workstationDistance;
+            c.SortMode = topoSortMode;
             float z = c == netMapCanvas ? netMapZoom : topoZoom;
             c.Zoom = z;
             int baseH = c.CalculateRequiredHeight();
@@ -2743,6 +2983,9 @@ namespace NetworkMasterPortable
             if (gridTopoDevices == null) return;
             gridTopoDevices.Rows.Clear();
             HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            List<object[]> rows = new List<object[]>();
+            List<int> rowRtts = new List<int>();
+            List<string> rowKinds = new List<string>();
 
             string gw = txtGw.Text.Trim();
             if (!string.IsNullOrEmpty(gw))
@@ -2751,14 +2994,16 @@ namespace NetworkMasterPortable
                 int rtt;
                 bool ok = topoPingLatency.TryGetValue(gw, out rtt);
                 bool fail = !ok && topoPingFailed.Contains(gw);
-                gridTopoDevices.Rows.Add(
+                rows.Add(new object[] {
                     isEn ? "Router / Gateway" : "Роутер / Шлюз",
                     gw,
                     "Router",
                     ok ? (rtt + " ms") : "—",
                     TopologyCanvas.EstimateDistance(0, true, isEn),
                     ok ? (isEn ? "Reachable" : "Відповідає") : (fail ? (isEn ? "Timeout" : "Таймаут") : "—")
-                );
+                });
+                rowRtts.Add(0);
+                rowKinds.Add("router");
             }
 
             string myIp = txtIp.Text.Trim();
@@ -2769,14 +3014,16 @@ namespace NetworkMasterPortable
                 bool ok = topoPingLatency.TryGetValue(myIp, out rtt);
                 bool fail = !ok && topoPingFailed.Contains(myIp);
                 string dist = !string.IsNullOrEmpty(workstationDistance) ? workstationDistance : TopologyCanvas.EstimateDistance(ok ? rtt : -1, false, isEn);
-                gridTopoDevices.Rows.Add(
+                rows.Add(new object[] {
                     isEn ? "Workstation" : "Робоча станція",
                     myIp,
                     txtAdapter.Text.Trim(),
                     ok ? (rtt + " ms") : "—",
                     dist,
                     ok ? (isEn ? "Reachable" : "Відповідає") : (fail ? (isEn ? "Timeout" : "Таймаут") : "—")
-                );
+                });
+                rowRtts.Add(ok ? rtt : -1);
+                rowKinds.Add("pc");
             }
 
             foreach (var p in printers)
@@ -2788,14 +3035,16 @@ namespace NetworkMasterPortable
                 int rtt;
                 bool ok = topoPingLatency.TryGetValue(h, out rtt);
                 bool fail = !ok && topoPingFailed.Contains(h);
-                gridTopoDevices.Rows.Add(
+                rows.Add(new object[] {
                     string.IsNullOrEmpty(p.Name) ? h : p.Name,
                     h,
-                    p.Protocol.ToUpper(),
+                    "Printer (" + p.Protocol.ToUpper() + ")",
                     ok ? (rtt + " ms") : "—",
                     TopologyCanvas.EstimateDistance(ok ? rtt : -1, false, isEn),
                     ok ? (isEn ? "Reachable" : "Відповідає") : (fail ? (isEn ? "Timeout" : "Таймаут") : "—")
-                );
+                });
+                rowRtts.Add(ok ? rtt : -1);
+                rowKinds.Add("printer");
             }
 
             foreach (var d in lanDevices)
@@ -2811,14 +3060,54 @@ namespace NetworkMasterPortable
                 else if (topoPingFailed.Contains(ip)) { rtt = -1; fail = true; }
                 else if (d.LatencyMs > 0) ok = true;
 
-                gridTopoDevices.Rows.Add(
+                bool isPh = !d.IsPrinter && (d.IsPhone || string.Equals(d.DeviceType, "Phone", StringComparison.OrdinalIgnoreCase) || TopologyCanvas.IsPhoneHost(d.Hostname, null));
+                string kindKey = d.IsPrinter ? "printer" : (isPh ? "phone" : (d.HasSmb ? "pc" : "device"));
+                rows.Add(new object[] {
                     (!string.IsNullOrEmpty(d.Hostname) && d.Hostname != ip) ? d.Hostname : ip,
                     ip,
                     d.DeviceType,
                     ok ? (rtt + " ms") : "—",
                     TopologyCanvas.EstimateDistance(ok ? rtt : -1, false, isEn),
                     ok ? (isEn ? "Reachable" : "Відповідає") : (fail ? (isEn ? "Timeout" : "Таймаут") : "—")
-                );
+                });
+                rowRtts.Add(ok ? rtt : -1);
+                rowKinds.Add(kindKey);
+            }
+
+            List<int> order = new List<int>();
+            for (int i = 0; i < rows.Count; i++) order.Add(i);
+            if (topoSortMode == "distance_asc")
+            {
+                order.Sort((a, b) =>
+                {
+                    if (rowKinds[a] == "router") return -1;
+                    if (rowKinds[b] == "router") return 1;
+                    int ra = rowRtts[a] >= 0 ? rowRtts[a] : int.MaxValue;
+                    int rb = rowRtts[b] >= 0 ? rowRtts[b] : int.MaxValue;
+                    return ra.CompareTo(rb);
+                });
+            }
+            else if (topoSortMode == "distance_desc")
+            {
+                order.Sort((a, b) =>
+                {
+                    if (rowKinds[a] == "router") return -1;
+                    if (rowKinds[b] == "router") return 1;
+                    return rowRtts[b].CompareTo(rowRtts[a]);
+                });
+            }
+            else if (!string.IsNullOrEmpty(topoSortMode) && topoSortMode.StartsWith("type_"))
+            {
+                order.Sort((a, b) =>
+                {
+                    if (rowKinds[a] == "router") return -1;
+                    if (rowKinds[b] == "router") return 1;
+                    return TopologyCanvas.GetTypeSortOrder(rowKinds[a], topoSortMode).CompareTo(TopologyCanvas.GetTypeSortOrder(rowKinds[b], topoSortMode));
+                });
+            }
+            foreach (int idx in order)
+            {
+                gridTopoDevices.Rows.Add(rows[idx]);
             }
         }
 
@@ -3464,34 +3753,81 @@ namespace NetworkMasterPortable
             {
                 try
                 {
+                    latestExeUrl = "";
                     string json = FetchTextHttps(UpdateApi);
                     Match m = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
-                    Match a = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.exe)\"");
-                    if (a.Success) latestExeUrl = a.Groups[1].Value;
-                    if (m.Success)
+                    string latest = m.Success ? m.Groups[1].Value.TrimStart('v', 'V') : "";
+                    MatchCollection assets = Regex.Matches(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.exe)\"", RegexOptions.IgnoreCase);
+                    foreach (Match am in assets)
                     {
-                        string latest = m.Groups[1].Value.TrimStart('v', 'V');
+                        string cand = am.Groups[1].Value;
+                        if (!string.IsNullOrEmpty(latest) && cand.IndexOf(latest, StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            latestExeUrl = cand;
+                            break;
+                        }
+                        if (string.IsNullOrEmpty(latestExeUrl)) latestExeUrl = cand;
+                    }
+                    if (!string.IsNullOrEmpty(latest))
+                    {
                         latestPublishedVersion = latest;
                         bool hasNewer = CompareSemver(latest, AppVersion) > 0;
                         latestVersion = hasNewer ? latest : "";
                         latestExeName = "NetworkMaster v" + latest + ".exe";
+                        if (!IsDisposed && IsHandleCreated)
+                        {
+                            Invoke(new Action(() =>
+                            {
+                                btnUpdateApp.Visible = hasNewer;
+                                btnUpdateApp.Text = (isEn ? "Update program" : "Оновити програму") + " (v" + latest + ")";
+                                lblUpdateStatus.Text = hasNewer
+                                    ? (isEn ? "New version available: v" + latest : "Доступна нова версія: v" + latest)
+                                    : (isEn ? "You are running the latest version v" + AppVersion : "У вас встановлена актуальна версія v" + AppVersion);
+                            }));
+                        }
+                    }
+                    else
+                    {
+                        if (!IsDisposed && IsHandleCreated)
+                        {
+                            Invoke(new Action(() =>
+                            {
+                                btnUpdateApp.Visible = false;
+                                lblUpdateStatus.Text = isEn ? "No published releases found yet." : "Опублікованих релізів ще не знайдено.";
+                            }));
+                        }
+                    }
+                }
+                catch (WebException wex)
+                {
+                    HttpWebResponse hr = wex.Response as HttpWebResponse;
+                    int code = hr != null ? (int)hr.StatusCode : 0;
+                    string msg = code == 404
+                        ? (isEn ? "No published releases found yet." : "Опублікованих релізів ще не знайдено.")
+                        : (code == 403
+                            ? (isEn ? "Rate limit reached. Try again later." : "Перевищено ліміт запитів. Спробуйте пізніше.")
+                            : (code > 0
+                                ? (isEn ? "Update server returned HTTP " + code : "Сервер оновлень повернув помилку HTTP " + code)
+                                : (isEn ? "Network error while checking updates." : "Помилка мережі під час перевірки оновлень.")));
+                    if (!IsDisposed && IsHandleCreated)
+                    {
                         Invoke(new Action(() =>
                         {
-                            btnUpdateApp.Visible = hasNewer;
-                            btnUpdateApp.Text = (isEn ? "Update program" : "Оновити програму") + " (v" + latest + ")";
-                            lblUpdateStatus.Text = hasNewer
-                                ? (isEn ? "New version available: v" + latest : "Доступна нова версія: v" + latest)
-                                : (isEn ? "You are running the latest version v" + AppVersion : "У вас встановлена актуальна версія v" + AppVersion);
+                            btnUpdateApp.Visible = false;
+                            lblUpdateStatus.Text = msg;
                         }));
                     }
                 }
                 catch
                 {
-                    Invoke(new Action(() =>
+                    if (!IsDisposed && IsHandleCreated)
                     {
-                        btnUpdateApp.Visible = false;
-                        lblUpdateStatus.Text = isEn ? "No published updates found right now." : "Нових оновлень зараз не знайдено.";
-                    }));
+                        Invoke(new Action(() =>
+                        {
+                            btnUpdateApp.Visible = false;
+                            lblUpdateStatus.Text = isEn ? "Failed to check for updates." : "Не вдалося перевірити оновлення.";
+                        }));
+                    }
                 }
             });
             btnCheckUpdates.Enabled = true;
@@ -3690,7 +4026,7 @@ namespace NetworkMasterPortable
                 }
                 catch { }
 
-                int[] probePorts = new int[] { 445, 9100, 631, 515, 80, 443, 3389, 22 };
+                int[] probePorts = new int[] { 445, 9100, 631, 515, 80, 443, 3389, 22, 62078, 5555 };
                 Parallel.For(1, 255, new ParallelOptions { MaxDegreeOfParallelism = 24 }, i =>
                 {
                     string ip = prefix + "." + i;
@@ -3741,16 +4077,18 @@ namespace NetworkMasterPortable
                     string mac = arpMap.ContainsKey(ip) ? arpMap[ip] : "-";
                     bool hasSmb = openPorts.Contains(445);
                     bool isPrinter = openPorts.Contains(9100) || openPorts.Contains(631) || openPorts.Contains(515);
+                    bool isPhone = !isPrinter && TopologyCanvas.IsPhoneHost(host, openPorts);
                     string dtype = "Other";
                     if (ip == gwIp) dtype = "Router";
                     else if (isPrinter) dtype = "Printer";
+                    else if (isPhone) dtype = "Phone";
                     else if (hasSmb || openPorts.Contains(3389)) dtype = "PC / Server";
                     else if (openPorts.Contains(80) || openPorts.Contains(443)) dtype = "Web";
                     else if (openPorts.Contains(22)) dtype = "SSH";
 
                     List<string> pStr = new List<string>();
                     foreach (int op in openPorts) pStr.Add(op.ToString());
-                    LanDeviceRow row = new LanDeviceRow { Ip = ip, Mac = mac, Hostname = host, Ports = string.Join(", ", pStr.ToArray()), DeviceType = dtype, LatencyMs = lat, HasSmb = hasSmb, IsPrinter = isPrinter };
+                    LanDeviceRow row = new LanDeviceRow { Ip = ip, Mac = mac, Hostname = host, Ports = string.Join(", ", pStr.ToArray()), DeviceType = dtype, LatencyMs = lat, HasSmb = hasSmb, IsPrinter = isPrinter, IsPhone = isPhone };
                     lock (locker) found.Add(row);
                     int curOk = Interlocked.Increment(ref lanDone);
                     int pctOk = Math.Min(100, (curOk * 100) / 254);

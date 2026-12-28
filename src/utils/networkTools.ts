@@ -1,7 +1,7 @@
 import { APP_AUTHOR, APP_NAME, APP_VERSION } from '../constants';
 import { TargetOS } from '../types';
 
-export type LanDeviceType = 'router' | 'printer' | 'pc' | 'web' | 'ssh' | 'other';
+export type LanDeviceType = 'router' | 'printer' | 'pc' | 'phone' | 'web' | 'ssh' | 'other';
 
 export interface LanDevice {
   ip: string;
@@ -53,9 +53,24 @@ export interface RouterConfig {
   rebootAfterApply: boolean;
 }
 
-export function classifyDeviceByPorts(ports: number[], ip: string, gateway: string): LanDeviceType {
+const PHONE_NAME_RE =
+  /\b(iphone|ipad|android|galaxy|samsung|xiaomi|redmi|poco|huawei|honor|pixel|oneplus|oppo|vivo|realme|nokia|motorola|moto|smartphone|phone|mobile|sm-[a-z]\d)/i;
+
+export function isPhoneDeviceHint(hostname: string, ports: number[] = []): boolean {
+  if (ports.includes(62078) || ports.includes(5555)) return true;
+  if (!hostname) return false;
+  return PHONE_NAME_RE.test(hostname);
+}
+
+export function classifyDeviceByPorts(
+  ports: number[],
+  ip: string,
+  gateway: string,
+  hostname = ''
+): LanDeviceType {
   if (gateway && ip === gateway) return 'router';
   if (ports.includes(9100) || ports.includes(631) || ports.includes(515)) return 'printer';
+  if (isPhoneDeviceHint(hostname, ports)) return 'phone';
   if (ports.includes(445) || ports.includes(3389)) return 'pc';
   if (ports.includes(22) && !ports.includes(80) && !ports.includes(443)) return 'ssh';
   if (ports.includes(80) || ports.includes(443)) return 'web';
@@ -131,8 +146,12 @@ export function parseLanScanOutput(raw: string, gateway: string): {
         .map((n) => parseInt(n.trim(), 10))
         .filter((n) => Number.isFinite(n) && n > 0 && n <= 65535);
       const rawType = (cols[5] || '').trim().toLowerCase() as LanDeviceType;
-      const validTypes: LanDeviceType[] = ['router', 'printer', 'pc', 'web', 'ssh', 'other'];
-      const type = validTypes.includes(rawType) ? rawType : classifyDeviceByPorts(ports, ip, gateway);
+      const validTypes: LanDeviceType[] = ['router', 'printer', 'pc', 'phone', 'web', 'ssh', 'other'];
+      const inferred = classifyDeviceByPorts(ports, ip, gateway, hostname);
+      const type =
+        validTypes.includes(rawType) && !(rawType === 'other' && inferred === 'phone')
+          ? rawType
+          : inferred;
       const latencyMs = parseInt(cols[6] || '0', 10) || 0;
       devices.push({ ip, mac, hostname, ports, type, latencyMs });
       continue;
@@ -239,7 +258,7 @@ $Jobs = 1..254 | ForEach-Object {
       if ($rep.Status -eq 'Success') { $alive = $true; $lat = [int]$rep.RoundtripTime }
     } catch {}
     $ports = @()
-    foreach ($p in @(22, 80, 443, 445, 515, 631, 3389, 9100)) {
+    foreach ($p in @(22, 80, 443, 445, 515, 631, 3389, 5555, 9100, 62078)) {
       $tcp = New-Object System.Net.Sockets.TcpClient
       try {
         $ar = $tcp.BeginConnect($tIp, $p, $null, $null)
@@ -254,6 +273,7 @@ $Jobs = 1..254 | ForEach-Object {
     $type = 'other'
     if ($tIp -eq $gwIp) { $type = 'router' }
     elseif (($ports -contains 9100) -or ($ports -contains 631) -or ($ports -contains 515)) { $type = 'printer' }
+    elseif (($ports -contains 62078) -or ($ports -contains 5555) -or ($hn -match '(?i)(iphone|ipad|android|galaxy|samsung|xiaomi|redmi|poco|huawei|honor|pixel|oneplus|oppo|vivo|realme|nokia|motorola|moto|phone|mobile|sm-[a-z]\d)')) { $type = 'phone' }
     elseif (($ports -contains 445) -or ($ports -contains 3389)) { $type = 'pc' }
     elseif (($ports -contains 80) -or ($ports -contains 443)) { $type = 'web' }
     elseif ($ports -contains 22) { $type = 'ssh' }

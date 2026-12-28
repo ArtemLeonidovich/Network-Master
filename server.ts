@@ -40,12 +40,82 @@ function buildSafeExeFilename(version: string): string {
   return `${cleanApp} v${safeVer}.exe`;
 }
 
+interface CachedUpdateMeta {
+  fetchedAt: number;
+  status: number;
+  payload: Record<string, unknown>;
+}
+
+let cachedUpdateMeta: CachedUpdateMeta | null = null;
+const UPDATE_CACHE_TTL_MS = 60_000;
+
 async function createServer() {
   const app = express();
   const port = Number(process.env.PORT) || 3000;
 
+  // Same-origin cached update check proxy to avoid browser CORS/rate-limit issues
+  app.get('/api/check-update', async (_req, res) => {
+    try {
+      const now = Date.now();
+      if (cachedUpdateMeta && now - cachedUpdateMeta.fetchedAt < UPDATE_CACHE_TTL_MS) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(cachedUpdateMeta.status).json(cachedUpdateMeta.payload);
+        return;
+      }
+
+      const metaRes = await fetch(UPDATE_CHECK_ENDPOINT, {
+        headers: {
+          Accept: 'application/vnd.github+json',
+          'User-Agent': `NetworkMaster/${APP_VERSION}`,
+        },
+      });
+
+      if (metaRes.status === 404) {
+        const payload = { status: 'no-releases', assets: [] };
+        cachedUpdateMeta = { fetchedAt: now, status: 200, payload };
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(200).json(payload);
+        return;
+      }
+
+      if (!metaRes.ok) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(502).json({
+          status: 'error',
+          code: metaRes.status,
+          error: 'Update service returned HTTP ' + metaRes.status,
+        });
+        return;
+      }
+
+      const release = (await metaRes.json()) as GitHubRelease & {
+        name?: string;
+        body?: string;
+        published_at?: string;
+      };
+      const payload = {
+        status: 'ok',
+        tag_name: release.tag_name || '',
+        name: release.name || '',
+        body: release.body || '',
+        published_at: release.published_at || '',
+        assets: (release.assets || []).map((a) => ({
+          name: a.name || '',
+          size: a.size || 0,
+          browser_download_url: a.browser_download_url || '',
+        })),
+      };
+      cachedUpdateMeta = { fetchedAt: now, status: 200, payload };
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json(payload);
+    } catch {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(502).json({ status: 'error', error: 'Update check proxy error.' });
+    }
+  });
+
   // Same-origin download proxy so browsers strictly honor Content-Disposition
-  // with the exact current version filename (e.g., "NetworkMaster v1.0.12.exe")
+  // with the exact current version filename (e.g., "NetworkMaster v1.0.18.exe")
   // instead of falling back to GitHub's dot-sanitized asset name.
   app.get('/api/download-exe', async (req, res) => {
     try {

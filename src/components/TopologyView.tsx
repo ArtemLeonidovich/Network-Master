@@ -1,5 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Activity, Check, Copy, Loader2, Radar, RotateCcw, Terminal, Wifi, ZoomIn, ZoomOut } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Activity,
+  Check,
+  Copy,
+  Loader2,
+  Monitor,
+  Printer,
+  Radar,
+  RotateCcw,
+  Smartphone,
+  Terminal,
+  Wifi,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { Lang, UI_TEXT } from '../i18n';
 import { NetworkConfig, NetworkPrinter, TargetOS } from '../types';
 import {
@@ -15,6 +29,7 @@ import {
   LanDevice,
   PingProbeResult,
   estimateDistanceFromLatency,
+  isPhoneDeviceHint,
   probeDeviceHttp,
 } from '../utils/networkTools';
 
@@ -26,9 +41,17 @@ interface TopologyViewProps {
   lanDevices?: LanDevice[];
 }
 
+type TopoSortMode =
+  | 'default'
+  | 'distance_asc'
+  | 'distance_desc'
+  | 'type_pc'
+  | 'type_printer'
+  | 'type_phone';
+
 interface TopologyNode {
   id: string;
-  kind: 'router' | 'pc' | 'printer' | 'device';
+  kind: 'router' | 'pc' | 'printer' | 'phone' | 'device';
   label: string;
   ip: string;
   sub: string;
@@ -40,6 +63,31 @@ interface TopologyNode {
 function buildPingCommand(ip: string, os: TargetOS): string {
   const clean = ip.trim().replace(/[^a-zA-Z0-9._-]/g, '');
   return os === 'windows' ? `ping -n 4 ${clean}` : `ping -c 4 ${clean}`;
+}
+
+function getTopoTypeOrder(kind: TopologyNode['kind'], mode: TopoSortMode): number {
+  if (mode === 'type_printer') {
+    if (kind === 'printer') return 0;
+    if (kind === 'pc') return 1;
+    if (kind === 'phone') return 2;
+    return 3;
+  }
+  if (mode === 'type_phone') {
+    if (kind === 'phone') return 0;
+    if (kind === 'pc') return 1;
+    if (kind === 'printer') return 2;
+    return 3;
+  }
+  if (kind === 'pc') return 0;
+  if (kind === 'printer') return 1;
+  if (kind === 'phone') return 2;
+  return 3;
+}
+
+function isEditableEl(el: EventTarget | null): boolean {
+  if (!(el instanceof HTMLElement)) return false;
+  const tag = el.tagName.toLowerCase();
+  return tag === 'input' || tag === 'textarea' || tag === 'select' || el.isContentEditable;
 }
 
 export function TopologyView({
@@ -59,9 +107,65 @@ export function TopologyView({
   const [pingingIps, setPingingIps] = useState<Record<string, boolean>>({});
   const [pingingAll, setPingingAll] = useState(false);
   const [pingProgress, setPingProgress] = useState<{ done: number; total: number } | null>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    scrollLeft: number;
+    scrollTop: number;
+  }>({ active: false, startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0 });
   const [zoom, setZoom] = useState(1);
-  const clampZoom = (v: number) => Math.round(Math.min(2, Math.max(0.5, v)) * 10) / 10;
+  const [spaceHeld, setSpaceHeld] = useState(false);
+  const [isPanning, setIsPanning] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [sortMode, setSortMode] = useState<TopoSortMode>('default');
+  const clampZoom = (v: number) => Math.round(Math.min(2, Math.max(0.5, v)) * 20) / 20;
   const [customTargets, setCustomTargets] = useState<string[]>([]);
+
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        setZoom((z) => clampZoom(z + (e.deltaY < 0 ? 0.1 : -0.1)));
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !isEditableEl(e.target)) {
+        if (!spaceHeld) setSpaceHeld(true);
+        if (canvasRef.current && canvasRef.current.matches(':hover')) {
+          e.preventDefault();
+        }
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') {
+        setSpaceHeld(false);
+        setIsPanning(false);
+        dragRef.current.active = false;
+      }
+    };
+    const onBlur = () => {
+      setSpaceHeld(false);
+      setIsPanning(false);
+      dragRef.current.active = false;
+    };
+    window.addEventListener('keydown', onKeyDown, { passive: false });
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [spaceHeld]);
 
   // Seed RTT from already-scanned LAN devices (without overriding live ping results)
   useEffect(() => {
@@ -157,19 +261,24 @@ export function TopologyView({
       const ip = d.ip.trim();
       if (!ip || seen.has(ip)) continue;
       seen.add(ip);
-      const isPrinter = d.type === 'printer';
+      const isPrinter = d.type === 'printer' || d.ports.includes(9100) || d.ports.includes(631) || d.ports.includes(515);
+      const isPhone = !isPrinter && (d.type === 'phone' || isPhoneDeviceHint(d.hostname, d.ports));
+      const isPc = !isPrinter && !isPhone && (d.type === 'pc' || d.ports.includes(445) || d.ports.includes(3389));
       list.push({
         id: `dev-${ip}`,
-        kind: isPrinter ? 'printer' : 'device',
+        kind: isPrinter ? 'printer' : isPhone ? 'phone' : isPc ? 'pc' : 'device',
         label: d.hostname && d.hostname !== ip ? d.hostname : ip,
         ip,
         sub: ip,
-        extra:
-          d.type === 'printer'
+        extra: isPrinter
+          ? isUk
+            ? 'Принтер'
+            : 'Printer'
+          : isPhone
             ? isUk
-              ? 'Принтер'
-              : 'Printer'
-            : d.type === 'pc'
+              ? 'Телефон (Phone)'
+              : 'Phone'
+            : isPc
               ? isUk
                 ? 'ПК / SMB'
                 : 'PC / SMB'
@@ -224,8 +333,53 @@ export function TopologyView({
     return list;
   }, [network, activePrinters, lanDevices, customTargets, t, isUk]);
 
+  const getNodeLatencyMs = (node: TopologyNode): number => {
+    if (node.kind === 'router') return 0;
+    if (!node.ip) return -1;
+    const live = pingResults[node.ip];
+    if (live) return live.reachable && live.latencyMs !== null ? live.latencyMs : -1;
+    if (node.initialLatencyMs && node.initialLatencyMs > 0) return node.initialLatencyMs;
+    return -1;
+  };
+
+  const sortNodes = (nodes: TopologyNode[], keepRouterFirst: boolean) => {
+    if (sortMode === 'default') return nodes;
+    const router = keepRouterFirst ? nodes.filter((n) => n.kind === 'router') : [];
+    const rest = keepRouterFirst ? nodes.filter((n) => n.kind !== 'router') : [...nodes];
+    rest.sort((a, b) => {
+      if (sortMode === 'distance_asc') {
+        const la = getNodeLatencyMs(a);
+        const lb = getNodeLatencyMs(b);
+        const va = la >= 0 ? la : Number.MAX_SAFE_INTEGER;
+        const vb = lb >= 0 ? lb : Number.MAX_SAFE_INTEGER;
+        return va - vb;
+      }
+      if (sortMode === 'distance_desc') {
+        const la = getNodeLatencyMs(a);
+        const lb = getNodeLatencyMs(b);
+        return lb - la;
+      }
+      return getTopoTypeOrder(a.kind, sortMode) - getTopoTypeOrder(b.kind, sortMode);
+    });
+    return [...router, ...rest];
+  };
+
+  const sortedAllNodes = useMemo(
+    () => sortNodes(allNodes, true),
+    [allNodes, sortMode, pingResults]
+  );
+
   const endpointNodes = useMemo(
-    () => allNodes.filter((n) => n.kind !== 'router'),
+    () => sortedAllNodes.filter((n) => n.kind !== 'router'),
+    [sortedAllNodes]
+  );
+
+  const legendGroups = useMemo(
+    () => ({
+      pcList: allNodes.filter((n) => n.kind === 'pc'),
+      printerList: allNodes.filter((n) => n.kind === 'printer'),
+      phoneList: allNodes.filter((n) => n.kind === 'phone'),
+    }),
     [allNodes]
   );
 
@@ -322,46 +476,19 @@ export function TopologyView({
                   {t.maskLabel}: {network.subnetMask}
                 </span>
               )}
-              <div
-                role="group"
-                aria-label={isUk ? 'Масштаб схеми' : 'Diagram zoom'}
-                className="inline-flex items-center rounded-md bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75] overflow-hidden"
+              <select
+                value={sortMode}
+                onChange={(e) => setSortMode(e.target.value as TopoSortMode)}
+                aria-label={isUk ? 'Сортування пристроїв' : 'Sort devices'}
+                className="px-2 py-1.5 text-[11px] font-medium rounded-md bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-[#E3ECF3] focus:outline-none focus:border-[#66C0F4] cursor-pointer"
               >
-                <button
-                  type="button"
-                  onClick={() => setZoom((z) => clampZoom(z - 0.1))}
-                  disabled={zoom <= 0.5}
-                  title={isUk ? 'Зменшити' : 'Zoom out'}
-                  aria-label={isUk ? 'Зменшити' : 'Zoom out'}
-                  className="p-1.5 text-[#4F6070] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] disabled:opacity-40 transition-colors cursor-pointer"
-                >
-                  <ZoomOut className="w-3.5 h-3.5" />
-                </button>
-                <span className="px-2 text-[11px] font-mono tabular-nums text-[#171A21] dark:text-white min-w-[44px] text-center select-none">
-                  {Math.round(zoom * 100)}%
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setZoom((z) => clampZoom(z + 0.1))}
-                  disabled={zoom >= 2}
-                  title={isUk ? 'Збільшити' : 'Zoom in'}
-                  aria-label={isUk ? 'Збільшити' : 'Zoom in'}
-                  className="p-1.5 text-[#4F6070] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] disabled:opacity-40 transition-colors cursor-pointer"
-                >
-                  <ZoomIn className="w-3.5 h-3.5" />
-                </button>
-                {zoom !== 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setZoom(1)}
-                    title={isUk ? 'Скинути масштаб' : 'Reset zoom'}
-                    aria-label={isUk ? 'Скинути масштаб' : 'Reset zoom'}
-                    className="p-1.5 border-l border-[#C5D2DF] dark:border-[#3A5A75] text-[#1A75B8] dark:text-[#66C0F4] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] transition-colors cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
+                <option value="default">{isUk ? 'Сортування: За замовч.' : 'Sort: Default'}</option>
+                <option value="distance_asc">{isUk ? 'Відстань: ближче → далі' : 'Distance: Nearest'}</option>
+                <option value="distance_desc">{isUk ? 'Відстань: далі → ближче' : 'Distance: Farthest'}</option>
+                <option value="type_pc">{isUk ? 'Тип: PC → Printer → Phone' : 'Type: PC → Printer → Phone'}</option>
+                <option value="type_printer">{isUk ? 'Тип: Printer → PC → Phone' : 'Type: Printer → PC → Phone'}</option>
+                <option value="type_phone">{isUk ? 'Тип: Phone → PC → Printer' : 'Type: Phone → PC → Printer'}</option>
+              </select>
               <button
                 type="button"
                 onClick={pingAllDevices}
@@ -394,18 +521,122 @@ export function TopologyView({
           </div>
         </div>
 
+        {/* Top Legend strip: PC, Printer, Phone with device names */}
+        <div className="px-6 py-2.5 border-b border-[#C5D2DF]/80 dark:border-[#3A5A75]/60 bg-[#F0F4F8] dark:bg-[#111B27] flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px]">
+          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+            <span className="inline-flex items-center gap-1 font-semibold text-[#4C6B22] dark:text-[#A4D007] shrink-0">
+              <Monitor className="w-3.5 h-3.5" />
+              PC ({legendGroups.pcList.length}):
+            </span>
+            {legendGroups.pcList.length > 0 ? (
+              legendGroups.pcList.map((n) => (
+                <button
+                  key={n.id}
+                  type="button"
+                  onClick={() => setSelectedId(n.id)}
+                  className={`px-1.5 py-0.5 rounded font-mono transition-colors cursor-pointer ${
+                    selectedId === n.id
+                      ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 ring-1 ring-amber-400'
+                      : 'text-[#3D4E5E] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E]'
+                  }`}
+                >
+                  {n.label}
+                </button>
+              ))
+            ) : (
+              <span className="text-[#8FA3B5]">—</span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+            <span className="inline-flex items-center gap-1 font-semibold text-[#1A75B8] dark:text-[#66C0F4] shrink-0">
+              <Printer className="w-3.5 h-3.5" />
+              Printer ({legendGroups.printerList.length}):
+            </span>
+            {legendGroups.printerList.length > 0 ? (
+              legendGroups.printerList.map((n) => (
+                <button
+                  key={n.id}
+                  type="button"
+                  onClick={() => setSelectedId(n.id)}
+                  className={`px-1.5 py-0.5 rounded font-mono transition-colors cursor-pointer ${
+                    selectedId === n.id
+                      ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 ring-1 ring-amber-400'
+                      : 'text-[#3D4E5E] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E]'
+                  }`}
+                >
+                  {n.label}
+                </button>
+              ))
+            ) : (
+              <span className="text-[#8FA3B5]">—</span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+            <span className="inline-flex items-center gap-1 font-semibold text-violet-700 dark:text-violet-400 shrink-0">
+              <Smartphone className="w-3.5 h-3.5" />
+              Phone ({legendGroups.phoneList.length}):
+            </span>
+            {legendGroups.phoneList.length > 0 ? (
+              legendGroups.phoneList.map((n) => (
+                <button
+                  key={n.id}
+                  type="button"
+                  onClick={() => setSelectedId(n.id)}
+                  className={`px-1.5 py-0.5 rounded font-mono transition-colors cursor-pointer ${
+                    selectedId === n.id
+                      ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 ring-1 ring-amber-400'
+                      : 'text-[#3D4E5E] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E]'
+                  }`}
+                >
+                  {n.label}
+                </button>
+              ))
+            ) : (
+              <span className="text-[#8FA3B5]">—</span>
+            )}
+          </div>
+        </div>
+
         <div
-          className="p-6 overflow-auto"
-          onWheel={(e) => {
-            if (e.ctrlKey || e.metaKey) {
-              e.preventDefault();
-              setZoom((z) => clampZoom(z + (e.deltaY < 0 ? 0.1 : -0.1)));
-            }
+          ref={canvasRef}
+          onMouseDown={(e) => {
+            if (!spaceHeld || e.button !== 0) return;
+            const el = canvasRef.current;
+            if (!el) return;
+            e.preventDefault();
+            dragRef.current = {
+              active: true,
+              startX: e.clientX,
+              startY: e.clientY,
+              scrollLeft: el.scrollLeft,
+              scrollTop: el.scrollTop,
+            };
+            setIsPanning(true);
           }}
+          onMouseMove={(e) => {
+            if (!dragRef.current.active || !canvasRef.current) return;
+            canvasRef.current.scrollLeft =
+              dragRef.current.scrollLeft - (e.clientX - dragRef.current.startX);
+            canvasRef.current.scrollTop =
+              dragRef.current.scrollTop - (e.clientY - dragRef.current.startY);
+          }}
+          onMouseUp={() => {
+            dragRef.current.active = false;
+            setIsPanning(false);
+          }}
+          onMouseLeave={() => {
+            dragRef.current.active = false;
+            setIsPanning(false);
+          }}
+          className={`p-6 overflow-auto select-none ${
+            isPanning ? 'cursor-grabbing' : spaceHeld ? 'cursor-grab' : ''
+          }`}
         >
           <svg
             viewBox={`0 0 ${svgWidth} 330`}
-            className="h-auto mx-auto transition-all duration-150"
+            className="h-auto mx-auto transition-all duration-100"
             style={{
               width: `${Math.round(zoom * 100)}%`,
               minWidth: `${Math.round(680 * zoom)}px`,
@@ -425,7 +656,11 @@ export function TopologyView({
             {/* Router / Gateway box */}
             <g
               className={network.gateway ? 'cursor-pointer' : ''}
-              onClick={() => network.gateway && void pingDevice(network.gateway)}
+              onClick={() => {
+                if (spaceHeld) return;
+                setSelectedId(`gw-${network.gateway.trim()}`);
+                if (network.gateway) void pingDevice(network.gateway);
+              }}
             >
               <rect
                 x={svgWidth / 2 - 122}
@@ -442,6 +677,18 @@ export function TopologyView({
                 }
                 strokeWidth="1.5"
               />
+              {selectedId === `gw-${network.gateway.trim()}` && (
+                <rect
+                  x={svgWidth / 2 - 125}
+                  y={11}
+                  width={250}
+                  height={74}
+                  rx={12}
+                  fill="none"
+                  className="stroke-amber-500 dark:stroke-amber-400"
+                  strokeWidth="2.5"
+                />
+              )}
               <text
                 x={svgWidth / 2}
                 y={36}
@@ -585,8 +832,12 @@ export function TopologyView({
               return (
                 <g
                   key={node.id}
-                  className={node.ip ? 'cursor-pointer' : ''}
-                  onClick={() => node.ip && void pingDevice(node.ip)}
+                  className="cursor-pointer"
+                  onClick={() => {
+                    if (spaceHeld) return;
+                    setSelectedId(node.id);
+                    if (node.ip) void pingDevice(node.ip);
+                  }}
                 >
                   <title>
                     {node.label} ({node.ip || node.sub}) —{' '}
@@ -637,6 +888,18 @@ export function TopologyView({
                     className={boxCls}
                     strokeWidth="1.5"
                   />
+                  {selectedId === node.id && (
+                    <rect
+                      x={cx - nodeWidth / 2 - 3}
+                      y={205}
+                      width={nodeWidth + 6}
+                      height={98}
+                      rx={12}
+                      fill="none"
+                      className="stroke-amber-500 dark:stroke-amber-400"
+                      strokeWidth="2.5"
+                    />
+                  )}
                   <text
                     x={cx}
                     y={233}
@@ -701,6 +964,75 @@ export function TopologyView({
             </p>
           )}
         </div>
+
+        {/* Excel-style bottom zoom status bar */}
+        <div className="px-6 py-2 border-t border-[#C5D2DF] dark:border-[#3A5A75]/60 bg-[#E8EEF4] dark:bg-[#141E2B] flex items-center justify-between gap-3 text-[11px] text-[#4F6070] dark:text-[#8FA3B5]">
+          <span className="truncate">
+            {spaceHeld
+              ? isUk
+                ? 'Режим пересування — тягніть мишею для прокрутки схеми'
+                : 'Pan mode active — drag to move diagram'
+              : isUk
+                ? 'Підказка: Ctrl+колесо — масштаб · Space+миша — пересування'
+                : 'Tip: Ctrl+Scroll zoom · Space+Drag pan'}
+          </span>
+
+          <div
+            role="group"
+            aria-label={isUk ? 'Бігунок масштабу схеми' : 'Diagram zoom slider'}
+            className="inline-flex items-center gap-2 shrink-0"
+          >
+            <button
+              type="button"
+              onClick={() => setZoom((z) => clampZoom(z - 0.1))}
+              disabled={zoom <= 0.5}
+              title={isUk ? 'Зменшити' : 'Zoom out'}
+              aria-label={isUk ? 'Зменшити' : 'Zoom out'}
+              className="p-1 rounded hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] disabled:opacity-40 cursor-pointer"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <input
+              type="range"
+              min={50}
+              max={200}
+              step={5}
+              value={Math.round(zoom * 100)}
+              onChange={(e) => setZoom(clampZoom(Number(e.target.value) / 100))}
+              aria-label={isUk ? 'Масштаб у відсотках' : 'Zoom percentage'}
+              className="w-28 sm:w-36 h-1.5 accent-[#1A75B8] dark:accent-[#66C0F4] cursor-pointer"
+            />
+            <button
+              type="button"
+              onClick={() => setZoom((z) => clampZoom(z + 0.1))}
+              disabled={zoom >= 2}
+              title={isUk ? 'Збільшити' : 'Zoom in'}
+              aria-label={isUk ? 'Збільшити' : 'Zoom in'}
+              className="p-1 rounded hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] disabled:opacity-40 cursor-pointer"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoom(1)}
+              title={isUk ? 'Скинути масштаб до 100%' : 'Reset zoom to 100%'}
+              className="px-1.5 py-0.5 rounded font-mono tabular-nums text-[#171A21] dark:text-white hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] min-w-[44px] text-center cursor-pointer"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+            {zoom !== 1 && (
+              <button
+                type="button"
+                onClick={() => setZoom(1)}
+                title={isUk ? 'Скинути 1:1' : 'Reset 1:1'}
+                aria-label={isUk ? 'Скинути 1:1' : 'Reset 1:1'}
+                className="p-1 rounded text-[#1A75B8] dark:text-[#66C0F4] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        </div>
       </section>
 
       {/* Distance from router & Ping table */}
@@ -762,7 +1094,7 @@ export function TopologyView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#D8E2EC] dark:divide-[#3A5A75]/40">
-                {allNodes.map((node) => {
+                {sortedAllNodes.map((node) => {
                   const res = getLatencyForNode(node);
                   const isBusy = Boolean(node.ip && pingingIps[node.ip]);
                   const dist = estimateDistanceFromLatency(

@@ -1,13 +1,35 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, ExternalLink, FolderOpen, Printer, Radar, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  Copy,
+  ExternalLink,
+  FolderOpen,
+  Monitor,
+  Printer,
+  Radar,
+  RotateCcw,
+  Smartphone,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { Lang } from '../i18n';
 import { NetworkConfig, NetworkPrinter } from '../types';
 import {
   LanDevice,
   getSafeRouterAdminUrl,
+  isPhoneDeviceHint,
   isValidSafeIpv4,
   sanitizeHostToken,
 } from '../utils/networkTools';
+
+type SortMode =
+  | 'default'
+  | 'distance_asc'
+  | 'distance_desc'
+  | 'type_pc'
+  | 'type_printer'
+  | 'type_phone';
+
+type NodeKind = 'router' | 'dns' | 'workstation' | 'pc' | 'printer' | 'phone' | 'device';
 
 interface MapNode {
   id: string;
@@ -15,10 +37,14 @@ interface MapNode {
   ip: string;
   displayAddress: string;
   subtitle: string;
-  kind: 'router' | 'dns' | 'workstation' | 'printer' | 'device';
+  kind: NodeKind;
+  hasSmb: boolean;
+  isConfiguredPrinter: boolean;
+  isDetectedPrinter: boolean;
   webUrl: string | null;
   printerPort: number;
   printerProto: 'raw' | 'ipp' | 'lpr';
+  latencyMs: number;
 }
 
 interface NetworkDeviceMapProps {
@@ -34,6 +60,32 @@ interface NetworkDeviceMapProps {
 
 const MAX_PER_ROW = 4;
 
+function getTypeOrder(kind: NodeKind, mode: SortMode): number {
+  if (mode === 'type_printer') {
+    if (kind === 'printer') return 0;
+    if (kind === 'workstation' || kind === 'pc') return 1;
+    if (kind === 'phone') return 2;
+    return 3;
+  }
+  if (mode === 'type_phone') {
+    if (kind === 'phone') return 0;
+    if (kind === 'workstation' || kind === 'pc') return 1;
+    if (kind === 'printer') return 2;
+    return 3;
+  }
+  // default type_pc
+  if (kind === 'workstation' || kind === 'pc') return 0;
+  if (kind === 'printer') return 1;
+  if (kind === 'phone') return 2;
+  return 3;
+}
+
+function isEditableTarget(el: EventTarget | null): boolean {
+  if (!(el instanceof HTMLElement)) return false;
+  const tag = el.tagName.toLowerCase();
+  return tag === 'input' || tag === 'textarea' || tag === 'select' || el.isContentEditable;
+}
+
 export function NetworkDeviceMap({
   lang,
   network,
@@ -46,13 +98,73 @@ export function NetworkDeviceMap({
 }: NetworkDeviceMapProps) {
   const isEn = lang === 'en';
   const menuRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    scrollLeft: number;
+    scrollTop: number;
+  }>({ active: false, startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0 });
+
   const [zoom, setZoom] = useState(1);
-  const clampZoom = (v: number) => Math.round(Math.min(2, Math.max(0.5, v)) * 10) / 10;
+  const [spaceHeld, setSpaceHeld] = useState(false);
+  const [isPanning, setIsPanning] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [sortMode, setSortMode] = useState<SortMode>('default');
+  const clampZoom = (v: number) => Math.round(Math.min(2, Math.max(0.5, v)) * 20) / 20;
+
   const [menuState, setMenuState] = useState<{
     x: number;
     y: number;
     node: MapNode;
   } | null>(null);
+
+  // Non-passive Ctrl/Meta + Wheel zoom handler
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        setZoom((z) => clampZoom(z + (e.deltaY < 0 ? 0.1 : -0.1)));
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  // Photoshop-style Space + Drag panning
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !isEditableTarget(e.target)) {
+        if (!spaceHeld) setSpaceHeld(true);
+        if (canvasRef.current && canvasRef.current.matches(':hover')) {
+          e.preventDefault();
+        }
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') {
+        setSpaceHeld(false);
+        setIsPanning(false);
+        dragRef.current.active = false;
+      }
+    };
+    const onBlur = () => {
+      setSpaceHeld(false);
+      setIsPanning(false);
+      dragRef.current.active = false;
+    };
+    window.addEventListener('keydown', onKeyDown, { passive: false });
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [spaceHeld]);
 
   useEffect(() => {
     if (!menuState) return;
@@ -77,9 +189,10 @@ export function NetworkDeviceMap({
     };
   }, [menuState]);
 
-  const { routerNode, dnsNode, endpointRows, totalEndpoints } = useMemo(() => {
+  const { routerNode, dnsNode, endpointRows, totalEndpoints, legendGroups } = useMemo(() => {
     const gwIp = (network.gateway || '').trim();
-    const routerDisplayIp = network.ipMode === 'dhcp' ? (gwIp || 'DHCP') : gwIp || (isEn ? 'No gateway' : 'Без шлюзу');
+    const routerDisplayIp =
+      network.ipMode === 'dhcp' ? gwIp || 'DHCP' : gwIp || (isEn ? 'No gateway' : 'Без шлюзу');
     const routerSafeIp = isValidSafeIpv4(gwIp) ? gwIp : sanitizeHostToken(gwIp);
     const rNode: MapNode = {
       id: 'router',
@@ -88,9 +201,13 @@ export function NetworkDeviceMap({
       displayAddress: routerDisplayIp,
       subtitle: '',
       kind: 'router',
+      hasSmb: false,
+      isConfiguredPrinter: false,
+      isDetectedPrinter: false,
       webUrl: routerSafeIp ? getSafeRouterAdminUrl('http', routerSafeIp, 80) : null,
       printerPort: 9100,
       printerProto: 'raw',
+      latencyMs: 0,
     };
 
     const dnsIp = (network.dnsPrimary || '').trim();
@@ -102,9 +219,13 @@ export function NetworkDeviceMap({
           displayAddress: dnsIp,
           subtitle: '',
           kind: 'dns',
+          hasSmb: false,
+          isConfiguredPrinter: false,
+          isDetectedPrinter: false,
           webUrl: null,
           printerPort: 9100,
           printerProto: 'raw',
+          latencyMs: -1,
         }
       : null;
 
@@ -117,9 +238,13 @@ export function NetworkDeviceMap({
       displayAddress: wsIp,
       subtitle: wsSub || (isEn ? 'This computer' : 'Цей ПК'),
       kind: 'workstation',
+      hasSmb: true,
+      isConfiguredPrinter: false,
+      isDetectedPrinter: false,
       webUrl: null,
       printerPort: 9100,
       printerProto: 'raw',
+      latencyMs: -1,
     };
 
     const seenIps = new Set<string>();
@@ -130,7 +255,6 @@ export function NetworkDeviceMap({
 
     const others: MapNode[] = [];
 
-    // Enabled printers first (matches reference visual layout)
     for (const pr of printers) {
       if (!pr.enabled) continue;
       const host = pr.host.trim();
@@ -145,32 +269,54 @@ export function NetworkDeviceMap({
         displayAddress: `${host}:${pr.port}`,
         subtitle: pr.protocol.toUpperCase(),
         kind: 'printer',
+        hasSmb: false,
+        isConfiguredPrinter: true,
+        isDetectedPrinter: true,
         webUrl: safeHost ? getSafeRouterAdminUrl('http', safeHost, 80) : null,
         printerPort: pr.port,
         printerProto: pr.protocol === 'ipp' ? 'ipp' : pr.protocol === 'lpr' ? 'lpr' : 'raw',
+        latencyMs: -1,
       });
     }
 
-    // All discovered connected LAN devices
     for (const d of devices) {
       const key = d.ip.trim().toLowerCase();
       if (!key || seenIps.has(key)) continue;
       seenIps.add(key);
-      const isPrinter = d.type === 'printer' || d.ports.includes(9100) || d.ports.includes(631) || d.ports.includes(515);
+      const isPrinter =
+        d.type === 'printer' ||
+        d.ports.includes(9100) ||
+        d.ports.includes(631) ||
+        d.ports.includes(515);
+      const isPhone = !isPrinter && (d.type === 'phone' || isPhoneDeviceHint(d.hostname, d.ports));
+      const isPc = !isPrinter && !isPhone && (d.type === 'pc' || d.ports.includes(445) || d.ports.includes(3389));
       const port = d.ports.includes(631) ? 631 : d.ports.includes(515) ? 515 : 9100;
       const proto = port === 631 ? 'ipp' : port === 515 ? 'lpr' : 'raw';
-      const displayAddr = isPrinter && d.ports.some((p) => p === 9100 || p === 631 || p === 515) ? `${d.ip}:${port}` : d.ip;
+      const displayAddr =
+        isPrinter && d.ports.some((p) => p === 9100 || p === 631 || p === 515)
+          ? `${d.ip}:${port}`
+          : d.ip;
       const subLabel = isPrinter
-        ? proto.toUpperCase()
-        : d.type === 'pc'
-          ? (d.ports.includes(445) ? (isEn ? 'PC · SMB' : 'ПК · Папки SMB') : (isEn ? 'PC / Server' : 'ПК / Сервер'))
-          : d.type === 'ssh'
-            ? 'SSH / Linux'
-            : d.type === 'web'
-              ? 'Web'
-              : d.mac && d.mac !== '—'
-                ? d.mac
-                : (isEn ? 'LAN Device' : 'Пристрій LAN');
+        ? `Printer · ${proto.toUpperCase()}`
+        : isPhone
+          ? 'Phone'
+          : isPc
+            ? d.ports.includes(445)
+              ? isEn
+                ? 'PC · SMB'
+                : 'ПК · Папки SMB'
+              : isEn
+                ? 'PC / Server'
+                : 'ПК / Сервер'
+            : d.type === 'ssh'
+              ? 'SSH / Linux'
+              : d.type === 'web'
+                ? 'Web'
+                : d.mac && d.mac !== '—'
+                  ? d.mac
+                  : isEn
+                    ? 'LAN Device'
+                    : 'Пристрій LAN';
       const webUrl = d.ports.includes(443)
         ? getSafeRouterAdminUrl('https', d.ip, 443)
         : d.ports.includes(80)
@@ -183,14 +329,38 @@ export function NetworkDeviceMap({
         ip: d.ip,
         displayAddress: displayAddr,
         subtitle: subLabel,
-        kind: isPrinter ? 'printer' : 'device',
+        kind: isPrinter ? 'printer' : isPhone ? 'phone' : isPc ? 'pc' : 'device',
+        hasSmb: d.ports.includes(445),
+        isConfiguredPrinter: false,
+        isDetectedPrinter: isPrinter,
         webUrl,
         printerPort: port,
         printerProto: proto,
+        latencyMs: d.latencyMs > 0 ? d.latencyMs : -1,
       });
     }
 
-    const allNodes = [wsNode, ...others];
+    let allNodes = [wsNode, ...others];
+    if (sortMode === 'distance_asc') {
+      allNodes = [...allNodes].sort((a, b) => {
+        const la = a.latencyMs >= 0 ? a.latencyMs : Number.MAX_SAFE_INTEGER;
+        const lb = b.latencyMs >= 0 ? b.latencyMs : Number.MAX_SAFE_INTEGER;
+        return la - lb;
+      });
+    } else if (sortMode === 'distance_desc') {
+      allNodes = [...allNodes].sort((a, b) => {
+        const la = a.latencyMs >= 0 ? a.latencyMs : -1;
+        const lb = b.latencyMs >= 0 ? b.latencyMs : -1;
+        return lb - la;
+      });
+    } else if (sortMode.startsWith('type_')) {
+      allNodes = [...allNodes].sort((a, b) => getTypeOrder(a.kind, sortMode) - getTypeOrder(b.kind, sortMode));
+    }
+
+    const pcList = allNodes.filter((n) => n.kind === 'workstation' || n.kind === 'pc');
+    const printerList = allNodes.filter((n) => n.kind === 'printer');
+    const phoneList = allNodes.filter((n) => n.kind === 'phone');
+
     const rows: MapNode[][] = [];
     for (let i = 0; i < allNodes.length; i += MAX_PER_ROW) {
       rows.push(allNodes.slice(i, i + MAX_PER_ROW));
@@ -200,12 +370,14 @@ export function NetworkDeviceMap({
       dnsNode: dNode,
       endpointRows: rows,
       totalEndpoints: allNodes.length,
+      legendGroups: { pcList, printerList, phoneList },
     };
-  }, [network, printers, devices, isEn]);
+  }, [network, printers, devices, isEn, sortMode]);
 
   const openContextMenu = (e: React.MouseEvent, node: MapNode) => {
     e.preventDefault();
     e.stopPropagation();
+    setSelectedId(node.id);
     const menuWidth = 248;
     const menuHeight = 230;
     const maxX = Math.max(8, window.innerWidth - menuWidth - 8);
@@ -217,13 +389,72 @@ export function NetworkDeviceMap({
     });
   };
 
-  const canBrowseShares = (node: MapNode) =>
-    node.kind !== 'dns' && Boolean(node.ip) && node.ip !== 'DHCP';
+  const handleNodeClick = (node: MapNode) => {
+    if (spaceHeld) return;
+    setSelectedId(node.id);
+  };
 
+  const handleCanvasMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!spaceHeld || e.button !== 0) return;
+    const el = canvasRef.current;
+    if (!el) return;
+    e.preventDefault();
+    dragRef.current = {
+      active: true,
+      startX: e.clientX,
+      startY: e.clientY,
+      scrollLeft: el.scrollLeft,
+      scrollTop: el.scrollTop,
+    };
+    setIsPanning(true);
+  };
+
+  const handleCanvasMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!dragRef.current.active) return;
+    const el = canvasRef.current;
+    if (!el) return;
+    el.scrollLeft = dragRef.current.scrollLeft - (e.clientX - dragRef.current.startX);
+    el.scrollTop = dragRef.current.scrollTop - (e.clientY - dragRef.current.startY);
+  };
+
+  const handleCanvasMouseUp = () => {
+    if (dragRef.current.active) {
+      dragRef.current.active = false;
+      setIsPanning(false);
+    }
+  };
+
+  const canBrowseShares = (node: MapNode) =>
+    (node.kind === 'workstation' || node.kind === 'pc' || node.hasSmb) &&
+    Boolean(node.ip) &&
+    node.ip !== 'DHCP' &&
+    node.ip !== '—';
+
+  // Only actual printers (detected via printer ports/type) that are not already added
   const canAddAsPrinter = (node: MapNode) =>
-    node.kind === 'device' &&
+    node.isDetectedPrinter &&
+    !node.isConfiguredPrinter &&
     Boolean(node.ip) &&
     !printers.some((p) => p.host.trim().toLowerCase() === node.ip.toLowerCase());
+
+  const getNodeDotColor = (kind: NodeKind) => {
+    if (kind === 'workstation' || kind === 'pc') return 'bg-[#4C6B22] dark:bg-[#A4D007]';
+    if (kind === 'phone') return 'bg-violet-600 dark:bg-violet-400';
+    return 'bg-[#1A75B8] dark:bg-[#4EA8DE]';
+  };
+
+  const getNodeCardBorder = (node: MapNode) => {
+    if (selectedId === node.id) {
+      return 'border-[#F59E0B] dark:border-[#FBBF24] ring-2 ring-[#F59E0B]/60 dark:ring-[#FBBF24]/70';
+    }
+    if (node.kind === 'workstation' || node.kind === 'pc') {
+      return 'border-[#4C6B22] dark:border-[#A4D007] hover:border-[#3A5418] dark:hover:border-[#C1EF1E]';
+    }
+    if (node.kind === 'phone') {
+      return 'border-violet-500/80 dark:border-violet-400/80 hover:border-violet-600 dark:hover:border-violet-300';
+    }
+    return 'border-[#C5D2DF] dark:border-[#3A5A75] hover:border-[#1A75B8] dark:hover:border-[#66C0F4]';
+  };
 
   return (
     <section
@@ -231,7 +462,7 @@ export function NetworkDeviceMap({
       className="rounded-xl bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#2A3F54] overflow-hidden shadow-sm"
     >
       {/* Header strip */}
-      <div className="px-5 py-3.5 border-b border-[#C5D2DF] dark:border-[#223447] bg-[#E8EEF4] dark:bg-[#141E2B] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="px-5 py-3.5 border-b border-[#C5D2DF] dark:border-[#223447] bg-[#E8EEF4] dark:bg-[#141E2B] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h2 className="text-sm font-semibold text-[#171A21] dark:text-white">
@@ -243,52 +474,25 @@ export function NetworkDeviceMap({
           </div>
           <p className="mt-0.5 text-[11px] text-[#4F6070] dark:text-[#8FA3B5]">
             {isEn
-              ? 'Right-click any device to view & copy its IP, browse shared folders, or open its interface.'
-              : 'Натисніть правою кнопкою на будь-який пристрій, щоб скопіювати IP, відкрити мережеві папки або веб-панель.'}
+              ? 'Click to highlight · Right-click for actions · Ctrl+Scroll to zoom · Hold Space + drag to pan.'
+              : 'Клік — виділити · Правий клік — меню · Ctrl+колесо — масштаб · Space + миша — пересування.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div
-            role="group"
-            aria-label={isEn ? 'Diagram zoom' : 'Масштаб схеми'}
-            className="inline-flex items-center rounded-lg bg-white dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75] overflow-hidden"
+          <select
+            value={sortMode}
+            onChange={(e) => setSortMode(e.target.value as SortMode)}
+            aria-label={isEn ? 'Sort devices' : 'Сортування пристроїв'}
+            className="px-2 py-1.5 text-[11px] font-medium rounded-lg bg-white dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-[#E3ECF3] focus:outline-none focus:border-[#66C0F4] cursor-pointer"
           >
-            <button
-              type="button"
-              onClick={() => setZoom((z) => clampZoom(z - 0.1))}
-              disabled={zoom <= 0.5}
-              title={isEn ? 'Zoom out' : 'Зменшити'}
-              aria-label={isEn ? 'Zoom out' : 'Зменшити'}
-              className="p-1.5 text-[#4F6070] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] disabled:opacity-40 transition-colors cursor-pointer"
-            >
-              <ZoomOut className="w-3.5 h-3.5" />
-            </button>
-            <span className="px-2 text-[11px] font-mono tabular-nums text-[#171A21] dark:text-white min-w-[44px] text-center select-none">
-              {Math.round(zoom * 100)}%
-            </span>
-            <button
-              type="button"
-              onClick={() => setZoom((z) => clampZoom(z + 0.1))}
-              disabled={zoom >= 2}
-              title={isEn ? 'Zoom in' : 'Збільшити'}
-              aria-label={isEn ? 'Zoom in' : 'Збільшити'}
-              className="p-1.5 text-[#4F6070] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] disabled:opacity-40 transition-colors cursor-pointer"
-            >
-              <ZoomIn className="w-3.5 h-3.5" />
-            </button>
-            {zoom !== 1 && (
-              <button
-                type="button"
-                onClick={() => setZoom(1)}
-                title={isEn ? 'Reset zoom' : 'Скинути масштаб'}
-                aria-label={isEn ? 'Reset zoom' : 'Скинути масштаб'}
-                className="p-1.5 border-l border-[#C5D2DF] dark:border-[#3A5A75] text-[#1A75B8] dark:text-[#66C0F4] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+            <option value="default">{isEn ? 'Sort: Default' : 'Сортування: За замовч.'}</option>
+            <option value="distance_asc">{isEn ? 'Distance: Nearest' : 'Відстань: ближче → далі'}</option>
+            <option value="distance_desc">{isEn ? 'Distance: Farthest' : 'Відстань: далі → ближче'}</option>
+            <option value="type_pc">{isEn ? 'Type: PC → Printer → Phone' : 'Тип: PC → Printer → Phone'}</option>
+            <option value="type_printer">{isEn ? 'Type: Printer → PC → Phone' : 'Тип: Printer → PC → Phone'}</option>
+            <option value="type_phone">{isEn ? 'Type: Phone → PC → Printer' : 'Тип: Phone → PC → Printer'}</option>
+          </select>
 
           <button
             type="button"
@@ -301,18 +505,97 @@ export function NetworkDeviceMap({
         </div>
       </div>
 
-      {/* Topology Diagram Canvas (matches screenshot style in Dark mode) */}
+      {/* Top Legend strip: PC, Printer, Phone with device names */}
+      <div className="px-5 py-2.5 border-b border-[#C5D2DF]/80 dark:border-[#223447] bg-[#F0F4F8] dark:bg-[#111B27] flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px]">
+        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+          <span className="inline-flex items-center gap-1 font-semibold text-[#4C6B22] dark:text-[#A4D007] shrink-0">
+            <Monitor className="w-3.5 h-3.5" />
+            PC ({legendGroups.pcList.length}):
+          </span>
+          {legendGroups.pcList.length > 0 ? (
+            legendGroups.pcList.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                onClick={() => setSelectedId(n.id)}
+                className={`px-1.5 py-0.5 rounded font-mono transition-colors cursor-pointer ${
+                  selectedId === n.id
+                    ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 ring-1 ring-amber-400'
+                    : 'text-[#3D4E5E] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E]'
+                }`}
+              >
+                {n.name}
+              </button>
+            ))
+          ) : (
+            <span className="text-[#8FA3B5]">—</span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+          <span className="inline-flex items-center gap-1 font-semibold text-[#1A75B8] dark:text-[#66C0F4] shrink-0">
+            <Printer className="w-3.5 h-3.5" />
+            Printer ({legendGroups.printerList.length}):
+          </span>
+          {legendGroups.printerList.length > 0 ? (
+            legendGroups.printerList.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                onClick={() => setSelectedId(n.id)}
+                className={`px-1.5 py-0.5 rounded font-mono transition-colors cursor-pointer ${
+                  selectedId === n.id
+                    ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 ring-1 ring-amber-400'
+                    : 'text-[#3D4E5E] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E]'
+                }`}
+              >
+                {n.name}
+              </button>
+            ))
+          ) : (
+            <span className="text-[#8FA3B5]">—</span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+          <span className="inline-flex items-center gap-1 font-semibold text-violet-700 dark:text-violet-400 shrink-0">
+            <Smartphone className="w-3.5 h-3.5" />
+            Phone ({legendGroups.phoneList.length}):
+          </span>
+          {legendGroups.phoneList.length > 0 ? (
+            legendGroups.phoneList.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                onClick={() => setSelectedId(n.id)}
+                className={`px-1.5 py-0.5 rounded font-mono transition-colors cursor-pointer ${
+                  selectedId === n.id
+                    ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 ring-1 ring-amber-400'
+                    : 'text-[#3D4E5E] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E]'
+                }`}
+              >
+                {n.name}
+              </button>
+            ))
+          ) : (
+            <span className="text-[#8FA3B5]">—</span>
+          )}
+        </div>
+      </div>
+
+      {/* Topology Diagram Canvas */}
       <div
-        className="px-4 py-7 sm:px-8 overflow-auto bg-[#F4F7FA] dark:bg-[#101822]"
-        onWheel={(e) => {
-          if (e.ctrlKey || e.metaKey) {
-            e.preventDefault();
-            setZoom((z) => clampZoom(z + (e.deltaY < 0 ? 0.1 : -0.1)));
-          }
-        }}
+        ref={canvasRef}
+        onMouseDown={handleCanvasMouseDown}
+        onMouseMove={handleCanvasMouseMove}
+        onMouseUp={handleCanvasMouseUp}
+        onMouseLeave={handleCanvasMouseUp}
+        className={`px-4 py-7 sm:px-8 overflow-auto bg-[#F4F7FA] dark:bg-[#101822] select-none ${
+          isPanning ? 'cursor-grabbing' : spaceHeld ? 'cursor-grab' : ''
+        }`}
       >
         <div
-          className="min-w-[540px] max-w-[920px] mx-auto flex flex-col items-center transition-transform duration-150"
+          className="min-w-[540px] max-w-[920px] mx-auto flex flex-col items-center transition-transform duration-100"
           style={{
             transform: `scale(${zoom})`,
             transformOrigin: 'top center',
@@ -322,10 +605,14 @@ export function NetworkDeviceMap({
           <div className="relative flex items-center justify-center w-full">
             <button
               type="button"
+              onClick={() => handleNodeClick(routerNode)}
               onContextMenu={(e) => openContextMenu(e, routerNode)}
-              onClick={(e) => openContextMenu(e, routerNode)}
-              title={isEn ? 'Right-click for device actions' : 'Правий клік для дій із пристроєм'}
-              className="relative z-10 w-[240px] text-left rounded-xl px-4 py-3.5 bg-white dark:bg-[#2A475E] border-[1.5px] border-[#1A75B8] dark:border-[#66C0F4] hover:border-[#0F4E80] dark:hover:border-[#8ED3FA] transition-colors cursor-context-menu focus-visible:outline-2 focus-visible:outline-[#66C0F4] focus-visible:outline-offset-2"
+              title={isEn ? 'Click to select · Right-click for actions' : 'Клік — вибрати · Правий клік — меню'}
+              className={`relative z-10 w-[240px] text-left rounded-xl px-4 py-3.5 bg-white dark:bg-[#2A475E] border-[1.5px] transition-all cursor-pointer ${
+                selectedId === routerNode.id
+                  ? 'border-[#F59E0B] dark:border-[#FBBF24] ring-2 ring-[#F59E0B]/60 dark:ring-[#FBBF24]/70'
+                  : 'border-[#1A75B8] dark:border-[#66C0F4] hover:border-[#0F4E80] dark:hover:border-[#8ED3FA]'
+              }`}
             >
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-[#1A75B8] dark:bg-[#4EA8DE] shrink-0" />
@@ -343,9 +630,13 @@ export function NetworkDeviceMap({
                 <div className="w-12 h-[2px] bg-[#94A3B8] dark:bg-[#4A6A86]" aria-hidden="true" />
                 <button
                   type="button"
+                  onClick={() => handleNodeClick(dnsNode)}
                   onContextMenu={(e) => openContextMenu(e, dnsNode)}
-                  onClick={(e) => openContextMenu(e, dnsNode)}
-                  className="w-[170px] text-left rounded-xl px-3.5 py-2.5 bg-white dark:bg-[#2A475E] border border-[#C5D2DF] dark:border-[#3A5A75] hover:border-[#1A75B8] dark:hover:border-[#66C0F4] transition-colors cursor-context-menu focus-visible:outline-2 focus-visible:outline-[#66C0F4] focus-visible:outline-offset-2"
+                  className={`w-[170px] text-left rounded-xl px-3.5 py-2.5 bg-white dark:bg-[#2A475E] border-[1.5px] transition-all cursor-pointer ${
+                    selectedId === dnsNode.id
+                      ? 'border-[#F59E0B] dark:border-[#FBBF24] ring-2 ring-[#F59E0B]/60 dark:ring-[#FBBF24]/70'
+                      : 'border-[#C5D2DF] dark:border-[#3A5A75] hover:border-[#1A75B8] dark:hover:border-[#66C0F4]'
+                  }`}
                 >
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-[#1A75B8] dark:bg-[#4EA8DE] shrink-0" />
@@ -361,21 +652,16 @@ export function NetworkDeviceMap({
             )}
           </div>
 
-          {/* Vertical connector from Router to Switch pill */}
           <div className="w-[2px] h-7 bg-[#94A3B8] dark:bg-[#4A6A86]" aria-hidden="true" />
 
-          {/* Switch pill */}
           <div className="px-7 py-2 rounded-lg bg-[#E4ECF3] dark:bg-[#101822] border border-[#1A75B8] dark:border-[#4EA8DE] text-[12px] font-bold text-[#1A75B8] dark:text-[#66C0F4] tracking-wide">
             {isEn ? 'LAN Switch' : 'Комутатор LAN'}
           </div>
 
-          {/* Endpoint rows with bus lines */}
           {endpointRows.map((row, rowIdx) => (
             <div key={`row-${rowIdx}`} className="w-full flex flex-col items-center">
-              {/* Vertical drop from switch / previous bus */}
               <div className="w-[2px] h-5 bg-[#94A3B8] dark:bg-[#4A6A86]" aria-hidden="true" />
 
-              {/* Row grid with per-card top bus segments */}
               <div
                 className="grid w-full max-w-[820px] justify-center gap-x-4"
                 style={{
@@ -383,12 +669,10 @@ export function NetworkDeviceMap({
                 }}
               >
                 {row.map((node, colIdx) => {
-                  const isWs = node.kind === 'workstation';
                   const isFirst = colIdx === 0;
                   const isLast = colIdx === row.length - 1;
                   return (
                     <div key={node.id} className="flex flex-col items-center min-w-0">
-                      {/* Horizontal bus segment connecting siblings */}
                       <div className="relative w-full h-5" aria-hidden="true">
                         {row.length > 1 && (
                           <div
@@ -402,28 +686,19 @@ export function NetworkDeviceMap({
                         <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[2px] bg-[#94A3B8] dark:bg-[#4A6A86]" />
                       </div>
 
-                      {/* Device Card */}
                       <button
                         type="button"
+                        onClick={() => handleNodeClick(node)}
                         onContextMenu={(e) => openContextMenu(e, node)}
-                        onClick={(e) => openContextMenu(e, node)}
                         title={
                           isEn
-                            ? `${node.name} (${node.displayAddress}) — right-click for actions`
-                            : `${node.name} (${node.displayAddress}) — правий клік для меню`
+                            ? `${node.name} (${node.displayAddress}) — Click to select, right-click for actions`
+                            : `${node.name} (${node.displayAddress}) — Клік: вибрати, правий клік: меню`
                         }
-                        className={`w-full min-h-[82px] text-left rounded-xl px-3.5 py-3 bg-white dark:bg-[#2A475E] border-[1.5px] transition-colors cursor-context-menu focus-visible:outline-2 focus-visible:outline-offset-2 ${
-                          isWs
-                            ? 'border-[#4C6B22] dark:border-[#A4D007] hover:border-[#3A5418] dark:hover:border-[#C1EF1E] focus-visible:outline-[#A4D007]'
-                            : 'border-[#C5D2DF] dark:border-[#3A5A75] hover:border-[#1A75B8] dark:hover:border-[#66C0F4] focus-visible:outline-[#66C0F4]'
-                        }`}
+                        className={`w-full min-h-[82px] text-left rounded-xl px-3.5 py-3 bg-white dark:bg-[#2A475E] border-[1.5px] transition-all cursor-pointer ${getNodeCardBorder(node)}`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className={`w-2 h-2 rounded-full shrink-0 ${
-                              isWs ? 'bg-[#4C6B22] dark:bg-[#A4D007]' : 'bg-[#1A75B8] dark:bg-[#4EA8DE]'
-                            }`}
-                          />
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${getNodeDotColor(node.kind)}`} />
                           <span className="text-[12.5px] font-bold text-[#171A21] dark:text-white truncate">
                             {node.name}
                           </span>
@@ -445,14 +720,83 @@ export function NetworkDeviceMap({
           {devices.length === 0 && (
             <p className="mt-5 text-[11px] text-[#5B6E7F] dark:text-[#8FA3B5] text-center">
               {isEn
-                ? 'Showing configured router, workstation, and printers. Click "Scan all devices" to discover every device on the LAN.'
-                : 'Показано налаштований роутер, робочу станцію та принтери. Натисніть «Сканувати пристрої», щоб додати всі пристрої локальної мережі.'}
+                ? 'Showing configured router, workstation, and printers. Click "Scan all devices" to discover PCs, printers, and phones on the LAN.'
+                : 'Показано налаштований роутер, робочу станцію та принтери. Натисніть «Сканувати пристрої», щоб знайти ПК, принтери та телефони в мережі.'}
             </p>
           )}
         </div>
       </div>
 
-      {/* Right-click context menu */}
+      {/* Excel-style bottom zoom status bar */}
+      <div className="px-5 py-2 border-t border-[#C5D2DF] dark:border-[#223447] bg-[#E8EEF4] dark:bg-[#141E2B] flex items-center justify-between gap-3 text-[11px] text-[#4F6070] dark:text-[#8FA3B5]">
+        <span className="truncate">
+          {spaceHeld
+            ? isEn
+              ? 'Pan mode active — drag to move diagram'
+              : 'Режим пересування — тягніть мишею для прокрутки схеми'
+            : isEn
+              ? 'Tip: Ctrl+Scroll zoom · Space+Drag pan'
+              : 'Підказка: Ctrl+колесо — масштаб · Space+миша — пересування'}
+        </span>
+
+        <div
+          role="group"
+          aria-label={isEn ? 'Diagram zoom slider' : 'Бігунок масштабу схеми'}
+          className="inline-flex items-center gap-2 shrink-0"
+        >
+          <button
+            type="button"
+            onClick={() => setZoom((z) => clampZoom(z - 0.1))}
+            disabled={zoom <= 0.5}
+            title={isEn ? 'Zoom out' : 'Зменшити'}
+            aria-label={isEn ? 'Zoom out' : 'Зменшити'}
+            className="p-1 rounded hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] disabled:opacity-40 cursor-pointer"
+          >
+            <ZoomOut className="w-3.5 h-3.5" />
+          </button>
+          <input
+            type="range"
+            min={50}
+            max={200}
+            step={5}
+            value={Math.round(zoom * 100)}
+            onChange={(e) => setZoom(clampZoom(Number(e.target.value) / 100))}
+            aria-label={isEn ? 'Zoom percentage' : 'Масштаб у відсотках'}
+            className="w-28 sm:w-36 h-1.5 accent-[#1A75B8] dark:accent-[#66C0F4] cursor-pointer"
+          />
+          <button
+            type="button"
+            onClick={() => setZoom((z) => clampZoom(z + 0.1))}
+            disabled={zoom >= 2}
+            title={isEn ? 'Zoom in' : 'Збільшити'}
+            aria-label={isEn ? 'Zoom in' : 'Збільшити'}
+            className="p-1 rounded hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] disabled:opacity-40 cursor-pointer"
+          >
+            <ZoomIn className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoom(1)}
+            title={isEn ? 'Reset zoom to 100%' : 'Скинути масштаб до 100%'}
+            className="px-1.5 py-0.5 rounded font-mono tabular-nums text-[#171A21] dark:text-white hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] min-w-[44px] text-center cursor-pointer"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          {zoom !== 1 && (
+            <button
+              type="button"
+              onClick={() => setZoom(1)}
+              title={isEn ? 'Reset 1:1' : 'Скинути 1:1'}
+              aria-label={isEn ? 'Reset 1:1' : 'Скинути 1:1'}
+              className="p-1 rounded text-[#1A75B8] dark:text-[#66C0F4] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Right-click type-aware context menu */}
       {menuState && (
         <div
           ref={menuRef}
@@ -468,7 +812,7 @@ export function NetworkDeviceMap({
           </div>
 
           <div className="py-1">
-            {menuState.node.ip && (
+            {menuState.node.ip && menuState.node.ip !== '—' && (
               <button
                 type="button"
                 role="menuitem"

@@ -67,33 +67,51 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
     setUpdateState({ status: 'checking' });
     const now = new Date().toLocaleTimeString(lang === 'uk' ? 'uk-UA' : 'en-US');
     try {
-      const response = await fetch(UPDATE_CHECK_ENDPOINT, {
-        headers: {
-          Accept: 'application/vnd.github+json',
-        },
-      });
+      let data: (RemoteRelease & { status?: string; code?: number }) | null = null;
+      let statusCode = 0;
 
-      if (response.status === 404) {
-        setUpdateState({ status: 'no-releases', checkedAt: now });
-        return {};
+      // Prefer same-origin cached proxy to avoid browser CORS / rate limits
+      try {
+        const proxyRes = await fetch('/api/check-update', { cache: 'no-store' });
+        statusCode = proxyRes.status;
+        if (proxyRes.ok) {
+          const json = (await proxyRes.json()) as RemoteRelease & { status?: string; code?: number };
+          if (json.status === 'no-releases') {
+            setUpdateState({ status: 'no-releases', checkedAt: now });
+            return {};
+          }
+          if (json.tag_name || (json.assets && json.assets.length > 0)) {
+            data = json;
+          }
+        }
+      } catch {
+        // Fallback to direct API below
       }
 
-      if (!response.ok) {
-        setUpdateState({
-          status: 'error',
-          code: response.status,
-          checkedAt: now,
+      if (!data) {
+        const response = await fetch(UPDATE_CHECK_ENDPOINT, {
+          headers: { Accept: 'application/vnd.github+json' },
         });
-        return {};
+        statusCode = response.status;
+        if (response.status === 404) {
+          setUpdateState({ status: 'no-releases', checkedAt: now });
+          return {};
+        }
+        if (!response.ok) {
+          setUpdateState({ status: 'error', code: response.status, checkedAt: now });
+          return {};
+        }
+        data = (await response.json()) as RemoteRelease;
       }
 
-      const data = (await response.json()) as RemoteRelease;
-      const latestTag = (data.tag_name || '').replace(/^v/i, '');
-      const exeAsset = (data.assets || []).find((a) =>
+      const latestTag = (data.tag_name || '').trim().replace(/^v/i, '');
+      const exeAssets = (data.assets || []).filter((a) =>
         a.name.toLowerCase().endsWith('.exe')
       );
+      const exeAsset =
+        (latestTag ? exeAssets.find((a) => a.name.includes(latestTag)) : undefined) || exeAssets[0];
 
-      if (compareSemver(latestTag, APP_VERSION) > 0) {
+      if (latestTag && compareSemver(latestTag, APP_VERSION) > 0) {
         setUpdateState({
           status: 'available',
           version: latestTag,
@@ -101,20 +119,19 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
           exeAsset,
           checkedAt: now,
         });
-      } else {
+      } else if (latestTag || statusCode === 200) {
         setUpdateState({
           status: 'up-to-date',
           version: latestTag || APP_VERSION,
           exeAsset,
           checkedAt: now,
         });
+      } else {
+        setUpdateState({ status: 'no-releases', checkedAt: now });
       }
       return { asset: exeAsset, version: latestTag || undefined };
     } catch {
-      setUpdateState({
-        status: 'error',
-        checkedAt: now,
-      });
+      setUpdateState({ status: 'error', checkedAt: now });
       return {};
     }
   }, [lang]);
@@ -424,8 +441,9 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
               {updateState.exeAsset && (
                 <button
                   type="button"
-                  onClick={() => void triggerAssetDownload(updateState.exeAsset!, updateState.version)}
-                  className="steam-btn-green inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+                  disabled={downloadingExe}
+                  onClick={() => void handleUpdateProgram(updateState.version, updateState.exeAsset)}
+                  className="steam-btn-green inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
                 >
                   <Download className="w-3.5 h-3.5" />
                   {t.downloadExeSmall}
