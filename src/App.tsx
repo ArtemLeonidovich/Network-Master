@@ -48,7 +48,32 @@ const STORAGE_KEYS = {
   os: 'network_master_os_v1',
   theme: 'network_master_theme_v1',
   lang: 'network_master_lang_v1',
+  session: 'network_master_session_v1',
+  deviceNames: 'network_master_device_names_v1',
+  favorites: 'network_master_favorites_v1',
 };
+
+interface SavedSessionPrefs {
+  section?: NavSection;
+  networkTab?: 'settings' | 'topology';
+  devicesSubTab?: 'devices' | 'shares';
+  scriptFormat?: ScriptFormat;
+  netMapZoom?: number;
+  topoZoom?: number;
+  netMapSort?: string;
+  topoSort?: string;
+}
+
+const VALID_SECTIONS: NavSection[] = [
+  'network',
+  'printers',
+  'devices',
+  'router',
+  'script',
+  'topology',
+  'guide',
+  'updates',
+];
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -63,8 +88,19 @@ function readJson<T>(key: string, fallback: T): T {
 }
 
 export default function App() {
-  const [section, setSection] = useState<NavSection>('network');
-  const [networkTab, setNetworkTab] = useState<'settings' | 'topology'>('settings');
+  const initialSession = useMemo(
+    () => readJson<SavedSessionPrefs>(STORAGE_KEYS.session, {}),
+    []
+  );
+
+  const [section, setSection] = useState<NavSection>(() =>
+    initialSession.section && VALID_SECTIONS.includes(initialSession.section)
+      ? initialSession.section
+      : 'network'
+  );
+  const [networkTab, setNetworkTab] = useState<'settings' | 'topology'>(() =>
+    initialSession.networkTab === 'topology' ? 'topology' : 'settings'
+  );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [lang, setLang] = useState<Lang>(() => {
@@ -79,7 +115,11 @@ export default function App() {
   const [targetOS, setTargetOS] = useState<TargetOS>(() =>
     readJson<TargetOS>(STORAGE_KEYS.os, 'windows')
   );
-  const [scriptFormat, setScriptFormat] = useState<ScriptFormat>('ps1');
+  const [scriptFormat, setScriptFormat] = useState<ScriptFormat>(() =>
+    initialSession.scriptFormat === 'bat' || initialSession.scriptFormat === 'sh' || initialSession.scriptFormat === 'ps1'
+      ? initialSession.scriptFormat
+      : 'ps1'
+  );
   const [network, setNetwork] = useState<NetworkConfig>(() =>
     readJson<NetworkConfig>(STORAGE_KEYS.network, INITIAL_NETWORK)
   );
@@ -88,6 +128,29 @@ export default function App() {
   );
   const [profiles, setProfiles] = useState<ConfigProfile[]>(() =>
     readJson<ConfigProfile[]>(STORAGE_KEYS.profiles, INITIAL_PROFILES)
+  );
+  const [deviceNames, setDeviceNames] = useState<Record<string, string>>(() =>
+    readJson<Record<string, string>>(STORAGE_KEYS.deviceNames, {})
+  );
+  const [favoriteDevices, setFavoriteDevices] = useState<string[]>(() => {
+    const saved = readJson<string[]>(STORAGE_KEYS.favorites, []);
+    return Array.isArray(saved) ? saved : [];
+  });
+  const [netMapZoom, setNetMapZoom] = useState<number>(() =>
+    typeof initialSession.netMapZoom === 'number'
+      ? Math.min(2, Math.max(0.5, initialSession.netMapZoom))
+      : 1
+  );
+  const [topoZoom, setTopoZoom] = useState<number>(() =>
+    typeof initialSession.topoZoom === 'number'
+      ? Math.min(2, Math.max(0.5, initialSession.topoZoom))
+      : 1
+  );
+  const [netMapSort, setNetMapSort] = useState<string>(() =>
+    typeof initialSession.netMapSort === 'string' ? initialSession.netMapSort : 'default'
+  );
+  const [topoSort, setTopoSort] = useState<string>(() =>
+    typeof initialSession.topoSort === 'string' ? initialSession.topoSort : 'default'
   );
 
   // Dark theme by default unless user explicitly switched to light
@@ -105,7 +168,9 @@ export default function App() {
   const [lanDevices, setLanDevices] = useState<LanDevice[]>([]);
   const [lanShares, setLanShares] = useState<NetworkShare[]>([]);
   const [lanFiles, setLanFiles] = useState<ShareFileEntry[]>([]);
-  const [devicesSubTab, setDevicesSubTab] = useState<'devices' | 'shares'>('devices');
+  const [devicesSubTab, setDevicesSubTab] = useState<'devices' | 'shares'>(() =>
+    initialSession.devicesSubTab === 'shares' ? 'shares' : 'devices'
+  );
   const [selectedShareHost, setSelectedShareHost] = useState('');
 
   const t = UI_TEXT[lang];
@@ -173,6 +238,113 @@ export default function App() {
       // ignore
     }
   }, [targetOS]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.deviceNames, JSON.stringify(deviceNames));
+    } catch {
+      // ignore
+    }
+  }, [deviceNames]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.favorites, JSON.stringify(favoriteDevices));
+    } catch {
+      // ignore
+    }
+  }, [favoriteDevices]);
+
+  useEffect(() => {
+    const persistSession = () => {
+      try {
+        const sessionPayload: SavedSessionPrefs = {
+          section,
+          networkTab,
+          devicesSubTab,
+          scriptFormat,
+          netMapZoom,
+          topoZoom,
+          netMapSort,
+          topoSort,
+        };
+        localStorage.setItem(STORAGE_KEYS.session, JSON.stringify(sessionPayload));
+        localStorage.setItem(STORAGE_KEYS.network, JSON.stringify(network));
+        localStorage.setItem(STORAGE_KEYS.printers, JSON.stringify(printers));
+        localStorage.setItem(STORAGE_KEYS.profiles, JSON.stringify(profiles));
+        localStorage.setItem(STORAGE_KEYS.os, JSON.stringify(targetOS));
+        localStorage.setItem(STORAGE_KEYS.theme, darkMode ? 'dark' : 'light');
+        localStorage.setItem(STORAGE_KEYS.lang, lang);
+        localStorage.setItem(STORAGE_KEYS.deviceNames, JSON.stringify(deviceNames));
+        localStorage.setItem(STORAGE_KEYS.favorites, JSON.stringify(favoriteDevices));
+      } catch {
+        // ignore
+      }
+    };
+    persistSession();
+    window.addEventListener('beforeunload', persistSession);
+    window.addEventListener('pagehide', persistSession);
+    return () => {
+      window.removeEventListener('beforeunload', persistSession);
+      window.removeEventListener('pagehide', persistSession);
+    };
+  }, [
+    section,
+    networkTab,
+    devicesSubTab,
+    scriptFormat,
+    netMapZoom,
+    topoZoom,
+    netMapSort,
+    topoSort,
+    network,
+    printers,
+    profiles,
+    targetOS,
+    darkMode,
+    lang,
+    deviceNames,
+    favoriteDevices,
+  ]);
+
+  const handleRenameDevice = (deviceKey: string, nextName: string) => {
+    const trimmed = nextName.trim();
+    setDeviceNames((prev) => {
+      const next = { ...prev };
+      if (!trimmed) {
+        delete next[deviceKey];
+      } else {
+        next[deviceKey] = trimmed;
+      }
+      return next;
+    });
+    showToast(
+      trimmed
+        ? lang === 'en'
+          ? `Renamed device to "${trimmed}"`
+          : `Пристрій перейменовано на «${trimmed}»`
+        : lang === 'en'
+          ? 'Device name reset to default'
+          : 'Назву пристрою скинуто'
+    );
+  };
+
+  const handleToggleFavorite = (deviceKey: string) => {
+    setFavoriteDevices((prev) => {
+      const exists = prev.includes(deviceKey);
+      const next = exists ? prev.filter((k) => k !== deviceKey) : [...prev, deviceKey];
+      showToast(
+        exists
+          ? lang === 'en'
+            ? 'Removed from favorites'
+            : 'Прибрано з вибраних'
+          : lang === 'en'
+            ? 'Added to favorites ★'
+            : 'Додано у вибрані ★'
+      );
+      return next;
+    });
+  };
 
   const issues = useMemo(() => validateNetworkConfig(network), [network]);
   const errorCount = issues.filter((i) => i.severity === 'error').length;
@@ -579,6 +751,14 @@ export default function App() {
                         : `Принтер «${p.name}» додано до списку`
                     );
                   }}
+                  deviceNames={deviceNames}
+                  favoriteDevices={favoriteDevices}
+                  onRenameDevice={handleRenameDevice}
+                  onToggleFavorite={handleToggleFavorite}
+                  mapZoom={netMapZoom}
+                  onMapZoomChange={setNetMapZoom}
+                  mapSort={netMapSort}
+                  onMapSortChange={setNetMapSort}
                 />
               ) : (
                 <TopologyView
@@ -587,6 +767,14 @@ export default function App() {
                   printers={printers}
                   targetOS={targetOS}
                   lanDevices={lanDevices}
+                  deviceNames={deviceNames}
+                  favoriteDevices={favoriteDevices}
+                  onRenameDevice={handleRenameDevice}
+                  onToggleFavorite={handleToggleFavorite}
+                  mapZoom={topoZoom}
+                  onMapZoomChange={setTopoZoom}
+                  mapSort={topoSort}
+                  onMapSortChange={setTopoSort}
                 />
               )}
             </div>
@@ -657,6 +845,14 @@ export default function App() {
               printers={printers}
               targetOS={targetOS}
               lanDevices={lanDevices}
+              deviceNames={deviceNames}
+              favoriteDevices={favoriteDevices}
+              onRenameDevice={handleRenameDevice}
+              onToggleFavorite={handleToggleFavorite}
+              mapZoom={topoZoom}
+              onMapZoomChange={setTopoZoom}
+              mapSort={topoSort}
+              onMapSortChange={setTopoSort}
             />
           )}
 

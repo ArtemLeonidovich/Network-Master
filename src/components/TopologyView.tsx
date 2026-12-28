@@ -7,11 +7,13 @@ import {
   Maximize2,
   Minimize2,
   Monitor,
+  Pencil,
   Printer,
   Radar,
   RotateCcw,
   Smartphone,
   Square,
+  Star,
   Terminal,
   Wifi,
   ZoomIn,
@@ -42,10 +44,19 @@ interface TopologyViewProps {
   printers: NetworkPrinter[];
   targetOS: TargetOS;
   lanDevices?: LanDevice[];
+  deviceNames?: Record<string, string>;
+  favoriteDevices?: string[];
+  onRenameDevice?: (key: string, nextName: string) => void;
+  onToggleFavorite?: (key: string) => void;
+  mapZoom?: number;
+  onMapZoomChange?: (z: number) => void;
+  mapSort?: string;
+  onMapSortChange?: (s: string) => void;
 }
 
 type TopoSortMode =
   | 'default'
+  | 'favorites'
   | 'distance_asc'
   | 'distance_desc'
   | 'type_pc'
@@ -56,10 +67,12 @@ interface TopologyNode {
   id: string;
   kind: 'router' | 'pc' | 'printer' | 'phone' | 'device';
   label: string;
+  defaultLabel: string;
   ip: string;
   sub: string;
   extra: string;
   mismatch: boolean;
+  isFavorite: boolean;
   initialLatencyMs?: number;
 }
 
@@ -99,6 +112,14 @@ export function TopologyView({
   printers,
   targetOS,
   lanDevices = [],
+  deviceNames = {},
+  favoriteDevices = [],
+  onRenameDevice,
+  onToggleFavorite,
+  mapZoom: controlledZoom,
+  onMapZoomChange,
+  mapSort: controlledSort,
+  onMapSortChange,
 }: TopologyViewProps) {
   const t = UI_TEXT[lang];
   const isUk = lang === 'uk';
@@ -118,12 +139,29 @@ export function TopologyView({
     scrollLeft: number;
     scrollTop: number;
   }>({ active: false, startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0 });
-  const [zoom, setZoom] = useState(1);
+  const [localZoom, setLocalZoom] = useState(1);
+  const zoom = controlledZoom ?? localZoom;
+  const setZoom = (valOrFn: number | ((prev: number) => number)) => {
+    const next = typeof valOrFn === 'function' ? valOrFn(zoom) : valOrFn;
+    if (onMapZoomChange) onMapZoomChange(next);
+    else setLocalZoom(next);
+  };
   const [spaceHeld, setSpaceHeld] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [sortMode, setSortMode] = useState<TopoSortMode>('default');
+  const [localSortMode, setLocalSortMode] = useState<TopoSortMode>('default');
+  const sortMode = (controlledSort as TopoSortMode) || localSortMode;
+  const setSortMode = (next: TopoSortMode) => {
+    if (onMapSortChange) onMapSortChange(next);
+    else setLocalSortMode(next);
+  };
   const [isExpanded, setIsExpanded] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<{
+    key: string;
+    defaultName: string;
+    value: string;
+  } | null>(null);
+  const favSet = useMemo(() => new Set(favoriteDevices), [favoriteDevices]);
   const clampZoom = (v: number) => Math.round(Math.min(2, Math.max(0.5, v)) * 20) / 20;
   const [customTargets, setCustomTargets] = useState<string[]>([]);
   const [liveAllActive, setLiveAllActive] = useState(false);
@@ -141,12 +179,16 @@ export function TopologyView({
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        setZoom((z) => clampZoom(z + (e.deltaY < 0 ? 0.1 : -0.1)));
+        if (onMapZoomChange) {
+          onMapZoomChange(clampZoom((controlledZoom ?? localZoom) + (e.deltaY < 0 ? 0.1 : -0.1)));
+        } else {
+          setLocalZoom((z) => clampZoom(z + (e.deltaY < 0 ? 0.1 : -0.1)));
+        }
       }
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, []);
+  }, [controlledZoom, localZoom, onMapZoomChange]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -239,27 +281,32 @@ export function TopologyView({
     if (gw) {
       seen.add(gw);
       list.push({
-        id: `gw-${gw}`,
+        id: 'router',
         kind: 'router',
-        label: t.routerGateway,
+        defaultLabel: t.routerGateway,
+        label: deviceNames['router'] || t.routerGateway,
         ip: gw,
         sub: gw,
         extra: isUk ? 'Базова точка' : 'Reference',
         mismatch: false,
+        isFavorite: favSet.has('router'),
       });
     }
 
     const myIp = network.ipAddress.trim();
     if (!seen.has(myIp || '__ws__')) {
       if (myIp) seen.add(myIp);
+      const wsDef = network.adapterName || (isUk ? 'Робоча станція' : 'Workstation');
       list.push({
-        id: 'pc',
+        id: 'workstation',
         kind: 'pc',
-        label: network.adapterName || (isUk ? 'Робоча станція' : 'Workstation'),
+        defaultLabel: wsDef,
+        label: deviceNames['workstation'] || wsDef,
         ip: myIp,
         sub: network.ipMode === 'dhcp' ? myIp || t.dhcpAutomatic : myIp || '—',
         extra: network.workgroup ? `${t.groupPrefix}: ${network.workgroup}` : t.workstation,
         mismatch: false,
+        isFavorite: favSet.has('workstation'),
       });
     }
 
@@ -267,14 +314,18 @@ export function TopologyView({
       const host = p.host.trim();
       if (!host || seen.has(host)) continue;
       seen.add(host);
+      const prKey = `printer-${host.toLowerCase()}`;
+      const prDef = p.name || host;
       list.push({
-        id: p.id,
+        id: prKey,
         kind: 'printer',
-        label: p.name.length > 18 ? p.name.slice(0, 17) + '…' : p.name,
+        defaultLabel: prDef,
+        label: deviceNames[prKey] || prDef,
         ip: host,
         sub: `${host}:${p.port}`,
         extra: `${PROTOCOL_DEFAULTS[p.protocol].shortLabel}${p.isDefault ? (isUk ? ' · осн.' : ' · def.') : ''}`,
         mismatch: Boolean(checkPrinterSubnetWarning(p, network)),
+        isFavorite: favSet.has(prKey),
       });
     }
 
@@ -285,10 +336,13 @@ export function TopologyView({
       const isPrinter = d.type === 'printer' || d.ports.includes(9100) || d.ports.includes(631) || d.ports.includes(515);
       const isPhone = !isPrinter && (d.type === 'phone' || isPhoneDeviceHint(d.hostname, d.ports));
       const isPc = !isPrinter && !isPhone && (d.type === 'pc' || d.ports.includes(445) || d.ports.includes(3389));
+      const lanKey = `lan-${ip.toLowerCase()}`;
+      const lanDef = d.hostname && d.hostname !== ip ? d.hostname : ip;
       list.push({
-        id: `dev-${ip}`,
+        id: lanKey,
         kind: isPrinter ? 'printer' : isPhone ? 'phone' : isPc ? 'pc' : 'device',
-        label: d.hostname && d.hostname !== ip ? d.hostname : ip,
+        defaultLabel: lanDef,
+        label: deviceNames[lanKey] || lanDef,
         ip,
         sub: ip,
         extra: isPrinter
@@ -333,6 +387,7 @@ export function TopologyView({
               network
             )
           ),
+        isFavorite: favSet.has(lanKey),
         initialLatencyMs: d.latencyMs > 0 ? d.latencyMs : undefined,
       });
     }
@@ -340,19 +395,22 @@ export function TopologyView({
     for (const ip of customTargets) {
       if (!ip || seen.has(ip)) continue;
       seen.add(ip);
+      const cKey = `custom-${ip.toLowerCase()}`;
       list.push({
-        id: `custom-${ip}`,
+        id: cKey,
         kind: 'device',
-        label: ip,
+        defaultLabel: ip,
+        label: deviceNames[cKey] || ip,
         ip,
         sub: ip,
         extra: isUk ? 'Перевірка Ping' : 'Ping target',
         mismatch: false,
+        isFavorite: favSet.has(cKey),
       });
     }
 
     return list;
-  }, [network, activePrinters, lanDevices, customTargets, t, isUk]);
+  }, [network, activePrinters, lanDevices, customTargets, t, isUk, deviceNames, favSet]);
 
   const getNodeLatencyMs = (node: TopologyNode): number => {
     if (node.kind === 'router') return 0;
@@ -365,9 +423,12 @@ export function TopologyView({
 
   const sortNodes = (nodes: TopologyNode[], keepRouterFirst: boolean) => {
     if (sortMode === 'default') return nodes;
-    const router = keepRouterFirst ? nodes.filter((n) => n.kind === 'router') : [];
-    const rest = keepRouterFirst ? nodes.filter((n) => n.kind !== 'router') : [...nodes];
+    const router = keepRouterFirst && sortMode !== 'favorites' ? nodes.filter((n) => n.kind === 'router') : [];
+    const rest = keepRouterFirst && sortMode !== 'favorites' ? nodes.filter((n) => n.kind !== 'router') : [...nodes];
     rest.sort((a, b) => {
+      if (sortMode === 'favorites') {
+        return Number(b.isFavorite) - Number(a.isFavorite);
+      }
       if (sortMode === 'distance_asc') {
         const la = getNodeLatencyMs(a);
         const lb = getNodeLatencyMs(b);
@@ -617,6 +678,7 @@ export function TopologyView({
                 className="px-2 py-1.5 text-[11px] font-medium rounded-md bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-[#E3ECF3] focus:outline-none focus:border-[#66C0F4] cursor-pointer"
               >
                 <option value="default">{isUk ? 'Сортування: За замовч.' : 'Sort: Default'}</option>
+                <option value="favorites">{isUk ? '★ Вибрані спочатку' : '★ Favorites first'}</option>
                 <option value="distance_asc">{isUk ? 'Відстань: ближче → далі' : 'Distance: Nearest'}</option>
                 <option value="distance_desc">{isUk ? 'Відстань: далі → ближче' : 'Distance: Farthest'}</option>
                 <option value="type_pc">{isUk ? 'Тип: PC → Printer → Phone' : 'Type: PC → Printer → Phone'}</option>
@@ -727,6 +789,7 @@ export function TopologyView({
                       : 'text-[#3D4E5E] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E]'
                   }`}
                 >
+                  {n.isFavorite ? '★ ' : ''}
                   {n.label}
                 </button>
               ))
@@ -752,6 +815,7 @@ export function TopologyView({
                       : 'text-[#3D4E5E] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E]'
                   }`}
                 >
+                  {n.isFavorite ? '★ ' : ''}
                   {n.label}
                 </button>
               ))
@@ -777,6 +841,7 @@ export function TopologyView({
                       : 'text-[#3D4E5E] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E]'
                   }`}
                 >
+                  {n.isFavorite ? '★ ' : ''}
                   {n.label}
                 </button>
               ))
@@ -845,8 +910,16 @@ export function TopologyView({
               className={network.gateway ? 'cursor-pointer' : ''}
               onClick={() => {
                 if (spaceHeld) return;
-                setSelectedId(`gw-${network.gateway.trim()}`);
+                setSelectedId('router');
                 if (network.gateway) void pingDevice(network.gateway);
+              }}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                setRenameTarget({
+                  key: 'router',
+                  defaultName: t.routerGateway,
+                  value: deviceNames['router'] || t.routerGateway,
+                });
               }}
             >
               <rect
@@ -864,7 +937,7 @@ export function TopologyView({
                 }
                 strokeWidth="1.5"
               />
-              {selectedId === `gw-${network.gateway.trim()}` && (
+              {selectedId === 'router' && (
                 <rect
                   x={svgWidth / 2 - 125}
                   y={11}
@@ -877,12 +950,37 @@ export function TopologyView({
                 />
               )}
               <text
-                x={svgWidth / 2}
+                x={svgWidth / 2 - 8}
                 y={36}
                 textAnchor="middle"
                 className="fill-slate-900 dark:fill-slate-100 text-[12px] font-semibold"
               >
-                {t.routerGateway}
+                {(deviceNames['router'] || t.routerGateway).slice(0, 22)}
+              </text>
+              <text
+                x={svgWidth / 2 + 104}
+                y={36}
+                textAnchor="middle"
+                className={`text-[14px] cursor-pointer select-none ${
+                  favSet.has('router')
+                    ? 'fill-amber-500 dark:fill-amber-400'
+                    : 'fill-slate-400 hover:fill-amber-500'
+                }`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleFavorite?.('router');
+                }}
+              >
+                <title>
+                  {favSet.has('router')
+                    ? isUk
+                      ? 'Прибрати з вибраних'
+                      : 'Remove from favorites'
+                    : isUk
+                      ? 'Додати у вибрані'
+                      : 'Add to favorites'}
+                </title>
+                {favSet.has('router') ? '★' : '☆'}
               </text>
               <text
                 x={svgWidth / 2}
@@ -1025,6 +1123,14 @@ export function TopologyView({
                     setSelectedId(node.id);
                     if (node.ip) void pingDevice(node.ip);
                   }}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    setRenameTarget({
+                      key: node.id,
+                      defaultName: node.defaultLabel,
+                      value: node.label,
+                    });
+                  }}
                 >
                   <title>
                     {node.label} ({node.ip || node.sub}) —{' '}
@@ -1088,12 +1194,37 @@ export function TopologyView({
                     />
                   )}
                   <text
-                    x={cx}
+                    x={cx - 8}
                     y={233}
                     textAnchor="middle"
                     className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold"
                   >
-                    {node.label.length > 18 ? node.label.slice(0, 17) + '…' : node.label}
+                    {node.label.length > 16 ? node.label.slice(0, 15) + '…' : node.label}
+                  </text>
+                  <text
+                    x={cx + nodeWidth / 2 - 15}
+                    y={232}
+                    textAnchor="middle"
+                    className={`text-[14px] cursor-pointer select-none ${
+                      node.isFavorite
+                        ? 'fill-amber-500 dark:fill-amber-400'
+                        : 'fill-slate-400 hover:fill-amber-500'
+                    }`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleFavorite?.(node.id);
+                    }}
+                  >
+                    <title>
+                      {node.isFavorite
+                        ? isUk
+                          ? 'Прибрати з вибраних'
+                          : 'Remove from favorites'
+                        : isUk
+                          ? 'Додати у вибрані'
+                          : 'Add to favorites'}
+                    </title>
+                    {node.isFavorite ? '★' : '☆'}
                   </text>
                   <text
                     x={cx}
@@ -1337,8 +1468,46 @@ export function TopologyView({
                       }`}
                     >
                       <td className="px-6 py-3 font-medium text-[#171A21] dark:text-white">
-                        <div>{node.label}</div>
-                        <div className="text-[11px] font-normal text-[#5B6E7F] dark:text-[#8F98A0]">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onToggleFavorite?.(node.id)}
+                            title={
+                              node.isFavorite
+                                ? isUk
+                                  ? 'Прибрати з вибраних'
+                                  : 'Remove from favorites'
+                                : isUk
+                                  ? 'Додати у вибрані'
+                                  : 'Add to favorites'
+                            }
+                            aria-label={node.isFavorite ? 'Unfavorite' : 'Favorite'}
+                            className={`p-0.5 rounded hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] cursor-pointer ${
+                              node.isFavorite
+                                ? 'text-amber-500 dark:text-amber-400'
+                                : 'text-[#8FA3B5] hover:text-amber-500'
+                            }`}
+                          >
+                            <Star className={`w-3.5 h-3.5 ${node.isFavorite ? 'fill-current' : ''}`} />
+                          </button>
+                          <span className="truncate">{node.label}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRenameTarget({
+                                key: node.id,
+                                defaultName: node.defaultLabel,
+                                value: node.label,
+                              })
+                            }
+                            title={isUk ? 'Перейменувати пристрій' : 'Rename device'}
+                            aria-label={isUk ? 'Перейменувати пристрій' : 'Rename device'}
+                            className="p-0.5 rounded text-[#8FA3B5] hover:text-[#1A75B8] dark:hover:text-[#66C0F4] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] cursor-pointer"
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                        </div>
+                        <div className="pl-5 text-[11px] font-normal text-[#5B6E7F] dark:text-[#8F98A0]">
                           {node.extra}
                         </div>
                       </td>
@@ -1652,6 +1821,70 @@ export function TopologyView({
           </div>
         </section>
       </div>
+
+      {/* Rename device modal dialog */}
+      {renameTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onMouseDown={() => setRenameTarget(null)}
+        >
+          <form
+            onMouseDown={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              onRenameDevice?.(renameTarget.key, renameTarget.value);
+              setRenameTarget(null);
+            }}
+            className="w-full max-w-sm rounded-xl bg-white dark:bg-[#1B2838] border border-[#C5D2DF] dark:border-[#3A5A75] shadow-2xl p-5 space-y-4"
+          >
+            <div>
+              <h3 className="text-sm font-semibold text-[#171A21] dark:text-white">
+                {isUk ? 'Перейменувати пристрій' : 'Rename device'}
+              </h3>
+              <p className="mt-0.5 text-[11px] text-[#5B6E7F] dark:text-[#8F98A0]">
+                {isUk
+                  ? `За замовчуванням: ${renameTarget.defaultName}`
+                  : `Default: ${renameTarget.defaultName}`}
+              </p>
+            </div>
+            <input
+              type="text"
+              autoFocus
+              value={renameTarget.value}
+              onChange={(e) => setRenameTarget({ ...renameTarget, value: e.target.value })}
+              placeholder={renameTarget.defaultName}
+              className="w-full px-3 py-2 text-xs rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white focus:outline-none focus:border-[#66C0F4]"
+            />
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onRenameDevice?.(renameTarget.key, '');
+                  setRenameTarget(null);
+                }}
+                className="px-2.5 py-1.5 text-xs rounded-lg text-[#5B6E7F] dark:text-[#8F98A0] hover:bg-[#F4F7FA] dark:hover:bg-[#2A475E] cursor-pointer"
+              >
+                {isUk ? 'Скинути назву' : 'Reset name'}
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRenameTarget(null)}
+                  className="px-3 py-1.5 text-xs font-medium rounded-lg border border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0] hover:bg-[#F4F7FA] dark:hover:bg-[#2A475E] cursor-pointer"
+                >
+                  {isUk ? 'Скасувати' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  className="steam-btn-primary px-3.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer"
+                >
+                  {isUk ? 'Зберегти' : 'Save'}
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

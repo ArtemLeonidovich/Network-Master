@@ -6,10 +6,12 @@ import {
   Maximize2,
   Minimize2,
   Monitor,
+  Pencil,
   Printer,
   Radar,
   RotateCcw,
   Smartphone,
+  Star,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -25,6 +27,7 @@ import {
 
 type SortMode =
   | 'default'
+  | 'favorites'
   | 'distance_asc'
   | 'distance_desc'
   | 'type_pc'
@@ -36,6 +39,7 @@ type NodeKind = 'router' | 'dns' | 'workstation' | 'pc' | 'printer' | 'phone' | 
 interface MapNode {
   id: string;
   name: string;
+  defaultName: string;
   ip: string;
   displayAddress: string;
   subtitle: string;
@@ -43,6 +47,7 @@ interface MapNode {
   hasSmb: boolean;
   isConfiguredPrinter: boolean;
   isDetectedPrinter: boolean;
+  isFavorite: boolean;
   webUrl: string | null;
   printerPort: number;
   printerProto: 'raw' | 'ipp' | 'lpr';
@@ -58,6 +63,14 @@ interface NetworkDeviceMapProps {
   onBrowseShares: (ip: string) => void;
   onAddPrinter: (printer: NetworkPrinter) => void;
   onCopyIp: (ip: string) => void;
+  deviceNames?: Record<string, string>;
+  favoriteDevices?: string[];
+  onRenameDevice?: (key: string, nextName: string) => void;
+  onToggleFavorite?: (key: string) => void;
+  zoom?: number;
+  onZoomChange?: (z: number) => void;
+  sortMode?: string;
+  onSortModeChange?: (s: string) => void;
 }
 
 const MAX_PER_ROW = 4;
@@ -97,6 +110,14 @@ export function NetworkDeviceMap({
   onBrowseShares,
   onAddPrinter,
   onCopyIp,
+  deviceNames = {},
+  favoriteDevices = [],
+  onRenameDevice,
+  onToggleFavorite,
+  zoom: controlledZoom,
+  onZoomChange,
+  sortMode: controlledSort,
+  onSortModeChange,
 }: NetworkDeviceMapProps) {
   const isEn = lang === 'en';
   const menuRef = useRef<HTMLDivElement>(null);
@@ -109,13 +130,30 @@ export function NetworkDeviceMap({
     scrollTop: number;
   }>({ active: false, startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0 });
 
-  const [zoom, setZoom] = useState(1);
+  const [localZoom, setLocalZoom] = useState(1);
+  const zoom = controlledZoom ?? localZoom;
+  const setZoom = (valOrFn: number | ((prev: number) => number)) => {
+    const next = typeof valOrFn === 'function' ? valOrFn(zoom) : valOrFn;
+    if (onZoomChange) onZoomChange(next);
+    else setLocalZoom(next);
+  };
   const [spaceHeld, setSpaceHeld] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [sortMode, setSortMode] = useState<SortMode>('default');
+  const [localSortMode, setLocalSortMode] = useState<SortMode>('default');
+  const sortMode = (controlledSort as SortMode) || localSortMode;
+  const setSortMode = (next: SortMode) => {
+    if (onSortModeChange) onSortModeChange(next);
+    else setLocalSortMode(next);
+  };
   const [isExpanded, setIsExpanded] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<{
+    key: string;
+    defaultName: string;
+    value: string;
+  } | null>(null);
   const clampZoom = (v: number) => Math.round(Math.min(2, Math.max(0.5, v)) * 20) / 20;
+  const favSet = useMemo(() => new Set(favoriteDevices), [favoriteDevices]);
 
   const [menuState, setMenuState] = useState<{
     x: number;
@@ -130,12 +168,16 @@ export function NetworkDeviceMap({
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        setZoom((z) => clampZoom(z + (e.deltaY < 0 ? 0.1 : -0.1)));
+        if (onZoomChange) {
+          onZoomChange(clampZoom((controlledZoom ?? localZoom) + (e.deltaY < 0 ? 0.1 : -0.1)));
+        } else {
+          setLocalZoom((z) => clampZoom(z + (e.deltaY < 0 ? 0.1 : -0.1)));
+        }
       }
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, []);
+  }, [controlledZoom, localZoom, onZoomChange]);
 
   // Photoshop-style Space + Drag panning
   useEffect(() => {
@@ -206,9 +248,11 @@ export function NetworkDeviceMap({
     const routerDisplayIp =
       network.ipMode === 'dhcp' ? gwIp || 'DHCP' : gwIp || (isEn ? 'No gateway' : 'Без шлюзу');
     const routerSafeIp = isValidSafeIpv4(gwIp) ? gwIp : sanitizeHostToken(gwIp);
+    const routerDefName = isEn ? 'Router / Gateway' : 'Роутер / Шлюз';
     const rNode: MapNode = {
       id: 'router',
-      name: isEn ? 'Router / Gateway' : 'Роутер / Шлюз',
+      defaultName: routerDefName,
+      name: deviceNames['router'] || routerDefName,
       ip: routerSafeIp || routerDisplayIp,
       displayAddress: routerDisplayIp,
       subtitle: '',
@@ -216,6 +260,7 @@ export function NetworkDeviceMap({
       hasSmb: false,
       isConfiguredPrinter: false,
       isDetectedPrinter: false,
+      isFavorite: favSet.has('router'),
       webUrl: routerSafeIp ? getSafeRouterAdminUrl('http', routerSafeIp, 80) : null,
       printerPort: 9100,
       printerProto: 'raw',
@@ -226,7 +271,8 @@ export function NetworkDeviceMap({
     const dNode: MapNode | null = dnsIp
       ? {
           id: 'dns',
-          name: 'DNS',
+          defaultName: 'DNS',
+          name: deviceNames['dns'] || 'DNS',
           ip: dnsIp,
           displayAddress: dnsIp,
           subtitle: '',
@@ -234,6 +280,7 @@ export function NetworkDeviceMap({
           hasSmb: false,
           isConfiguredPrinter: false,
           isDetectedPrinter: false,
+          isFavorite: favSet.has('dns'),
           webUrl: null,
           printerPort: 9100,
           printerProto: 'raw',
@@ -243,9 +290,11 @@ export function NetworkDeviceMap({
 
     const wsIp = network.ipMode === 'dhcp' ? 'DHCP' : (network.ipAddress || '').trim() || '—';
     const wsSub = [network.adapterName, network.workgroup].filter(Boolean).join(' · ');
+    const wsDefName = isEn ? 'Workstation' : 'Робоча станція';
     const wsNode: MapNode = {
       id: 'workstation',
-      name: isEn ? 'Workstation' : 'Робоча станція',
+      defaultName: wsDefName,
+      name: deviceNames['workstation'] || wsDefName,
       ip: network.ipMode === 'static' ? (network.ipAddress || '').trim() : '',
       displayAddress: wsIp,
       subtitle: wsSub || (isEn ? 'This computer' : 'Цей ПК'),
@@ -253,6 +302,7 @@ export function NetworkDeviceMap({
       hasSmb: true,
       isConfiguredPrinter: false,
       isDetectedPrinter: false,
+      isFavorite: favSet.has('workstation'),
       webUrl: null,
       printerPort: 9100,
       printerProto: 'raw',
@@ -274,9 +324,12 @@ export function NetworkDeviceMap({
       if (!host || seenIps.has(key)) continue;
       seenIps.add(key);
       const safeHost = sanitizeHostToken(host);
+      const prKey = `printer-${(safeHost || pr.id).toLowerCase()}`;
+      const prDefName = pr.name || host;
       others.push({
-        id: `printer-${pr.id}`,
-        name: pr.name || host,
+        id: prKey,
+        defaultName: prDefName,
+        name: deviceNames[prKey] || prDefName,
         ip: safeHost || host,
         displayAddress: `${host}:${pr.port}`,
         subtitle: pr.protocol.toUpperCase(),
@@ -284,6 +337,7 @@ export function NetworkDeviceMap({
         hasSmb: false,
         isConfiguredPrinter: true,
         isDetectedPrinter: true,
+        isFavorite: favSet.has(prKey),
         webUrl: safeHost ? getSafeRouterAdminUrl('http', safeHost, 80) : null,
         printerPort: pr.port,
         printerProto: pr.protocol === 'ipp' ? 'ipp' : pr.protocol === 'lpr' ? 'lpr' : 'raw',
@@ -335,9 +389,12 @@ export function NetworkDeviceMap({
           ? getSafeRouterAdminUrl('http', d.ip, 80)
           : null;
 
+      const lanKey = `lan-${d.ip.trim().toLowerCase()}`;
+      const lanDefName = d.hostname && d.hostname !== d.ip ? d.hostname : d.ip;
       others.push({
-        id: `lan-${d.ip}`,
-        name: d.hostname && d.hostname !== d.ip ? d.hostname : d.ip,
+        id: lanKey,
+        defaultName: lanDefName,
+        name: deviceNames[lanKey] || lanDefName,
         ip: d.ip,
         displayAddress: displayAddr,
         subtitle: subLabel,
@@ -345,6 +402,7 @@ export function NetworkDeviceMap({
         hasSmb: d.ports.includes(445),
         isConfiguredPrinter: false,
         isDetectedPrinter: isPrinter,
+        isFavorite: favSet.has(lanKey),
         webUrl,
         printerPort: port,
         printerProto: proto,
@@ -353,7 +411,9 @@ export function NetworkDeviceMap({
     }
 
     let allNodes = [wsNode, ...others];
-    if (sortMode === 'distance_asc') {
+    if (sortMode === 'favorites') {
+      allNodes = [...allNodes].sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite));
+    } else if (sortMode === 'distance_asc') {
       allNodes = [...allNodes].sort((a, b) => {
         const la = a.latencyMs >= 0 ? a.latencyMs : Number.MAX_SAFE_INTEGER;
         const lb = b.latencyMs >= 0 ? b.latencyMs : Number.MAX_SAFE_INTEGER;
@@ -384,7 +444,7 @@ export function NetworkDeviceMap({
       totalEndpoints: allNodes.length,
       legendGroups: { pcList, printerList, phoneList },
     };
-  }, [network, printers, devices, isEn, sortMode]);
+  }, [network, printers, devices, isEn, sortMode, deviceNames, favSet]);
 
   const openContextMenu = (e: React.MouseEvent, node: MapNode) => {
     e.preventDefault();
@@ -490,8 +550,8 @@ export function NetworkDeviceMap({
           </div>
           <p className="mt-0.5 text-[11px] text-[#4F6070] dark:text-[#8FA3B5]">
             {isEn
-              ? 'Click to highlight · Right-click for actions · Ctrl+Scroll to zoom · Hold Space + drag to pan.'
-              : 'Клік — виділити · Правий клік — меню · Ctrl+колесо — масштаб · Space + миша — пересування.'}
+              ? 'Click to highlight · Double-click or pencil to rename · ★ favorite · Right-click for menu.'
+              : 'Клік — виділити · Подвійний клік / олівець — перейменувати · ★ вибрані · Правий клік — меню.'}
           </p>
         </div>
 
@@ -508,6 +568,7 @@ export function NetworkDeviceMap({
             className="px-2 py-1.5 text-[11px] font-medium rounded-lg bg-white dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-[#E3ECF3] focus:outline-none focus:border-[#66C0F4] cursor-pointer"
           >
             <option value="default">{isEn ? 'Sort: Default' : 'Сортування: За замовч.'}</option>
+            <option value="favorites">{isEn ? '★ Favorites first' : '★ Вибрані спочатку'}</option>
             <option value="distance_asc">{isEn ? 'Distance: Nearest' : 'Відстань: ближче → далі'}</option>
             <option value="distance_desc">{isEn ? 'Distance: Farthest' : 'Відстань: далі → ближче'}</option>
             <option value="type_pc">{isEn ? 'Type: PC → Printer → Phone' : 'Тип: PC → Printer → Phone'}</option>
@@ -568,6 +629,7 @@ export function NetworkDeviceMap({
                     : 'text-[#3D4E5E] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E]'
                 }`}
               >
+                {n.isFavorite ? '★ ' : ''}
                 {n.name}
               </button>
             ))
@@ -593,6 +655,7 @@ export function NetworkDeviceMap({
                     : 'text-[#3D4E5E] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E]'
                 }`}
               >
+                {n.isFavorite ? '★ ' : ''}
                 {n.name}
               </button>
             ))
@@ -618,6 +681,7 @@ export function NetworkDeviceMap({
                     : 'text-[#3D4E5E] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E]'
                 }`}
               >
+                {n.isFavorite ? '★ ' : ''}
                 {n.name}
               </button>
             ))
@@ -647,51 +711,147 @@ export function NetworkDeviceMap({
         >
           {/* Top row: Router / Gateway + optional horizontal link to DNS */}
           <div className="relative flex items-center justify-center w-full">
-            <button
-              type="button"
+            <div
+              role="button"
+              tabIndex={0}
               onClick={() => handleNodeClick(routerNode)}
+              onDoubleClick={() =>
+                setRenameTarget({
+                  key: routerNode.id,
+                  defaultName: routerNode.defaultName,
+                  value: routerNode.name,
+                })
+              }
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') handleNodeClick(routerNode);
+              }}
               onContextMenu={(e) => openContextMenu(e, routerNode)}
-              title={isEn ? 'Click to select · Right-click for actions' : 'Клік — вибрати · Правий клік — меню'}
-              className={`relative z-10 w-[240px] text-left rounded-xl px-4 py-3.5 bg-white dark:bg-[#2A475E] border-[1.5px] transition-all cursor-pointer ${
+              title={
+                isEn
+                  ? 'Click to select · Double-click to rename · Right-click for actions'
+                  : 'Клік — вибрати · Подвійний клік — перейменувати · Правий клік — меню'
+              }
+              className={`group relative z-10 w-[240px] text-left rounded-xl px-4 py-3.5 bg-white dark:bg-[#2A475E] border-[1.5px] transition-all cursor-pointer ${
                 selectedId === routerNode.id
                   ? 'border-[#F59E0B] dark:border-[#FBBF24] ring-2 ring-[#F59E0B]/60 dark:ring-[#FBBF24]/70'
                   : 'border-[#1A75B8] dark:border-[#66C0F4] hover:border-[#0F4E80] dark:hover:border-[#8ED3FA]'
               }`}
             >
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#1A75B8] dark:bg-[#4EA8DE] shrink-0" />
-                <span className="text-[13px] font-bold text-[#171A21] dark:text-white truncate">
-                  {routerNode.name}
-                </span>
+              <div className="flex items-center justify-between gap-1.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-2 h-2 rounded-full bg-[#1A75B8] dark:bg-[#4EA8DE] shrink-0" />
+                  <span className="text-[13px] font-bold text-[#171A21] dark:text-white truncate">
+                    {routerNode.name}
+                  </span>
+                </div>
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setRenameTarget({
+                        key: routerNode.id,
+                        defaultName: routerNode.defaultName,
+                        value: routerNode.name,
+                      });
+                    }}
+                    title={isEn ? 'Rename device' : 'Перейменувати пристрій'}
+                    aria-label={isEn ? 'Rename device' : 'Перейменувати пристрій'}
+                    className="p-0.5 rounded opacity-60 group-hover:opacity-100 hover:bg-[#DCE8F2] dark:hover:bg-[#171A21]/60 text-[#4F6070] dark:text-[#C7D5E0] cursor-pointer"
+                  >
+                    <Pencil className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleFavorite?.(routerNode.id);
+                    }}
+                    title={
+                      routerNode.isFavorite
+                        ? isEn
+                          ? 'Remove from favorites'
+                          : 'Прибрати з вибраних'
+                        : isEn
+                          ? 'Add to favorites'
+                          : 'Додати у вибрані'
+                    }
+                    aria-label={routerNode.isFavorite ? 'Unfavorite' : 'Favorite'}
+                    className={`p-0.5 rounded hover:bg-[#DCE8F2] dark:hover:bg-[#171A21]/60 cursor-pointer ${
+                      routerNode.isFavorite
+                        ? 'text-amber-500 dark:text-amber-400'
+                        : 'text-[#8FA3B5] opacity-70 group-hover:opacity-100 hover:text-amber-500'
+                    }`}
+                  >
+                    <Star className={`w-3.5 h-3.5 ${routerNode.isFavorite ? 'fill-current' : ''}`} />
+                  </button>
+                </div>
               </div>
               <div className="mt-1.5 pl-0.5 text-[12px] font-mono tabular-nums text-[#3D4E5E] dark:text-[#C7D5E0] truncate">
                 {routerNode.displayAddress}
               </div>
-            </button>
+            </div>
 
             {dnsNode && (
               <div className="hidden sm:flex items-center absolute left-[calc(50%+120px)]">
                 <div className="w-12 h-[2px] bg-[#94A3B8] dark:bg-[#4A6A86]" aria-hidden="true" />
-                <button
-                  type="button"
+                <div
+                  role="button"
+                  tabIndex={0}
                   onClick={() => handleNodeClick(dnsNode)}
+                  onDoubleClick={() =>
+                    setRenameTarget({
+                      key: dnsNode.id,
+                      defaultName: dnsNode.defaultName,
+                      value: dnsNode.name,
+                    })
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') handleNodeClick(dnsNode);
+                  }}
                   onContextMenu={(e) => openContextMenu(e, dnsNode)}
-                  className={`w-[170px] text-left rounded-xl px-3.5 py-2.5 bg-white dark:bg-[#2A475E] border-[1.5px] transition-all cursor-pointer ${
+                  className={`group w-[170px] text-left rounded-xl px-3.5 py-2.5 bg-white dark:bg-[#2A475E] border-[1.5px] transition-all cursor-pointer ${
                     selectedId === dnsNode.id
                       ? 'border-[#F59E0B] dark:border-[#FBBF24] ring-2 ring-[#F59E0B]/60 dark:ring-[#FBBF24]/70'
                       : 'border-[#C5D2DF] dark:border-[#3A5A75] hover:border-[#1A75B8] dark:hover:border-[#66C0F4]'
                   }`}
                 >
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-[#1A75B8] dark:bg-[#4EA8DE] shrink-0" />
-                    <span className="text-[12px] font-bold text-[#171A21] dark:text-white truncate">
-                      {dnsNode.name}
-                    </span>
+                  <div className="flex items-center justify-between gap-1">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-2 h-2 rounded-full bg-[#1A75B8] dark:bg-[#4EA8DE] shrink-0" />
+                      <span className="text-[12px] font-bold text-[#171A21] dark:text-white truncate">
+                        {dnsNode.name}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleFavorite?.(dnsNode.id);
+                      }}
+                      title={
+                        dnsNode.isFavorite
+                          ? isEn
+                            ? 'Remove from favorites'
+                            : 'Прибрати з вибраних'
+                          : isEn
+                            ? 'Add to favorites'
+                            : 'Додати у вибрані'
+                      }
+                      aria-label={dnsNode.isFavorite ? 'Unfavorite' : 'Favorite'}
+                      className={`p-0.5 rounded shrink-0 hover:bg-[#DCE8F2] dark:hover:bg-[#171A21]/60 cursor-pointer ${
+                        dnsNode.isFavorite
+                          ? 'text-amber-500 dark:text-amber-400'
+                          : 'text-[#8FA3B5] opacity-70 group-hover:opacity-100 hover:text-amber-500'
+                      }`}
+                    >
+                      <Star className={`w-3 h-3 ${dnsNode.isFavorite ? 'fill-current' : ''}`} />
+                    </button>
                   </div>
                   <div className="mt-1 text-[11px] font-mono tabular-nums text-[#4F6070] dark:text-[#B8C7D4] truncate">
                     {dnsNode.displayAddress}
                   </div>
-                </button>
+                </div>
               </div>
             )}
           </div>
@@ -730,22 +890,77 @@ export function NetworkDeviceMap({
                         <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[2px] bg-[#94A3B8] dark:bg-[#4A6A86]" />
                       </div>
 
-                      <button
-                        type="button"
+                      <div
+                        role="button"
+                        tabIndex={0}
                         onClick={() => handleNodeClick(node)}
+                        onDoubleClick={() =>
+                          setRenameTarget({
+                            key: node.id,
+                            defaultName: node.defaultName,
+                            value: node.name,
+                          })
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') handleNodeClick(node);
+                        }}
                         onContextMenu={(e) => openContextMenu(e, node)}
                         title={
                           isEn
-                            ? `${node.name} (${node.displayAddress}) — Click to select, right-click for actions`
-                            : `${node.name} (${node.displayAddress}) — Клік: вибрати, правий клік: меню`
+                            ? `${node.name} (${node.displayAddress}) — Click to select, double-click to rename, right-click for actions`
+                            : `${node.name} (${node.displayAddress}) — Клік: вибрати, подвійний клік: перейменувати, правий клік: меню`
                         }
-                        className={`w-full min-h-[82px] text-left rounded-xl px-3.5 py-3 bg-white dark:bg-[#2A475E] border-[1.5px] transition-all cursor-pointer ${getNodeCardBorder(node)}`}
+                        className={`group w-full min-h-[82px] text-left rounded-xl px-3.5 py-3 bg-white dark:bg-[#2A475E] border-[1.5px] transition-all cursor-pointer ${getNodeCardBorder(node)}`}
                       >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className={`w-2 h-2 rounded-full shrink-0 ${getNodeDotColor(node.kind)}`} />
-                          <span className="text-[12.5px] font-bold text-[#171A21] dark:text-white truncate">
-                            {node.name}
-                          </span>
+                        <div className="flex items-center justify-between gap-1 min-w-0">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className={`w-2 h-2 rounded-full shrink-0 ${getNodeDotColor(node.kind)}`} />
+                            <span className="text-[12.5px] font-bold text-[#171A21] dark:text-white truncate">
+                              {node.name}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-0.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setRenameTarget({
+                                  key: node.id,
+                                  defaultName: node.defaultName,
+                                  value: node.name,
+                                });
+                              }}
+                              title={isEn ? 'Rename device' : 'Перейменувати пристрій'}
+                              aria-label={isEn ? 'Rename device' : 'Перейменувати пристрій'}
+                              className="p-0.5 rounded opacity-55 group-hover:opacity-100 hover:bg-[#DCE8F2] dark:hover:bg-[#171A21]/60 text-[#4F6070] dark:text-[#C7D5E0] cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleFavorite?.(node.id);
+                              }}
+                              title={
+                                node.isFavorite
+                                  ? isEn
+                                    ? 'Remove from favorites'
+                                    : 'Прибрати з вибраних'
+                                  : isEn
+                                    ? 'Add to favorites'
+                                    : 'Додати у вибрані'
+                              }
+                              aria-label={node.isFavorite ? 'Unfavorite' : 'Favorite'}
+                              className={`p-0.5 rounded hover:bg-[#DCE8F2] dark:hover:bg-[#171A21]/60 cursor-pointer ${
+                                node.isFavorite
+                                  ? 'text-amber-500 dark:text-amber-400'
+                                  : 'text-[#8FA3B5] opacity-70 group-hover:opacity-100 hover:text-amber-500'
+                              }`}
+                            >
+                              <Star className={`w-3.5 h-3.5 ${node.isFavorite ? 'fill-current' : ''}`} />
+                            </button>
+                          </div>
                         </div>
                         <div className="mt-1.5 text-[11.5px] font-mono tabular-nums text-[#3D4E5E] dark:text-[#DCE6F0] truncate">
                           {node.displayAddress}
@@ -753,7 +968,7 @@ export function NetworkDeviceMap({
                         <div className="mt-0.5 text-[11px] font-mono text-[#5B6E7F] dark:text-[#B8C7D4] truncate">
                           {node.subtitle || '—'}
                         </div>
-                      </button>
+                      </div>
                     </div>
                   );
                 })}
@@ -857,6 +1072,52 @@ export function NetworkDeviceMap({
           </div>
 
           <div className="py-1">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                const n = menuState.node;
+                onToggleFavorite?.(n.id);
+                setMenuState(null);
+              }}
+              className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 hover:bg-[#E8EEF4] dark:hover:bg-[#2A475E] transition-colors cursor-pointer"
+            >
+              <Star
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  menuState.node.isFavorite
+                    ? 'text-amber-500 fill-amber-500'
+                    : 'text-[#8FA3B5]'
+                }`}
+              />
+              <span>
+                {menuState.node.isFavorite
+                  ? isEn
+                    ? 'Remove from favorites'
+                    : 'Прибрати з вибраних'
+                  : isEn
+                    ? 'Add to favorites'
+                    : 'Додати у вибрані'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                const n = menuState.node;
+                setRenameTarget({
+                  key: n.id,
+                  defaultName: n.defaultName,
+                  value: n.name,
+                });
+                setMenuState(null);
+              }}
+              className="w-full px-3.5 py-2 text-left flex items-center gap-2.5 hover:bg-[#E8EEF4] dark:hover:bg-[#2A475E] transition-colors cursor-pointer"
+            >
+              <Pencil className="w-3.5 h-3.5 text-[#1A75B8] dark:text-[#66C0F4] shrink-0" />
+              <span>{isEn ? 'Rename device…' : 'Перейменувати пристрій…'}</span>
+            </button>
+
             {menuState.node.ip && menuState.node.ip !== '—' && (
               <button
                 type="button"
@@ -931,6 +1192,68 @@ export function NetworkDeviceMap({
               </button>
             )}
           </div>
+        </div>
+      )}
+
+      {/* Rename device modal dialog */}
+      {renameTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onMouseDown={() => setRenameTarget(null)}
+        >
+          <form
+            onMouseDown={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              onRenameDevice?.(renameTarget.key, renameTarget.value);
+              setRenameTarget(null);
+            }}
+            className="w-full max-w-sm rounded-xl bg-white dark:bg-[#1B2838] border border-[#C5D2DF] dark:border-[#3A5A75] shadow-2xl p-5 space-y-4"
+          >
+            <div>
+              <h3 className="text-sm font-semibold text-[#171A21] dark:text-white">
+                {isEn ? 'Rename device' : 'Перейменувати пристрій'}
+              </h3>
+              <p className="mt-0.5 text-[11px] text-[#5B6E7F] dark:text-[#8F98A0]">
+                {isEn ? `Default: ${renameTarget.defaultName}` : `За замовчуванням: ${renameTarget.defaultName}`}
+              </p>
+            </div>
+            <input
+              type="text"
+              autoFocus
+              value={renameTarget.value}
+              onChange={(e) => setRenameTarget({ ...renameTarget, value: e.target.value })}
+              placeholder={renameTarget.defaultName}
+              className="w-full px-3 py-2 text-xs rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white focus:outline-none focus:border-[#66C0F4]"
+            />
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onRenameDevice?.(renameTarget.key, '');
+                  setRenameTarget(null);
+                }}
+                className="px-2.5 py-1.5 text-xs rounded-lg text-[#5B6E7F] dark:text-[#8F98A0] hover:bg-[#F4F7FA] dark:hover:bg-[#2A475E] cursor-pointer"
+              >
+                {isEn ? 'Reset name' : 'Скинути назву'}
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRenameTarget(null)}
+                  className="px-3 py-1.5 text-xs font-medium rounded-lg border border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0] hover:bg-[#F4F7FA] dark:hover:bg-[#2A475E] cursor-pointer"
+                >
+                  {isEn ? 'Cancel' : 'Скасувати'}
+                </button>
+                <button
+                  type="submit"
+                  className="steam-btn-primary px-3.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer"
+                >
+                  {isEn ? 'Save' : 'Зберегти'}
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
       )}
     </section>

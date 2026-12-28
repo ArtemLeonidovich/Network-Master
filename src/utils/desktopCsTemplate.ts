@@ -268,6 +268,8 @@ namespace NetworkMasterPortable
         public string SelectedKey = "";
         public string SortMode = "default";
         public bool SpaceHeld = false;
+        public Dictionary<string, string> CustomNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public HashSet<string> FavoriteKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         public event Action<string> CopyIpRequested;
         public event Action<string> BrowseSharesRequested;
@@ -275,6 +277,21 @@ namespace NetworkMasterPortable
         public event Action<string> OpenWebRequested;
         public event Action<string> PingRequested;
         public event Action<float> ZoomChanged;
+        public event Action<string, string> RenameRequested;
+        public event Action<string> ToggleFavoriteRequested;
+
+        public string ResolveName(string key, string fallback)
+        {
+            string val;
+            if (!string.IsNullOrEmpty(key) && CustomNames != null && CustomNames.TryGetValue(key, out val) && !string.IsNullOrWhiteSpace(val))
+                return val.Trim();
+            return fallback;
+        }
+
+        public bool IsFavorite(string key)
+        {
+            return !string.IsNullOrEmpty(key) && FavoriteKeys != null && FavoriteKeys.Contains(key);
+        }
 
         public static bool IsPhoneHost(string hostname, IList<int> ports)
         {
@@ -321,6 +338,7 @@ namespace NetworkMasterPortable
         {
             public string Key = "";
             public string Name = "";
+            public string DefaultName = "";
             public string Ip = "";
             public string DisplayAddress = "";
             public string Subtitle = "";
@@ -330,6 +348,7 @@ namespace NetworkMasterPortable
             public int PrinterPort = 9100;
             public bool HasSmb = false;
             public bool CanAddPrinter = false;
+            public bool IsFavorite = false;
             public int LatencyMs = -1;
             public bool PingFail = false;
             public string DistanceText = "";
@@ -338,6 +357,7 @@ namespace NetworkMasterPortable
         private class NodeHit
         {
             public Rectangle Bounds;
+            public Rectangle StarBounds;
             public MapItem Item;
         }
 
@@ -351,6 +371,7 @@ namespace NetworkMasterPortable
         private Font cachedTitleFont = new Font("Segoe UI", 8.8f, FontStyle.Bold);
         private Font cachedSubFont = new Font("Consolas", 7.8f);
         private Font cachedBadgeFont = new Font("Consolas", 7.1f, FontStyle.Bold);
+        private Font cachedStarFont = new Font("Segoe UI Symbol", 11.2f, FontStyle.Regular);
         private StringFormat cachedCenterFmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
 
         public TopologyCanvas()
@@ -364,6 +385,18 @@ namespace NetworkMasterPortable
             this.MouseUp += OnCanvasMouseUp;
             this.MouseMove += OnCanvasMouseMove;
             this.MouseWheel += OnCanvasMouseWheel;
+            this.MouseDoubleClick += OnCanvasMouseDoubleClick;
+        }
+
+        private void OnCanvasMouseDoubleClick(object sender, MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left || SpaceHeld) return;
+            NodeHit hit = FindHit(e.Location);
+            if (hit == null) return;
+            float z = Zoom > 0.1f ? Zoom : 1.0f;
+            Point logicalPt = new Point((int)Math.Round(e.X / z), (int)Math.Round(e.Y / z));
+            if (hit.StarBounds.Contains(logicalPt)) return;
+            if (RenameRequested != null) RenameRequested(hit.Item.Key, hit.Item.DefaultName);
         }
 
         private void OnCanvasMouseDown(object sender, MouseEventArgs e)
@@ -404,6 +437,7 @@ namespace NetworkMasterPortable
                 if (cachedTitleFont != null) { cachedTitleFont.Dispose(); cachedTitleFont = null; }
                 if (cachedSubFont != null) { cachedSubFont.Dispose(); cachedSubFont = null; }
                 if (cachedBadgeFont != null) { cachedBadgeFont.Dispose(); cachedBadgeFont = null; }
+                if (cachedStarFont != null) { cachedStarFont.Dispose(); cachedStarFont = null; }
                 if (cachedCenterFmt != null) { cachedCenterFmt.Dispose(); cachedCenterFmt = null; }
                 if (ctxMenu != null) { ctxMenu.Dispose(); ctxMenu = null; }
                 if (mapTip != null) { mapTip.Dispose(); mapTip = null; }
@@ -431,10 +465,13 @@ namespace NetworkMasterPortable
                 else if (PingFailed != null && PingFailed.Contains(myIp)) wsFail = true;
             }
             string wsDist = !string.IsNullOrEmpty(WorkstationDistance) ? WorkstationDistance : EstimateDistance(wsLat, false, IsEn);
+            string wsDef = IsEn ? "Workstation" : "Робоча станція";
             MapItem ws = new MapItem
             {
                 Key = "workstation",
-                Name = IsEn ? "Workstation" : "Робоча станція",
+                DefaultName = wsDef,
+                Name = ResolveName("workstation", wsDef),
+                IsFavorite = IsFavorite("workstation"),
                 Ip = myIp,
                 DisplayAddress = Dhcp ? (string.IsNullOrEmpty(myIp) ? "DHCP" : myIp) : myIp,
                 Subtitle = Adapter + (string.IsNullOrEmpty(Workgroup) ? "" : " · " + Workgroup),
@@ -460,10 +497,14 @@ namespace NetworkMasterPortable
                 int tmpP;
                 if (PingLatency != null && PingLatency.TryGetValue(safeHost, out tmpP)) pLat = tmpP;
                 else if (PingFailed != null && PingFailed.Contains(safeHost)) pFail = true;
+                string prKey = "printer-" + safeHost.ToLowerInvariant();
+                string prDef = string.IsNullOrEmpty(p.Name) ? host : p.Name;
                 items.Add(new MapItem
                 {
-                    Key = "printer-" + safeHost,
-                    Name = string.IsNullOrEmpty(p.Name) ? host : p.Name,
+                    Key = prKey,
+                    DefaultName = prDef,
+                    Name = ResolveName(prKey, prDef),
+                    IsFavorite = IsFavorite(prKey),
                     Ip = safeHost,
                     DisplayAddress = host + ":" + p.Port,
                     Subtitle = p.Protocol.ToUpper() + (outSub ? (IsEn ? " · Out of subnet" : " · Поза підмережею") : ""),
@@ -507,10 +548,14 @@ namespace NetworkMasterPortable
                 if (PingLatency != null && PingLatency.TryGetValue(safeIp, out tmpD)) dLat = tmpD;
                 else if (PingFailed != null && PingFailed.Contains(safeIp)) { dLat = -1; dFail = true; }
 
+                string lanKey = "lan-" + safeIp.ToLowerInvariant();
+                string lanDef = (!string.IsNullOrEmpty(d.Hostname) && d.Hostname != ip) ? d.Hostname : ip;
                 items.Add(new MapItem
                 {
-                    Key = "lan-" + safeIp,
-                    Name = (!string.IsNullOrEmpty(d.Hostname) && d.Hostname != ip) ? d.Hostname : ip,
+                    Key = lanKey,
+                    DefaultName = lanDef,
+                    Name = ResolveName(lanKey, lanDef),
+                    IsFavorite = IsFavorite(lanKey),
                     Ip = safeIp,
                     DisplayAddress = d.IsPrinter ? (ip + ":" + pPort) : ip,
                     Subtitle = sub,
@@ -526,7 +571,11 @@ namespace NetworkMasterPortable
                 });
             }
 
-            if (SortMode == "distance_asc")
+            if (SortMode == "favorites")
+            {
+                items.Sort((a, b) => (b.IsFavorite ? 1 : 0).CompareTo(a.IsFavorite ? 1 : 0));
+            }
+            else if (SortMode == "distance_asc")
             {
                 items.Sort((a, b) =>
                 {
@@ -577,6 +626,9 @@ namespace NetworkMasterPortable
                 return;
             }
             NodeHit hit = FindHit(e.Location);
+            float z = Zoom > 0.1f ? Zoom : 1.0f;
+            Point logicalPt = new Point((int)Math.Round(e.X / z), (int)Math.Round(e.Y / z));
+            bool onStar = hit != null && hit.StarBounds.Contains(logicalPt);
             Cursor = SpaceHeld ? Cursors.SizeAll : (hit != null ? Cursors.Hand : Cursors.Default);
             string extraInfo = "";
             if (hit != null)
@@ -585,9 +637,17 @@ namespace NetworkMasterPortable
                 if (hit.Item.LatencyMs >= 0) extraInfo += " (" + hit.Item.LatencyMs + " ms)";
                 else if (hit.Item.PingFail) extraInfo += (IsEn ? " (timeout)" : " (таймаут)");
             }
-            string nextTip = hit != null
-                ? (hit.Item.Name + " (" + hit.Item.DisplayAddress + ")" + extraInfo + " — " + (IsEn ? "Click to select · Right-click for menu" : "Клік — виділити · Правий клік — меню"))
-                : "";
+            string nextTip = "";
+            if (onStar)
+            {
+                nextTip = hit.Item.IsFavorite
+                    ? (IsEn ? "Remove from favorites" : "Прибрати з вибраних")
+                    : (IsEn ? "Add to favorites" : "Додати у вибрані");
+            }
+            else if (hit != null)
+            {
+                nextTip = hit.Item.Name + " (" + hit.Item.DisplayAddress + ")" + extraInfo + " — " + (IsEn ? "Double-click to rename · Right-click for menu" : "Подвійний клік — перейменувати · Правий клік — меню");
+            }
             if (nextTip != lastTipText)
             {
                 lastTipText = nextTip;
@@ -606,6 +666,13 @@ namespace NetworkMasterPortable
             if (SpaceHeld) return;
             NodeHit hit = FindHit(e.Location);
             if (hit == null) return;
+            float z = Zoom > 0.1f ? Zoom : 1.0f;
+            Point logicalPt = new Point((int)Math.Round(e.X / z), (int)Math.Round(e.Y / z));
+            if (e.Button == MouseButtons.Left && hit.StarBounds.Contains(logicalPt))
+            {
+                if (ToggleFavoriteRequested != null) ToggleFavoriteRequested(hit.Item.Key);
+                return;
+            }
             SelectedKey = hit.Item.Key;
             Invalidate();
             if (e.Button == MouseButtons.Right)
@@ -636,12 +703,27 @@ namespace NetworkMasterPortable
             ctxMenu.ShowImageMargin = false;
 
             string ipText = !string.IsNullOrEmpty(item.Ip) ? item.Ip : item.DisplayAddress;
-            ToolStripMenuItem hdr = new ToolStripMenuItem(item.Name + "  —  " + ipText);
+            ToolStripMenuItem hdr = new ToolStripMenuItem((item.IsFavorite ? "★ " : "") + item.Name + "  —  " + ipText);
             hdr.Enabled = false;
             hdr.Font = new Font("Segoe UI", 8.8f, FontStyle.Bold);
             hdr.ForeColor = accentFg;
             ctxMenu.Items.Add(hdr);
             ctxMenu.Items.Add(new ToolStripSeparator());
+
+            string favKey = item.Key;
+            ToolStripMenuItem miFav = new ToolStripMenuItem(item.IsFavorite
+                ? (IsEn ? "☆ Remove from favorites" : "☆ Прибрати з вибраних")
+                : (IsEn ? "★ Add to favorites" : "★ Додати у вибрані"));
+            miFav.ForeColor = Color.FromArgb(245, 158, 11);
+            miFav.Click += (s, e) => { if (ToggleFavoriteRequested != null) ToggleFavoriteRequested(favKey); };
+            ctxMenu.Items.Add(miFav);
+
+            string renKey = item.Key;
+            string renDef = item.DefaultName;
+            ToolStripMenuItem miRen = new ToolStripMenuItem(IsEn ? "✎ Rename device..." : "✎ Перейменувати пристрій...");
+            miRen.ForeColor = menuFg;
+            miRen.Click += (s, e) => { if (RenameRequested != null) RenameRequested(renKey, renDef); };
+            ctxMenu.Items.Add(miRen);
 
             if (!string.IsNullOrEmpty(item.Ip))
             {
@@ -721,9 +803,10 @@ namespace NetworkMasterPortable
             List<string> phNames = new List<string>();
             foreach (var li in items)
             {
-                if (li.Kind == "workstation" || li.Kind == "pc") pcNames.Add(li.Name);
-                else if (li.Kind == "printer") prnNames.Add(li.Name);
-                else if (li.Kind == "phone") phNames.Add(li.Name);
+                string disp = (li.IsFavorite ? "★ " : "") + li.Name;
+                if (li.Kind == "workstation" || li.Kind == "pc") pcNames.Add(disp);
+                else if (li.Kind == "printer") prnNames.Add(disp);
+                else if (li.Kind == "phone") phNames.Add(disp);
             }
             string pcSummary = "PC (" + pcNames.Count + "): " + (pcNames.Count > 0 ? string.Join(", ", pcNames.ToArray()) : "—");
             string prnSummary = "Printer (" + prnNames.Count + "): " + (prnNames.Count > 0 ? string.Join(", ", prnNames.ToArray()) : "—");
@@ -763,21 +846,28 @@ namespace NetworkMasterPortable
                     if (PingLatency != null && PingLatency.TryGetValue(gwSafe, out tmpGw)) gwLat = tmpGw;
                     else if (PingFailed != null && PingFailed.Contains(gwSafe)) gwFail = true;
                 }
+                string routerDef = IsEn ? "Router / Gateway" : "Роутер / Шлюз";
+                string routerTitle = ResolveName("router", routerDef);
+                bool routerFav = IsFavorite("router");
                 string gwLine = gwDisp + "\n" + EstimateDistance(0, true, IsEn) + (gwLat >= 0 ? (" · " + gwLat + " ms") : (gwFail ? (IsEn ? " · timeout" : " · таймаут") : ""));
                 Color gwBorder = gwLat >= 0 ? Color.FromArgb(34, 197, 94) : (gwFail ? Color.FromArgb(239, 68, 68) : accent);
                 Rectangle routerRect = new Rectangle(cx - 122, 12 + topOff, 244, 62);
+                Rectangle routerStar = new Rectangle(routerRect.Right - 24, routerRect.Y + 6, 20, 20);
                 DrawNode(g, routerRect, card, gwBorder, textMain, textMuted,
-                    IsEn ? "Router / Gateway" : "Роутер / Шлюз",
+                    routerTitle,
                     gwLine,
                     gwLat >= 0 ? Color.FromArgb(34, 197, 94) : (gwFail ? Color.FromArgb(239, 68, 68) : dotBlue),
-                    SelectedKey == "router", selCol);
+                    SelectedKey == "router", selCol, routerFav);
                 nodeHits.Add(new NodeHit
                 {
                     Bounds = routerRect,
+                    StarBounds = routerStar,
                     Item = new MapItem
                     {
                         Key = "router",
-                        Name = IsEn ? "Router / Gateway" : "Роутер / Шлюз",
+                        DefaultName = routerDef,
+                        Name = routerTitle,
+                        IsFavorite = routerFav,
                         Ip = gwSafe,
                         DisplayAddress = gwDisp,
                         Kind = "router",
@@ -791,13 +881,17 @@ namespace NetworkMasterPortable
                 // DNS node to the right
                 if (!string.IsNullOrWhiteSpace(DnsText))
                 {
+                    string dnsTitle = ResolveName("dns", "DNS");
+                    bool dnsFav = IsFavorite("dns");
                     Rectangle dnsRect = new Rectangle(cx + 155, 22 + topOff, 154, 44);
+                    Rectangle dnsStar = new Rectangle(dnsRect.Right - 24, dnsRect.Y + 6, 20, 20);
                     g.DrawLine(busPen, routerRect.Right, 44 + topOff, dnsRect.Left, 44 + topOff);
-                    DrawNode(g, dnsRect, card, cardBorder, textMain, textMuted, "DNS", DnsText.Trim(), dotBlue, SelectedKey == "dns", selCol);
+                    DrawNode(g, dnsRect, card, cardBorder, textMain, textMuted, dnsTitle, DnsText.Trim(), dotBlue, SelectedKey == "dns", selCol, dnsFav);
                     nodeHits.Add(new NodeHit
                     {
                         Bounds = dnsRect,
-                        Item = new MapItem { Key = "dns", Name = "DNS", Ip = DnsText.Trim(), DisplayAddress = DnsText.Trim(), Kind = "dns" }
+                        StarBounds = dnsStar,
+                        Item = new MapItem { Key = "dns", DefaultName = "DNS", Name = dnsTitle, IsFavorite = dnsFav, Ip = DnsText.Trim(), DisplayAddress = DnsText.Trim(), Kind = "dns" }
                     });
                 }
 
@@ -876,20 +970,21 @@ namespace NetworkMasterPortable
                         }
 
                         Rectangle nRect = new Rectangle(nx - cardW / 2, nodeY, cardW, 74);
-                        string shortTitle = it.Name.Length > 20 ? it.Name.Substring(0, 19) + "…" : it.Name;
+                        Rectangle nStar = new Rectangle(nRect.Right - 24, nRect.Y + 6, 20, 20);
+                        string shortTitle = it.Name.Length > 18 ? it.Name.Substring(0, 17) + "…" : it.Name;
                         DrawNode(g, nRect, card, nBorder, textMain, textMuted,
                             shortTitle,
                             it.DisplayAddress + "\n" + it.Subtitle,
                             nDot,
-                            SelectedKey == it.Key, selCol);
-                        nodeHits.Add(new NodeHit { Bounds = nRect, Item = it });
+                            SelectedKey == it.Key, selCol, it.IsFavorite);
+                        nodeHits.Add(new NodeHit { Bounds = nRect, StarBounds = nStar, Item = it });
                     }
                     prevBusBottomY = rowBusY;
                 }
             }
         }
 
-        private void DrawNode(Graphics g, Rectangle r, Color fill, Color border, Color textMain, Color textMuted, string title, string sub, Color dotColor, bool selected, Color selColor)
+        private void DrawNode(Graphics g, Rectangle r, Color fill, Color border, Color textMain, Color textMuted, string title, string sub, Color dotColor, bool selected, Color selColor, bool isFav)
         {
             using (GraphicsPath path = CardPanel.RoundedRect(r, 9))
             using (SolidBrush br = new SolidBrush(fill))
@@ -913,8 +1008,15 @@ namespace NetworkMasterPortable
             }
             using (SolidBrush bt = new SolidBrush(textMain))
             using (SolidBrush bs = new SolidBrush(textMuted))
+            using (SolidBrush starBr = new SolidBrush(isFav ? Color.FromArgb(245, 158, 11) : Color.FromArgb(120, textMuted)))
             {
-                g.DrawString(title, cachedTitleFont, bt, r.X + 23, r.Y + 8);
+                RectangleF titleRect = new RectangleF(r.X + 23, r.Y + 8, Math.Max(40, r.Width - 48), 19);
+                using (StringFormat tf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+                {
+                    g.DrawString(title, cachedTitleFont, bt, titleRect, tf);
+                }
+                RectangleF starRect = new RectangleF(r.Right - 24, r.Y + 5, 20, 20);
+                g.DrawString(isFav ? "★" : "☆", cachedStarFont, starBr, starRect, cachedCenterFmt);
                 g.DrawString(sub, cachedSubFont, bs, new RectangleF(r.X + 11, r.Y + 30, r.Width - 20, r.Height - 33));
             }
         }
@@ -1164,6 +1266,13 @@ __HOSTS_INIT__
         private Dictionary<string, int> topoPingSent = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private Dictionary<string, int> topoPingOk = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private List<string> topoCustomIps = new List<string>();
+        private Dictionary<string, string> customDeviceNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private HashSet<string> favoriteDevices = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private bool hasSavedSettings = false;
+        private int savedWinW = 1220, savedWinH = 790, savedWinX = int.MinValue, savedWinY = int.MinValue;
+        private bool savedWinMax = false;
+        private string savedAdapter = "", savedWorkgroup = "", savedIp = "", savedMask = "", savedGw = "", savedDns1 = "", savedDns2 = "";
+        private bool savedAutoDetect = true, savedPrinterPerms = true, savedPrivateProf = true, savedFirewall = true, savedSpooler = true, savedFlushDns = true, savedVerifyPing = false, savedWinsock = false, savedAutoCheck = false;
         private System.Windows.Forms.Timer topoLiveTimer;
         private bool topoLiveAll = false;
         private bool topoLiveTickBusy = false;
@@ -1181,15 +1290,18 @@ __HOSTS_INIT__
         private Label lblUpdateStatus, lblAboutOverviewTitle, lblAboutOverviewDesc, lblAboutChangelogTitle;
         private TextBox txtChangelog;
 
-        private string ProfilesPath
+        private string AppDataDir
         {
             get
             {
                 string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NetworkMaster");
                 if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
-                return Path.Combine(dir, "profiles.txt");
+                return dir;
             }
         }
+
+        private string ProfilesPath { get { return Path.Combine(AppDataDir, "profiles.txt"); } }
+        private string SettingsPath { get { return Path.Combine(AppDataDir, "settings.ini"); } }
 
         public MainForm()
         {
@@ -1232,6 +1344,7 @@ __HOSTS_INIT__
             };
             FormClosing += (s, e) =>
             {
+                SaveSettings();
                 if (topoLiveTimer != null)
                 {
                     topoLiveTimer.Stop();
@@ -1243,6 +1356,7 @@ __HOSTS_INIT__
             appTip = new ToolTip { AutoPopDelay = 8000, InitialDelay = 280, ReshowDelay = 120, ShowAlways = true };
             LoadAppLogo();
             LoadProfiles();
+            LoadSettings();
             BuildShell();
             BuildNetworkView();
             BuildPrintersView();
@@ -1252,16 +1366,21 @@ __HOSTS_INIT__
             BuildTopologyView();
             BuildUpdatesView();
 
+            ApplyRestoredSettingsToControls();
             ApplyTheme();
             ApplyLanguage();
-            SwitchSection("network");
+            SwitchSection(activeSection);
+            SwitchNetworkTab(activeNetworkTab);
+            SwitchAboutTab(activeAboutTab);
+            UpdateIpModeUI();
+            UpdateOsButtons();
             UpdateSubnetLabel();
             RefreshPrintersGrid();
             RefreshTopology();
             RefreshScript();
             RefreshRouterScript();
             AppendLog(AppName + " v" + AppVersion + " — " + AppAuthor);
-            DetectActiveNetwork(true);
+            if (!hasSavedSettings) DetectActiveNetwork(true);
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -1638,7 +1757,7 @@ __HOSTS_INIT__
             netMapCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, netMapHeight + 88), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             lblNetMapTitle = new Label { Text = "Підключені пристрої мережі (правий клік — IP і папки)", Location = new Point(16, 12), Size = new Size(428, 22), AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI", 9.6f, FontStyle.Bold), Tag = "title" };
             cmbNetMapSort = new ComboBox { Location = new Point(456, 9), Size = new Size(184, 24), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.0f), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            cmbNetMapSort.Items.AddRange(new object[] { "За замовч.", "Відстань: ближче → далі", "Відстань: далі → ближче", "Тип: PC → Printer → Phone", "Тип: Printer → PC → Phone", "Тип: Phone → PC → Printer" });
+            cmbNetMapSort.Items.AddRange(new object[] { "За замовч.", "★ Вибрані спочатку", "Відстань: ближче → далі", "Відстань: далі → ближче", "Тип: PC → Printer → Phone", "Тип: Printer → PC → Phone", "Тип: Phone → PC → Printer" });
             cmbNetMapSort.SelectedIndex = 0;
             cmbNetMapSort.SelectedIndexChanged += (s, e) => ApplySortSelection(cmbNetMapSort.SelectedIndex);
 
@@ -2264,7 +2383,7 @@ __HOSTS_INIT__
             btnTopoLiveOne.Click += (s, e) => ToggleLivePingIp(txtTopoPingIp.Text.Trim());
 
             cmbTopoSort = new ComboBox { Location = new Point(648, 12), Size = new Size(184, 24), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.0f), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            cmbTopoSort.Items.AddRange(new object[] { "За замовч.", "Відстань: ближче → далі", "Відстань: далі → ближче", "Тип: PC → Printer → Phone", "Тип: Printer → PC → Phone", "Тип: Phone → PC → Printer" });
+            cmbTopoSort.Items.AddRange(new object[] { "За замовч.", "★ Вибрані спочатку", "Відстань: ближче → далі", "Відстань: далі → ближче", "Тип: PC → Printer → Phone", "Тип: Printer → PC → Phone", "Тип: Phone → PC → Printer" });
             cmbTopoSort.SelectedIndex = 0;
             cmbTopoSort.SelectedIndexChanged += (s, e) => ApplySortSelection(cmbTopoSort.SelectedIndex);
 
@@ -2349,9 +2468,18 @@ __HOSTS_INIT__
                 gridTopoDevices.ClearSelection();
                 gridTopoDevices.Rows[e.RowIndex].Selected = true;
                 string rip = Convert.ToString(gridTopoDevices.Rows[e.RowIndex].Cells["Ip"].Value ?? "").Trim();
+                string rKey = ResolveTopoDeviceKey(rip, Convert.ToString(gridTopoDevices.Rows[e.RowIndex].Cells["Type"].Value ?? ""));
+                string rDef = Convert.ToString(gridTopoDevices.Rows[e.RowIndex].Cells["Device"].Value ?? "").Replace("★ ", "");
                 if (string.IsNullOrEmpty(rip)) return;
                 txtTopoPingIp.Text = rip;
                 ContextMenuStrip menu = new ContextMenuStrip();
+                bool isFav = favoriteDevices.Contains(rKey);
+                ToolStripMenuItem miFav = new ToolStripMenuItem(isFav
+                    ? (isEn ? "☆ Remove from favorites" : "☆ Прибрати з вибраних")
+                    : (isEn ? "★ Add to favorites" : "★ Додати у вибрані"));
+                miFav.Click += (ms, me) => ToggleDeviceFavorite(rKey);
+                ToolStripMenuItem miRen = new ToolStripMenuItem(isEn ? "✎ Rename device..." : "✎ Перейменувати пристрій...");
+                miRen.Click += (ms, me) => PromptRenameDevice(rKey, rDef);
                 bool isRowLive = topoLiveIps.Contains(rip);
                 ToolStripMenuItem miLive = new ToolStripMenuItem(isRowLive
                     ? (isEn ? "Stop Live Ping (" + rip + ")" : "Зупинити Live Ping (" + rip + ")")
@@ -2361,7 +2489,7 @@ __HOSTS_INIT__
                 miOnce.Click += async (ms, me) => await PingSingleDeviceAsync(rip, false);
                 ToolStripMenuItem miCopy = new ToolStripMenuItem(isEn ? "Copy IP" : "Копіювати IP");
                 miCopy.Click += (ms, me) => Clipboard.SetText(rip);
-                menu.Items.AddRange(new ToolStripItem[] { miLive, miOnce, new ToolStripSeparator(), miCopy });
+                menu.Items.AddRange(new ToolStripItem[] { miFav, miRen, new ToolStripSeparator(), miLive, miOnce, new ToolStripSeparator(), miCopy });
                 menu.Show(Cursor.Position);
             };
             pnlTopology.Controls.Add(gridTopoDevices);
@@ -3033,13 +3161,13 @@ __HOSTS_INIT__
             }
 
             string[] sortLabels = isEn
-                ? new string[] { "Sort: Default", "Distance: Nearest", "Distance: Farthest", "Type: PC → Printer → Phone", "Type: Printer → PC → Phone", "Type: Phone → PC → Printer" }
-                : new string[] { "За замовч.", "Відстань: ближче → далі", "Відстань: далі → ближче", "Тип: PC → Printer → Phone", "Тип: Printer → PC → Phone", "Тип: Phone → PC → Printer" };
+                ? new string[] { "Sort: Default", "★ Favorites first", "Distance: Nearest", "Distance: Farthest", "Type: PC → Printer → Phone", "Type: Printer → PC → Phone", "Type: Phone → PC → Printer" }
+                : new string[] { "За замовч.", "★ Вибрані спочатку", "Відстань: ближче → далі", "Відстань: далі → ближче", "Тип: PC → Printer → Phone", "Тип: Printer → PC → Phone", "Тип: Phone → PC → Printer" };
             ComboBox[] sortBoxes = new ComboBox[] { cmbNetMapSort, cmbTopoSort };
             foreach (var sb in sortBoxes)
             {
                 if (sb == null) continue;
-                int prevIdx = sb.SelectedIndex >= 0 ? sb.SelectedIndex : 0;
+                int prevIdx = sb.SelectedIndex >= 0 ? sb.SelectedIndex : GetSortIndex(topoSortMode);
                 sb.Items.Clear();
                 sb.Items.AddRange(sortLabels);
                 sb.SelectedIndex = Math.Min(prevIdx, sortLabels.Length - 1);
@@ -3050,8 +3178,8 @@ __HOSTS_INIT__
             if (lblTopoZoomHint != null) lblTopoZoomHint.Text = zoomHintTxt;
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Fixed overlapping tab bar in Network section by isolating tab hosts, added draggable vertical resize splitters across internal panels/tables/logs/scripts, and eliminated DPI/resize UI overlaps.\r\nv1.0.19 — Removed 4 quick network templates, unified zoom slider background with app theme, renamed Updates to About with short overview and Guide moved inside, added profile renaming, added diagram expand controls, and added hover tooltips.\r\nv1.0.18 — Excel-style zoom slider, Ctrl+Scroll zoom, Space+Drag pan, Phone device detection, sorting by distance/type, selection highlight outline, top PC/Printer/Phone legend, type-aware context menu, and improved update checks.\r\nv1.0.17 — Merged Network and Topology & Subnet into tabs, added Zoom In/Out for device diagrams, and added progress bars for scanning and update downloads.\r\nv1.0.16 — Added approximate router distance estimates and live Ping controls on the Topology & Subnet view."
-                : "v" + AppVersion + " — Виправлено перекриття вкладок у розділі «Мережа» (ізольовані контейнери вкладок), додано вертикальну зміну розміру внутрішніх вікон (розділювачі ↕) та усунуто накладання елементів на різних розмірах і DPI.\r\nv1.0.19 — Прибрано 4 швидкі шаблони мережі, фон бігунка масштабу узгоджено зі стилем програми, розділ «Оновлення та EXE» перейменовано на «Про програму» (з коротким описом і вбудованою «Інструкцією», прибрано блок Portable Windows), додано перейменування профілів, збільшення вікна схем та спливаючі підказки.\r\nv1.0.18 — Бігунок масштабу (як у Excel), Ctrl+колесо та Space+миша (як у Photoshop), відображення телефонів (Phone), сортування за відстанню/типом, обводка вибраного пристрою, легенда PC/Printer/Phone, оновлене контекстне меню за типом та покращена перевірка оновлень.\r\nv1.0.17 — Об’єднано «Мережа» і «Топологія і підмережа» закладками, додано масштабування (zoom) для схем пристроїв і прогрес-бари для сканування та завантаження оновлень.\r\nv1.0.16 — Додано приблизну відстань пристроїв від роутера та функцію Ping у розділі «Топологія і підмережа».";
+                ? "v" + AppVersion + " — Added device renaming and ★ favorite star markers on both diagram windows and topology table, added Favorites-first sorting, and added automatic saving/restoring of all settings (tabs, theme, language, zoom, sort, network fields, printers, splitters, window size/position, renamed & favorited devices) on close.\r\nv1.0.21 — Added continuous dynamic Ping toggle buttons for individual IP and all IPs on Topology & Subnet with real-time RTT updates.\r\nv1.0.20 — Fixed overlapping tab bar in Network section by isolating tab hosts, added draggable vertical resize splitters across internal panels/tables/logs/scripts, and eliminated DPI/resize UI overlaps.\r\nv1.0.19 — Removed 4 quick network templates, unified zoom slider background with app theme, renamed Updates to About with short overview and Guide moved inside, added profile renaming, added diagram expand controls, and added hover tooltips."
+                : "v" + AppVersion + " — Додано перейменування пристроїв і зірочку ★ «Вибрані» в обох вікнах схем та таблиці топології, сортування «Вибрані спочатку», а також автоматичне збереження всіх налаштувань при закритті (вкладки, тема, мова, масштаб, сортування, параметри мережі, принтери, розділювачі, позиція/розмір вікна, перейменовані та вибрані пристрої) з відновленням при запуску.\r\nv1.0.21 — Додано кнопки постійного динамічного Ping для окремого IP та всіх пристроїв у реальному часі на вкладці «Топологія і підмережа».\r\nv1.0.20 — Виправлено перекриття вкладок у розділі «Мережа» (ізольовані контейнери вкладок), додано вертикальну зміну розміру внутрішніх вікон (розділювачі ↕) та усунуто накладання елементів на різних розмірах і DPI.\r\nv1.0.19 — Прибрано 4 швидкі шаблони мережі, фон бігунка масштабу узгоджено зі стилем програми, розділ «Оновлення та EXE» перейменовано на «Про програму» (з коротким описом і вбудованою «Інструкцією», прибрано блок Portable Windows), додано перейменування профілів, збільшення вікна схем та спливаючі підказки.";
 
             ApplyTooltips();
             RefreshHeaderMeta();
@@ -3253,16 +3381,98 @@ __HOSTS_INIT__
                 if (txtTopoPingIp != null) txtTopoPingIp.Text = ip;
                 await PingSingleDeviceAsync(ip, true);
             };
+            c.RenameRequested += (key, defName) => PromptRenameDevice(key, defName);
+            c.ToggleFavoriteRequested += (key) => ToggleDeviceFavorite(key);
+        }
+
+        private static string[] SortModeKeys = new string[] { "default", "favorites", "distance_asc", "distance_desc", "type_pc", "type_printer", "type_phone" };
+
+        private int GetSortIndex(string mode)
+        {
+            for (int i = 0; i < SortModeKeys.Length; i++)
+            {
+                if (string.Equals(SortModeKeys[i], mode, StringComparison.OrdinalIgnoreCase)) return i;
+            }
+            return 0;
         }
 
         private void ApplySortSelection(int idx)
         {
-            string[] modes = new string[] { "default", "distance_asc", "distance_desc", "type_pc", "type_printer", "type_phone" };
-            if (idx < 0 || idx >= modes.Length) idx = 0;
-            topoSortMode = modes[idx];
+            if (idx < 0 || idx >= SortModeKeys.Length) idx = 0;
+            topoSortMode = SortModeKeys[idx];
             if (cmbNetMapSort != null && cmbNetMapSort.SelectedIndex != idx) cmbNetMapSort.SelectedIndex = idx;
             if (cmbTopoSort != null && cmbTopoSort.SelectedIndex != idx) cmbTopoSort.SelectedIndex = idx;
             RefreshTopology();
+        }
+
+        private string ResolveDeviceName(string key, string fallback)
+        {
+            string val;
+            if (!string.IsNullOrEmpty(key) && customDeviceNames.TryGetValue(key, out val) && !string.IsNullOrWhiteSpace(val))
+                return val.Trim();
+            return fallback;
+        }
+
+        private string ResolveTopoDeviceKey(string ip, string typeText)
+        {
+            string gw = txtGw != null ? txtGw.Text.Trim() : "";
+            string myIp = txtIp != null ? txtIp.Text.Trim() : "";
+            if (!string.IsNullOrEmpty(gw) && string.Equals(ip, gw, StringComparison.OrdinalIgnoreCase)) return "router";
+            if (!string.IsNullOrEmpty(myIp) && string.Equals(ip, myIp, StringComparison.OrdinalIgnoreCase)) return "workstation";
+            if (typeText != null && typeText.IndexOf("Printer (", StringComparison.OrdinalIgnoreCase) >= 0) return "printer-" + ip.ToLowerInvariant();
+            if (typeText == "Manual IP" || typeText == "Вручну") return "custom-" + ip.ToLowerInvariant();
+            return "lan-" + ip.ToLowerInvariant();
+        }
+
+        private void ToggleDeviceFavorite(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return;
+            if (favoriteDevices.Contains(key)) favoriteDevices.Remove(key);
+            else favoriteDevices.Add(key);
+            SaveSettings();
+            RefreshTopology();
+        }
+
+        private void PromptRenameDevice(string key, string defaultName)
+        {
+            if (string.IsNullOrEmpty(key)) return;
+            string cur = ResolveDeviceName(key, defaultName ?? key);
+            using (Form dlg = new Form())
+            {
+                dlg.Text = isEn ? "Rename device" : "Перейменувати пристрій";
+                dlg.Size = new Size(380, 168);
+                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dlg.MaximizeBox = false;
+                dlg.MinimizeBox = false;
+                dlg.StartPosition = FormStartPosition.CenterParent;
+                dlg.BackColor = cCanvas;
+                dlg.ForeColor = cText;
+                dlg.Font = new Font("Segoe UI", 9.0f);
+
+                Label lbl = new Label { Text = isEn ? ("Device name (default: " + defaultName + "):") : ("Назва пристрою (за замовч.: " + defaultName + "):"), Location = new Point(16, 14), Size = new Size(332, 20), AutoEllipsis = true, ForeColor = cText };
+                TextBox txt = new TextBox { Text = cur, Location = new Point(16, 40), Size = new Size(332, 24), BackColor = cInput, ForeColor = cText, BorderStyle = BorderStyle.FixedSingle };
+                Button btnReset = new Button { Text = isEn ? "Reset" : "Скинути", Location = new Point(16, 80), Size = new Size(82, 28), FlatStyle = FlatStyle.Flat, BackColor = cCard, ForeColor = cTextMuted };
+                btnReset.FlatAppearance.BorderColor = cCardBorder;
+                btnReset.Click += (rs, re) => { txt.Text = ""; dlg.DialogResult = DialogResult.OK; dlg.Close(); };
+                Button btnOk = new Button { Text = isEn ? "Save" : "Зберегти", DialogResult = DialogResult.OK, Location = new Point(176, 80), Size = new Size(84, 28), FlatStyle = FlatStyle.Flat, BackColor = cPrimary, ForeColor = Color.White };
+                btnOk.FlatAppearance.BorderSize = 0;
+                Button btnCancel = new Button { Text = isEn ? "Cancel" : "Скасувати", DialogResult = DialogResult.Cancel, Location = new Point(266, 80), Size = new Size(82, 28), FlatStyle = FlatStyle.Flat, BackColor = cCard, ForeColor = cText };
+                btnCancel.FlatAppearance.BorderColor = cCardBorder;
+
+                dlg.Controls.AddRange(new Control[] { lbl, txt, btnReset, btnOk, btnCancel });
+                dlg.AcceptButton = btnOk;
+                dlg.CancelButton = btnCancel;
+                txt.SelectAll();
+
+                if (dlg.ShowDialog(this) == DialogResult.OK)
+                {
+                    string nextName = txt.Text.Trim();
+                    if (string.IsNullOrEmpty(nextName)) customDeviceNames.Remove(key);
+                    else customDeviceNames[key] = nextName;
+                    SaveSettings();
+                    RefreshTopology();
+                }
+            }
         }
 
         private void SetCanvasZoom(TopologyCanvas c, ref float field, float nextZoom, Label lbl, TrackBar trk)
@@ -3294,6 +3504,8 @@ __HOSTS_INIT__
             c.PingFailed = topoPingFailed;
             c.WorkstationDistance = workstationDistance;
             c.SortMode = topoSortMode;
+            c.CustomNames = customDeviceNames;
+            c.FavoriteKeys = favoriteDevices;
             float z = c == netMapCanvas ? netMapZoom : topoZoom;
             c.Zoom = z;
             int baseH = c.CalculateRequiredHeight();
@@ -3654,6 +3866,8 @@ __HOSTS_INIT__
             List<string> rowIps = new List<string>();
             List<int> rowStates = new List<int>(); // 0=neutral, 1=ok, 2=fail, 3=live ok, 4=live fail, 5=live polling
 
+            List<string> rowKeys = new List<string>();
+
             string gw = txtGw.Text.Trim();
             if (!string.IsNullOrEmpty(gw))
             {
@@ -3662,8 +3876,10 @@ __HOSTS_INIT__
                 bool ok = topoPingLatency.TryGetValue(gw, out rtt);
                 bool fail = !ok && topoPingFailed.Contains(gw);
                 bool live = topoLiveAll || topoLiveIps.Contains(gw);
+                string rName = ResolveDeviceName("router", isEn ? "Router / Gateway" : "Роутер / Шлюз");
+                bool rFav = favoriteDevices.Contains("router");
                 rows.Add(new object[] {
-                    isEn ? "Router / Gateway" : "Роутер / Шлюз",
+                    (rFav ? "★ " : "") + rName,
                     gw,
                     "Router",
                     FormatTopoRtt(gw, ok, rtt),
@@ -3673,6 +3889,7 @@ __HOSTS_INIT__
                 rowRtts.Add(0);
                 rowKinds.Add("router");
                 rowIps.Add(gw);
+                rowKeys.Add("router");
                 rowStates.Add(live ? (ok ? 3 : (fail ? 4 : 5)) : (ok ? 1 : (fail ? 2 : 0)));
             }
 
@@ -3685,8 +3902,10 @@ __HOSTS_INIT__
                 bool fail = !ok && topoPingFailed.Contains(myIp);
                 bool live = topoLiveAll || topoLiveIps.Contains(myIp);
                 string dist = !string.IsNullOrEmpty(workstationDistance) ? workstationDistance : TopologyCanvas.EstimateDistance(ok ? rtt : -1, false, isEn);
+                string wsName = ResolveDeviceName("workstation", isEn ? "Workstation" : "Робоча станція");
+                bool wsFav = favoriteDevices.Contains("workstation");
                 rows.Add(new object[] {
-                    isEn ? "Workstation" : "Робоча станція",
+                    (wsFav ? "★ " : "") + wsName,
                     myIp,
                     txtAdapter.Text.Trim(),
                     FormatTopoRtt(myIp, ok, rtt),
@@ -3696,6 +3915,7 @@ __HOSTS_INIT__
                 rowRtts.Add(ok ? rtt : -1);
                 rowKinds.Add("pc");
                 rowIps.Add(myIp);
+                rowKeys.Add("workstation");
                 rowStates.Add(live ? (ok ? 3 : (fail ? 4 : 5)) : (ok ? 1 : (fail ? 2 : 0)));
             }
 
@@ -3709,8 +3929,11 @@ __HOSTS_INIT__
                 bool ok = topoPingLatency.TryGetValue(h, out rtt);
                 bool fail = !ok && topoPingFailed.Contains(h);
                 bool live = topoLiveAll || topoLiveIps.Contains(h);
+                string prKey = "printer-" + h.ToLowerInvariant();
+                string prName = ResolveDeviceName(prKey, string.IsNullOrEmpty(p.Name) ? h : p.Name);
+                bool prFav = favoriteDevices.Contains(prKey);
                 rows.Add(new object[] {
-                    string.IsNullOrEmpty(p.Name) ? h : p.Name,
+                    (prFav ? "★ " : "") + prName,
                     h,
                     "Printer (" + p.Protocol.ToUpper() + ")",
                     FormatTopoRtt(h, ok, rtt),
@@ -3720,6 +3943,7 @@ __HOSTS_INIT__
                 rowRtts.Add(ok ? rtt : -1);
                 rowKinds.Add("printer");
                 rowIps.Add(h);
+                rowKeys.Add(prKey);
                 rowStates.Add(live ? (ok ? 3 : (fail ? 4 : 5)) : (ok ? 1 : (fail ? 2 : 0)));
             }
 
@@ -3739,8 +3963,11 @@ __HOSTS_INIT__
 
                 bool isPh = !d.IsPrinter && (d.IsPhone || string.Equals(d.DeviceType, "Phone", StringComparison.OrdinalIgnoreCase) || TopologyCanvas.IsPhoneHost(d.Hostname, null));
                 string kindKey = d.IsPrinter ? "printer" : (isPh ? "phone" : (d.HasSmb ? "pc" : "device"));
+                string lanKey = "lan-" + ip.ToLowerInvariant();
+                string lanName = ResolveDeviceName(lanKey, (!string.IsNullOrEmpty(d.Hostname) && d.Hostname != ip) ? d.Hostname : ip);
+                bool lanFav = favoriteDevices.Contains(lanKey);
                 rows.Add(new object[] {
-                    (!string.IsNullOrEmpty(d.Hostname) && d.Hostname != ip) ? d.Hostname : ip,
+                    (lanFav ? "★ " : "") + lanName,
                     ip,
                     d.DeviceType,
                     FormatTopoRtt(ip, ok, rtt),
@@ -3750,6 +3977,7 @@ __HOSTS_INIT__
                 rowRtts.Add(ok ? rtt : -1);
                 rowKinds.Add(kindKey);
                 rowIps.Add(ip);
+                rowKeys.Add(lanKey);
                 rowStates.Add(live ? (ok ? 3 : (fail ? 4 : 5)) : (ok ? 1 : (fail ? 2 : 0)));
             }
 
@@ -3762,8 +3990,11 @@ __HOSTS_INIT__
                 bool ok = topoPingLatency.TryGetValue(ip, out rtt);
                 bool fail = !ok && topoPingFailed.Contains(ip);
                 bool live = topoLiveAll || topoLiveIps.Contains(ip);
+                string cKey = "custom-" + ip.ToLowerInvariant();
+                string cName = ResolveDeviceName(cKey, ip);
+                bool cFav = favoriteDevices.Contains(cKey);
                 rows.Add(new object[] {
-                    ip,
+                    (cFav ? "★ " : "") + cName,
                     ip,
                     isEn ? "Manual IP" : "Вручну",
                     FormatTopoRtt(ip, ok, rtt),
@@ -3773,12 +4004,22 @@ __HOSTS_INIT__
                 rowRtts.Add(ok ? rtt : -1);
                 rowKinds.Add("device");
                 rowIps.Add(ip);
+                rowKeys.Add(cKey);
                 rowStates.Add(live ? (ok ? 3 : (fail ? 4 : 5)) : (ok ? 1 : (fail ? 2 : 0)));
             }
 
             List<int> order = new List<int>();
             for (int i = 0; i < rows.Count; i++) order.Add(i);
-            if (topoSortMode == "distance_asc")
+            if (topoSortMode == "favorites")
+            {
+                order.Sort((a, b) =>
+                {
+                    int fa = favoriteDevices.Contains(rowKeys[a]) ? 1 : 0;
+                    int fb = favoriteDevices.Contains(rowKeys[b]) ? 1 : 0;
+                    return fb.CompareTo(fa);
+                });
+            }
+            else if (topoSortMode == "distance_asc")
             {
                 order.Sort((a, b) =>
                 {
@@ -4081,6 +4322,287 @@ __HOSTS_INIT__
                     AppendLog("[+] Saved script: " + sfd.FileName);
                 }
             }
+        }
+
+        private static string B64Enc(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            return Convert.ToBase64String(Encoding.UTF8.GetBytes(s));
+        }
+
+        private static string B64Dec(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            try { return Encoding.UTF8.GetString(Convert.FromBase64String(s)); }
+            catch { return ""; }
+        }
+
+        private static int ParseIntSafe(string s, int fallback, int minVal, int maxVal)
+        {
+            int v;
+            if (!int.TryParse(s, out v)) return fallback;
+            if (v < minVal) return minVal;
+            if (v > maxVal) return maxVal;
+            return v;
+        }
+
+        private static float ParseFloatSafe(string s, float fallback, float minVal, float maxVal)
+        {
+            float v;
+            if (!float.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) return fallback;
+            if (v < minVal) return minVal;
+            if (v > maxVal) return maxVal;
+            return v;
+        }
+
+        private void LoadSettings()
+        {
+            try
+            {
+                if (!File.Exists(SettingsPath)) return;
+                bool loadedPrinters = false;
+                bool loadedHosts = false;
+                List<PrinterEntry> tmpPrinters = new List<PrinterEntry>();
+                List<HostRow> tmpHosts = new List<HostRow>();
+                customDeviceNames.Clear();
+                favoriteDevices.Clear();
+                topoCustomIps.Clear();
+
+                foreach (string rawLine in File.ReadAllLines(SettingsPath, Encoding.UTF8))
+                {
+                    if (string.IsNullOrWhiteSpace(rawLine)) continue;
+                    int eq = rawLine.IndexOf('=');
+                    if (eq <= 0) continue;
+                    string k = rawLine.Substring(0, eq).Trim();
+                    string v = rawLine.Substring(eq + 1);
+
+                    if (k == "darkMode") darkMode = v == "1";
+                    else if (k == "isEn") isEn = v == "1";
+                    else if (k == "targetOS") { if (v == "windows" || v == "linux" || v == "macos") targetOS = v; }
+                    else if (k == "activeSection") { if (!string.IsNullOrEmpty(v)) activeSection = v; }
+                    else if (k == "activeNetworkTab") { activeNetworkTab = v == "topology" ? "topology" : "settings"; }
+                    else if (k == "activeAboutTab") { activeAboutTab = v == "guide" ? "guide" : "overview"; }
+                    else if (k == "scriptFormat") { if (v == "ps1" || v == "bat" || v == "sh") scriptFormat = v; }
+                    else if (k == "scriptMode") { scriptMode = v == "rollback" ? "rollback" : "apply"; }
+                    else if (k == "ipDhcp") ipDhcp = v == "1";
+                    else if (k == "adapter") savedAdapter = B64Dec(v);
+                    else if (k == "workgroup") savedWorkgroup = B64Dec(v);
+                    else if (k == "ip") savedIp = B64Dec(v);
+                    else if (k == "mask") savedMask = B64Dec(v);
+                    else if (k == "gw") savedGw = B64Dec(v);
+                    else if (k == "dns1") savedDns1 = B64Dec(v);
+                    else if (k == "dns2") savedDns2 = B64Dec(v);
+                    else if (k == "optAutoDetect") savedAutoDetect = v == "1";
+                    else if (k == "optPrinterPerms") savedPrinterPerms = v == "1";
+                    else if (k == "optPrivateProf") savedPrivateProf = v == "1";
+                    else if (k == "optFirewall") savedFirewall = v == "1";
+                    else if (k == "optSpooler") savedSpooler = v == "1";
+                    else if (k == "optFlushDns") savedFlushDns = v == "1";
+                    else if (k == "optVerifyPing") savedVerifyPing = v == "1";
+                    else if (k == "optWinsock") savedWinsock = v == "1";
+                    else if (k == "optAutoCheck") savedAutoCheck = v == "1";
+                    else if (k == "netMapZoom") netMapZoom = ParseFloatSafe(v, 1.0f, 0.5f, 2.0f);
+                    else if (k == "topoZoom") topoZoom = ParseFloatSafe(v, 1.0f, 0.5f, 2.0f);
+                    else if (k == "topoSortMode") { if (!string.IsNullOrEmpty(v)) topoSortMode = v; }
+                    else if (k == "netMapHeight") netMapHeight = ParseIntSafe(v, 256, 170, 720);
+                    else if (k == "netLogHeight") netLogHeight = ParseIntSafe(v, 120, 64, 480);
+                    else if (k == "topoMapHeight") topoMapHeight = ParseIntSafe(v, 248, 170, 720);
+                    else if (k == "topoGridHeight") topoGridHeight = ParseIntSafe(v, 154, 90, 520);
+                    else if (k == "devGridHeight") devGridHeight = ParseIntSafe(v, 196, 110, 520);
+                    else if (k == "routerScriptHeight") routerScriptHeight = ParseIntSafe(v, 180, 90, 520);
+                    else if (k == "aboutChangelogHeight") aboutChangelogHeight = ParseIntSafe(v, 220, 100, 600);
+                    else if (k == "winW") savedWinW = ParseIntSafe(v, 1220, 1020, 4096);
+                    else if (k == "winH") savedWinH = ParseIntSafe(v, 790, 680, 2160);
+                    else if (k == "winX") savedWinX = ParseIntSafe(v, int.MinValue, -4000, 8000);
+                    else if (k == "winY") savedWinY = ParseIntSafe(v, int.MinValue, -4000, 4000);
+                    else if (k == "winMax") savedWinMax = v == "1";
+                    else if (k == "fav")
+                    {
+                        string fk = B64Dec(v);
+                        if (!string.IsNullOrEmpty(fk)) favoriteDevices.Add(fk);
+                    }
+                    else if (k == "devName")
+                    {
+                        string[] parts = v.Split('|');
+                        if (parts.Length >= 2)
+                        {
+                            string dk = B64Dec(parts[0]);
+                            string dv = B64Dec(parts[1]);
+                            if (!string.IsNullOrEmpty(dk) && !string.IsNullOrEmpty(dv)) customDeviceNames[dk] = dv;
+                        }
+                    }
+                    else if (k == "customIp")
+                    {
+                        string ci = B64Dec(v);
+                        if (!string.IsNullOrEmpty(ci) && !topoCustomIps.Contains(ci)) topoCustomIps.Add(ci);
+                    }
+                    else if (k == "hasPrinters") loadedPrinters = v == "1";
+                    else if (k == "printer")
+                    {
+                        string[] pp = v.Split('|');
+                        if (pp.Length >= 10)
+                        {
+                            tmpPrinters.Add(new PrinterEntry
+                            {
+                                Name = B64Dec(pp[0]),
+                                Location = B64Dec(pp[1]),
+                                Host = B64Dec(pp[2]),
+                                Protocol = B64Dec(pp[3]),
+                                Port = ParseIntSafe(pp[4], 9100, 1, 65535),
+                                Queue = B64Dec(pp[5]),
+                                Driver = B64Dec(pp[6]),
+                                IsDefault = pp[7] == "1",
+                                UseWindowsUpdate = pp[8] == "1",
+                                Enabled = pp[9] == "1"
+                            });
+                        }
+                    }
+                    else if (k == "hasHosts") loadedHosts = v == "1";
+                    else if (k == "host")
+                    {
+                        string[] hp = v.Split('|');
+                        if (hp.Length >= 3)
+                        {
+                            tmpHosts.Add(new HostRow { Ip = B64Dec(hp[0]), Hostname = B64Dec(hp[1]), Comment = B64Dec(hp[2]) });
+                        }
+                    }
+                }
+
+                if (loadedPrinters) printers = tmpPrinters;
+                if (loadedHosts) hosts = tmpHosts;
+                hasSavedSettings = true;
+            }
+            catch { }
+        }
+
+        private void ApplyRestoredSettingsToControls()
+        {
+            if (!hasSavedSettings) return;
+            suppressNetEvents = true;
+            try
+            {
+                if (txtAdapter != null) txtAdapter.Text = savedAdapter;
+                if (txtWorkgroup != null) txtWorkgroup.Text = savedWorkgroup;
+                if (txtIp != null) txtIp.Text = savedIp;
+                if (txtMask != null) txtMask.Text = savedMask;
+                if (txtGw != null) txtGw.Text = savedGw;
+                if (txtDns1 != null) txtDns1.Text = savedDns1;
+                if (txtDns2 != null) txtDns2.Text = savedDns2;
+                if (txtCalcIp != null) txtCalcIp.Text = savedIp;
+                if (txtCalcMask != null) txtCalcMask.Text = savedMask;
+                if (chkAutoDetect != null) chkAutoDetect.Checked = savedAutoDetect;
+                if (chkPrinterPerms != null) chkPrinterPerms.Checked = savedPrinterPerms;
+                if (chkPrivateProf != null) chkPrivateProf.Checked = savedPrivateProf;
+                if (chkFirewall != null) chkFirewall.Checked = savedFirewall;
+                if (chkSpooler != null) chkSpooler.Checked = savedSpooler;
+                if (chkFlushDns != null) chkFlushDns.Checked = savedFlushDns;
+                if (chkVerifyPing != null) chkVerifyPing.Checked = savedVerifyPing;
+                if (chkWinsock != null) chkWinsock.Checked = savedWinsock;
+                if (chkAutoCheck != null) chkAutoCheck.Checked = savedAutoCheck;
+
+                int nPct = Math.Max(50, Math.Min(200, (int)Math.Round(netMapZoom * 100)));
+                int tPct = Math.Max(50, Math.Min(200, (int)Math.Round(topoZoom * 100)));
+                if (trkNetMapZoom != null) trkNetMapZoom.Value = nPct;
+                if (lblNetMapZoom != null) lblNetMapZoom.Text = nPct + "%";
+                if (trkTopoZoom != null) trkTopoZoom.Value = tPct;
+                if (lblTopoZoom != null) lblTopoZoom.Text = tPct + "%";
+
+                int sIdx = GetSortIndex(topoSortMode);
+                if (cmbNetMapSort != null && sIdx < cmbNetMapSort.Items.Count) cmbNetMapSort.SelectedIndex = sIdx;
+                if (cmbTopoSort != null && sIdx < cmbTopoSort.Items.Count) cmbTopoSort.SelectedIndex = sIdx;
+
+                Size = new Size(Math.Max(MinimumSize.Width, savedWinW), Math.Max(MinimumSize.Height, savedWinH));
+                if (savedWinX != int.MinValue && savedWinY != int.MinValue)
+                {
+                    Rectangle target = new Rectangle(savedWinX, savedWinY, Width, Height);
+                    bool visible = false;
+                    foreach (Screen scr in Screen.AllScreens)
+                    {
+                        if (scr.WorkingArea.IntersectsWith(target)) { visible = true; break; }
+                    }
+                    if (visible)
+                    {
+                        StartPosition = FormStartPosition.Manual;
+                        Location = new Point(savedWinX, savedWinY);
+                    }
+                }
+                if (savedWinMax) WindowState = FormWindowState.Maximized;
+            }
+            catch { }
+            finally { suppressNetEvents = false; }
+        }
+
+        private void SaveSettings()
+        {
+            try
+            {
+                List<string> lines = new List<string>();
+                lines.Add("darkMode=" + (darkMode ? "1" : "0"));
+                lines.Add("isEn=" + (isEn ? "1" : "0"));
+                lines.Add("targetOS=" + (targetOS ?? "windows"));
+                lines.Add("activeSection=" + (activeSection ?? "network"));
+                lines.Add("activeNetworkTab=" + (activeNetworkTab ?? "settings"));
+                lines.Add("activeAboutTab=" + (activeAboutTab ?? "overview"));
+                lines.Add("scriptFormat=" + (scriptFormat ?? "ps1"));
+                lines.Add("scriptMode=" + (scriptMode ?? "apply"));
+                lines.Add("ipDhcp=" + (ipDhcp ? "1" : "0"));
+                if (txtAdapter != null) lines.Add("adapter=" + B64Enc(txtAdapter.Text.Trim()));
+                if (txtWorkgroup != null) lines.Add("workgroup=" + B64Enc(txtWorkgroup.Text.Trim()));
+                if (txtIp != null) lines.Add("ip=" + B64Enc(txtIp.Text.Trim()));
+                if (txtMask != null) lines.Add("mask=" + B64Enc(txtMask.Text.Trim()));
+                if (txtGw != null) lines.Add("gw=" + B64Enc(txtGw.Text.Trim()));
+                if (txtDns1 != null) lines.Add("dns1=" + B64Enc(txtDns1.Text.Trim()));
+                if (txtDns2 != null) lines.Add("dns2=" + B64Enc(txtDns2.Text.Trim()));
+                if (chkAutoDetect != null) lines.Add("optAutoDetect=" + (chkAutoDetect.Checked ? "1" : "0"));
+                if (chkPrinterPerms != null) lines.Add("optPrinterPerms=" + (chkPrinterPerms.Checked ? "1" : "0"));
+                if (chkPrivateProf != null) lines.Add("optPrivateProf=" + (chkPrivateProf.Checked ? "1" : "0"));
+                if (chkFirewall != null) lines.Add("optFirewall=" + (chkFirewall.Checked ? "1" : "0"));
+                if (chkSpooler != null) lines.Add("optSpooler=" + (chkSpooler.Checked ? "1" : "0"));
+                if (chkFlushDns != null) lines.Add("optFlushDns=" + (chkFlushDns.Checked ? "1" : "0"));
+                if (chkVerifyPing != null) lines.Add("optVerifyPing=" + (chkVerifyPing.Checked ? "1" : "0"));
+                if (chkWinsock != null) lines.Add("optWinsock=" + (chkWinsock.Checked ? "1" : "0"));
+                if (chkAutoCheck != null) lines.Add("optAutoCheck=" + (chkAutoCheck.Checked ? "1" : "0"));
+                lines.Add("netMapZoom=" + netMapZoom.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+                lines.Add("topoZoom=" + topoZoom.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+                lines.Add("topoSortMode=" + (topoSortMode ?? "default"));
+                lines.Add("netMapHeight=" + netMapHeight);
+                lines.Add("netLogHeight=" + netLogHeight);
+                lines.Add("topoMapHeight=" + topoMapHeight);
+                lines.Add("topoGridHeight=" + topoGridHeight);
+                lines.Add("devGridHeight=" + devGridHeight);
+                lines.Add("routerScriptHeight=" + routerScriptHeight);
+                lines.Add("aboutChangelogHeight=" + aboutChangelogHeight);
+
+                Rectangle wb = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+                lines.Add("winW=" + wb.Width);
+                lines.Add("winH=" + wb.Height);
+                lines.Add("winX=" + wb.X);
+                lines.Add("winY=" + wb.Y);
+                lines.Add("winMax=" + (WindowState == FormWindowState.Maximized ? "1" : "0"));
+
+                foreach (string fk in favoriteDevices) lines.Add("fav=" + B64Enc(fk));
+                foreach (var kv in customDeviceNames) lines.Add("devName=" + B64Enc(kv.Key) + "|" + B64Enc(kv.Value));
+                foreach (string ci in topoCustomIps) lines.Add("customIp=" + B64Enc(ci));
+
+                lines.Add("hasPrinters=1");
+                foreach (var p in printers)
+                {
+                    lines.Add("printer=" + string.Join("|", new string[] {
+                        B64Enc(p.Name), B64Enc(p.Location), B64Enc(p.Host), B64Enc(p.Protocol),
+                        p.Port.ToString(), B64Enc(p.Queue), B64Enc(p.Driver),
+                        p.IsDefault ? "1" : "0", p.UseWindowsUpdate ? "1" : "0", p.Enabled ? "1" : "0"
+                    }));
+                }
+
+                lines.Add("hasHosts=1");
+                foreach (var h in hosts)
+                {
+                    lines.Add("host=" + B64Enc(h.Ip) + "|" + B64Enc(h.Hostname) + "|" + B64Enc(h.Comment));
+                }
+
+                File.WriteAllLines(SettingsPath, lines.ToArray(), Encoding.UTF8);
+            }
+            catch { }
         }
 
         private void LoadProfiles()

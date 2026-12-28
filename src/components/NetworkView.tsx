@@ -24,6 +24,14 @@ interface NetworkViewProps {
   onBrowseShares: (ip: string) => void;
   onCopyIp: (ip: string) => void;
   onAddPrinter: (printer: NetworkPrinter) => void;
+  deviceNames?: Record<string, string>;
+  favoriteDevices?: string[];
+  onRenameDevice?: (key: string, nextName: string) => void;
+  onToggleFavorite?: (key: string) => void;
+  mapZoom?: number;
+  onMapZoomChange?: (z: number) => void;
+  mapSort?: string;
+  onMapSortChange?: (s: string) => void;
 }
 
 const DNS_LABELS_EN: Record<string, string> = {
@@ -45,6 +53,14 @@ export function NetworkView({
   onBrowseShares,
   onCopyIp,
   onAddPrinter,
+  deviceNames = {},
+  favoriteDevices = [],
+  onRenameDevice,
+  onToggleFavorite,
+  mapZoom,
+  onMapZoomChange,
+  mapSort,
+  onMapSortChange,
 }: NetworkViewProps) {
   const t = UI_TEXT[lang];
   const [detecting, setDetecting] = useState(false);
@@ -207,6 +223,14 @@ export function NetworkView({
         onBrowseShares={onBrowseShares}
         onCopyIp={onCopyIp}
         onAddPrinter={onAddPrinter}
+        deviceNames={deviceNames}
+        favoriteDevices={favoriteDevices}
+        onRenameDevice={onRenameDevice}
+        onToggleFavorite={onToggleFavorite}
+        zoom={mapZoom}
+        onZoomChange={onMapZoomChange}
+        sortMode={mapSort}
+        onSortModeChange={onMapSortChange}
       />
 
       <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70">

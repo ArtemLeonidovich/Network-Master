@@ -1,5 +1,5 @@
 export const APP_NAME = 'Network Master';
-export const APP_VERSION = '1.0.21';
+export const APP_VERSION = '1.0.22';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.22',
+    date: '2026-12-28',
+    changes: {
+      uk: [
+        'В обох вікнах схеми пристроїв додано можливість перейменовувати пристрої (подвійний клік, кнопка редагування або контекстне меню) та зірочку ★ для додавання у вибрані.',
+        'У верхньому описі схеми, таблиці топології та сортуванні додано відображення вибраних пристроїв (★) і опцію сортування «Вибрані спочатку».',
+        'Додано автоматичне збереження всіх налаштувань програми при закритті (вкладки, тема, мова, масштаб і сортування схем, параметри мережі, принтери, розділювачі, перейменовані та вибрані пристрої, розмір і позиція вікна у Windows-версії) із повним відновленням при повторному запуску.',
+      ],
+      en: [
+        'Added device renaming (double-click, edit button, or right-click menu) and a ★ favorite star toggle on every device card in both diagram windows.',
+        'Added favorite ★ markers in the diagram legend and topology table plus a "Favorites first" sort option.',
+        'Added automatic saving of all app settings on close (active tabs, theme, language, diagram zoom & sort, network fields, printers, splitter heights, custom device names & favorites, plus window bounds on desktop) and restoring them on next launch.',
+      ],
+    },
+  },
   {
     version: '1.0.21',
     date: '2026-12-28',
