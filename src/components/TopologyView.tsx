@@ -20,8 +20,8 @@ interface TopologyViewProps {
 
 export function TopologyView({ lang, network, printers, targetOS }: TopologyViewProps) {
   const t = UI_TEXT[lang];
-  const [calcIp, setCalcIp] = useState(network.ipMode === 'static' ? network.ipAddress : '192.168.1.100');
-  const [calcMask, setCalcMask] = useState(network.ipMode === 'static' ? network.subnetMask : '255.255.255.0');
+  const [calcIp, setCalcIp] = useState(network.ipAddress || '');
+  const [calcMask, setCalcMask] = useState(network.subnetMask || '');
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
 
   const subnet = useMemo(() => calculateSubnet(calcIp, calcMask), [calcIp, calcMask]);
@@ -177,8 +177,8 @@ export function TopologyView({ lang, network, printers, targetOS }: TopologyView
             <button
               type="button"
               onClick={() => {
-                setCalcIp(network.ipAddress || '192.168.10.50');
-                setCalcMask(network.subnetMask || '255.255.255.0');
+                setCalcIp(network.ipAddress || '');
+                setCalcMask(network.subnetMask || '');
               }}
               className="text-xs font-medium text-[#1A75B8] dark:text-[#66C0F4] hover:underline whitespace-nowrap shrink-0"
             >

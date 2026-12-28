@@ -80,14 +80,14 @@ namespace NetworkMasterPortable
     {
         public string Name = "";
         public string TargetOS = "windows";
-        public string Adapter = "Ethernet";
-        public string Workgroup = "WORKGROUP";
-        public bool Dhcp = false;
+        public string Adapter = "";
+        public string Workgroup = "";
+        public bool Dhcp = true;
         public string Ip = "";
-        public string Mask = "255.255.255.0";
+        public string Mask = "";
         public string Gateway = "";
-        public string Dns1 = "1.1.1.1";
-        public string Dns2 = "8.8.8.8";
+        public string Dns1 = "";
+        public string Dns2 = "";
     }
 
     public class LanDeviceRow
@@ -670,7 +670,7 @@ namespace NetworkMasterPortable
             Controls.Add(new Label { Text = isEn ? "Protocol" : "Протокол", ForeColor = muted, Location = new Point(235, y), AutoSize = true });
             Controls.Add(new Label { Text = isEn ? "Port" : "Порт", ForeColor = muted, Location = new Point(350, y), AutoSize = true });
             y += 18;
-            txtHost = new TextBox { Text = existing != null ? existing.Host : "192.168.1.210", Location = new Point(20, y), Size = new Size(205, 25), BackColor = inp, ForeColor = fg, BorderStyle = BorderStyle.FixedSingle };
+            txtHost = new TextBox { Text = existing != null ? existing.Host : "", Location = new Point(20, y), Size = new Size(205, 25), BackColor = inp, ForeColor = fg, BorderStyle = BorderStyle.FixedSingle };
             cmbProto = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(235, y), Size = new Size(105, 25), BackColor = inp, ForeColor = fg };
             cmbProto.Items.AddRange(new object[] { "raw", "ipp", "lpr", "smb" });
             cmbProto.SelectedItem = existing != null ? existing.Protocol : "raw";
@@ -767,6 +767,7 @@ namespace NetworkMasterPortable
         private string latestExeUrl = "";
         private string latestVersion = "";
         private string latestPublishedVersion = "";
+        private string lastAutoPrefix = "";
         private string latestExeName = "NetworkMaster v" + "__APP_VERSION__" + ".exe";
         private bool routerUnlocked = false;
         private string currentShareRoot = "";
@@ -1177,7 +1178,7 @@ __HOSTS_INIT__
             CardPanel cardMap = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 304), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             lblNetMapTitle = new Label { Text = "Підключені пристрої мережі (правий клік — IP і папки)", Location = new Point(16, 12), AutoSize = true, Font = new Font("Segoe UI", 9.6f, FontStyle.Bold), Tag = "title" };
             btnNetMapScan = new Button { Text = "Сканувати пристрої", Location = new Point(706, 8), Size = new Size(162, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            btnNetMapScan.Click += async (s, e) => { await ScanLanDevicesAsync(); };
+            btnNetMapScan.Click += async (s, e) => { await ScanLanDevicesAsync(true); };
             netMapScroll = new Panel { Location = new Point(10, 42), Size = new Size(864, 252), AutoScroll = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             netMapCanvas = new TopologyCanvas { Location = Point.Empty, Size = new Size(846, 250) };
             WireTopologyEvents(netMapCanvas);
@@ -1444,13 +1445,10 @@ __HOSTS_INIT__
             // Top scanner toolbar card
             CardPanel scanCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 62), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             Label lPref = MakeFieldLabel("Subnet (/24):", 16, 22);
-            string defPref = "192.168.1";
-            string[] ipOct = txtIp.Text.Split('.');
-            if (ipOct.Length == 4) defPref = ipOct[0] + "." + ipOct[1] + "." + ipOct[2];
-            txtScanPrefix = MakeInput(defPref, 98, 18, 120);
+            txtScanPrefix = MakeInput("", 98, 18, 120);
             btnScanLan = new Button { Location = new Point(228, 15), Size = new Size(176, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.6f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnScanLan.FlatAppearance.BorderSize = 0;
-            btnScanLan.Click += async (s, e) => await ScanLanDevicesAsync();
+            btnScanLan.Click += async (s, e) => await ScanLanDevicesAsync(false);
 
             btnDevAddPrinter = new Button { Location = new Point(414, 15), Size = new Size(140, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnDevAddPrinter.Click += (s, e) => AddSelectedDeviceAsPrinter();
@@ -1566,7 +1564,7 @@ __HOSTS_INIT__
             authCard.Controls.Add(lAuthTitle);
 
             authCard.Controls.Add(MakeFieldLabel("Router IP", 18, 38));
-            txtRouterIp = MakeInput(string.IsNullOrEmpty(txtGw.Text) ? "192.168.1.1" : txtGw.Text.Trim(), 18, 56, 152);
+            txtRouterIp = MakeInput(txtGw.Text.Trim(), 18, 56, 152);
             authCard.Controls.Add(MakeFieldLabel("Protocol", 180, 38));
             cmbRouterProto = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(180, 56), Size = new Size(80, 26) };
             cmbRouterProto.Items.AddRange(new object[] { "http", "https" });
@@ -1613,9 +1611,9 @@ __HOSTS_INIT__
             cfgCard.Controls.Add(lCfg);
 
             cfgCard.Controls.Add(MakeFieldLabel("SSID 2.4 GHz", 18, 38));
-            txtRwSsid24 = MakeInput("Office-WiFi-2.4G", 18, 56, 196);
+            txtRwSsid24 = MakeInput("", 18, 56, 196);
             cfgCard.Controls.Add(MakeFieldLabel("SSID 5 GHz", 226, 38));
-            txtRwSsid5 = MakeInput("Office-WiFi-5G", 226, 56, 196);
+            txtRwSsid5 = MakeInput("", 226, 56, 196);
             cfgCard.Controls.Add(MakeFieldLabel("Security", 434, 38));
             cmbRouterSec = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(434, 56), Size = new Size(146, 26) };
             cmbRouterSec.Items.AddRange(new object[] { "WPA2+WPA3", "WPA3-SAE", "WPA2-PSK" });
@@ -1625,17 +1623,17 @@ __HOSTS_INIT__
             txtRwWifiPass.UseSystemPasswordChar = true;
 
             cfgCard.Controls.Add(MakeFieldLabel("LAN IP", 18, 92));
-            txtRwLanIp = MakeInput("192.168.1.1", 18, 110, 146);
+            txtRwLanIp = MakeInput("", 18, 110, 146);
             cfgCard.Controls.Add(MakeFieldLabel("LAN Mask", 176, 92));
-            txtRwLanMask = MakeInput("255.255.255.0", 176, 110, 146);
+            txtRwLanMask = MakeInput("", 176, 110, 146);
             cfgCard.Controls.Add(MakeFieldLabel("DHCP Start", 334, 92));
-            txtRwDhcpStart = MakeInput("192.168.1.100", 334, 110, 132);
+            txtRwDhcpStart = MakeInput("", 334, 110, 132);
             cfgCard.Controls.Add(MakeFieldLabel("DHCP End", 478, 92));
-            txtRwDhcpEnd = MakeInput("192.168.1.220", 478, 110, 132);
+            txtRwDhcpEnd = MakeInput("", 478, 110, 132);
             cfgCard.Controls.Add(MakeFieldLabel("DNS 1", 622, 92));
-            txtRwDns1 = MakeInput("1.1.1.1", 622, 110, 114);
+            txtRwDns1 = MakeInput("", 622, 110, 114);
             cfgCard.Controls.Add(MakeFieldLabel("DNS 2", 746, 92));
-            txtRwDns2 = MakeInput("8.8.8.8", 746, 110, 114);
+            txtRwDns2 = MakeInput("", 746, 110, 114);
 
             chkRwDhcp = new CheckBox { Location = new Point(18, 148), AutoSize = true, Checked = true, Text = "Enable DHCP" };
             chkRwUpnp = new CheckBox { Location = new Point(160, 148), AutoSize = true, Checked = false, Text = "Enable UPnP" };
@@ -2142,8 +2140,8 @@ __HOSTS_INIT__
                 btnNetMapScan.Text = isEn ? "Scan devices" : "Сканувати пристрої";
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Improved Windows compatibility and download safety using native streaming HTTPS requests with atomic file verification; downloads now always display the true published version.\r\nv1.0.12 — Optimized startup, icon loading, GDI font caching, LAN scanner load, and PE integrity checks.\r\nv1.0.11 — Added Windows assembly metadata and startup error dialogs."
-                : "v" + AppVersion + " — Покращено сумісність із Windows і захист завантаження через потоковий HTTPS із атомарною перевіркою файлу; завантаження тепер чесно показує фактичну версію опублікованого релізу.\r\nv1.0.12 — Оптимізовано запуск, іконку, кеш шрифтів, сканер мережі та перевірку цілісності EXE.\r\nv1.0.11 — Додано метадані Windows EXE та діалог помилок запуску.";
+                ? "v" + AppVersion + " — Removed default preset values from network auto-scanning so clicking Scan always detects and scans the active connected network.\r\nv1.0.14 — Added Windows 10/11 app manifest and SHA-256 verification.\r\nv1.0.13 — Improved download safety with native streaming HTTPS and atomic file verification.\r\nv1.0.12 — Optimized startup, icon loading, GDI font caching, LAN scanner load, and PE integrity checks."
+                : "v" + AppVersion + " — Прибрано всі значення за замовчуванням при автоскануванні: натискання «Сканувати» автоматично визначає й сканує поточну підключену мережу.\r\nv1.0.14 — Додано маніфест Windows 10/11 та перевірку SHA-256.\r\nv1.0.13 — Покращено захист завантаження через потоковий HTTPS із атомарною перевіркою файлу.\r\nv1.0.12 — Оптимізовано запуск, іконку, кеш шрифтів, сканер мережі та перевірку цілісності EXE.";
 
             RefreshHeaderMeta();
             RefreshGuide();
@@ -2613,9 +2611,10 @@ __HOSTS_INIT__
             }
         }
 
-        private void DetectActiveNetwork(bool silent)
+        private bool DetectActiveNetwork(bool silent)
         {
             suppressNetEvents = true;
+            bool found = false;
             try
             {
                 foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
@@ -2628,21 +2627,58 @@ __HOSTS_INIT__
                     {
                         if (ua.Address.AddressFamily != AddressFamily.InterNetwork) continue;
                         string ip = ua.Address.ToString();
-                        if (ip.StartsWith("169.254.")) continue;
-                        txtAdapter.Text = ni.Name;
-                        txtIp.Text = ip;
-                        if (ua.IPv4Mask != null) txtMask.Text = ua.IPv4Mask.ToString();
+                        if (ip.StartsWith("169.254.") || ip.StartsWith("127.")) continue;
+                        string gwIp = "";
                         foreach (var gw in props.GatewayAddresses)
                         {
-                            if (gw.Address.AddressFamily == AddressFamily.InterNetwork) { txtGw.Text = gw.Address.ToString(); break; }
+                            if (gw.Address.AddressFamily == AddressFamily.InterNetwork)
+                            {
+                                string cand = gw.Address.ToString();
+                                if (cand != "0.0.0.0") { gwIp = cand; break; }
+                            }
                         }
-                        if (props.DnsAddresses.Count > 0 && props.DnsAddresses[0].AddressFamily == AddressFamily.InterNetwork)
-                            txtDns1.Text = props.DnsAddresses[0].ToString();
-                        AppendLog("[+] Auto-detected LAN: " + ni.Name + " (" + ip + " / gw " + txtGw.Text + ")");
-                        return;
+                        if (string.IsNullOrEmpty(gwIp)) continue;
+                        txtAdapter.Text = ni.Name;
+                        txtIp.Text = ip;
+                        string maskStr = ua.IPv4Mask != null ? ua.IPv4Mask.ToString() : "255.255.255.0";
+                        txtMask.Text = maskStr;
+                        txtGw.Text = gwIp;
+                        string d1 = "";
+                        string d2 = "";
+                        foreach (var dns in props.DnsAddresses)
+                        {
+                            if (dns.AddressFamily != AddressFamily.InterNetwork) continue;
+                            if (string.IsNullOrEmpty(d1)) d1 = dns.ToString();
+                            else if (string.IsNullOrEmpty(d2)) { d2 = dns.ToString(); break; }
+                        }
+                        txtDns1.Text = d1;
+                        txtDns2.Text = d2;
+
+                        string[] ipParts = ip.Split('.');
+                        if (ipParts.Length == 4)
+                        {
+                            string detectedPref = ipParts[0] + "." + ipParts[1] + "." + ipParts[2];
+                            if (txtScanPrefix != null && (string.IsNullOrWhiteSpace(txtScanPrefix.Text) || txtScanPrefix.Text.Trim() == lastAutoPrefix))
+                            {
+                                txtScanPrefix.Text = detectedPref;
+                            }
+                            lastAutoPrefix = detectedPref;
+                            if (txtRwDhcpStart != null && string.IsNullOrWhiteSpace(txtRwDhcpStart.Text)) txtRwDhcpStart.Text = detectedPref + ".100";
+                            if (txtRwDhcpEnd != null && string.IsNullOrWhiteSpace(txtRwDhcpEnd.Text)) txtRwDhcpEnd.Text = detectedPref + ".220";
+                        }
+                        if (txtRouterIp != null && string.IsNullOrWhiteSpace(txtRouterIp.Text)) txtRouterIp.Text = gwIp;
+                        if (txtRwLanIp != null && string.IsNullOrWhiteSpace(txtRwLanIp.Text)) txtRwLanIp.Text = gwIp;
+                        if (txtRwLanMask != null && string.IsNullOrWhiteSpace(txtRwLanMask.Text)) txtRwLanMask.Text = maskStr;
+                        if (txtRwDns1 != null && string.IsNullOrWhiteSpace(txtRwDns1.Text)) txtRwDns1.Text = d1;
+                        if (txtRwDns2 != null && string.IsNullOrWhiteSpace(txtRwDns2.Text)) txtRwDns2.Text = d2;
+
+                        AppendLog("[+] Auto-detected LAN: " + ni.Name + " (" + ip + " / gw " + gwIp + ")");
+                        found = true;
+                        break;
                     }
+                    if (found) break;
                 }
-                if (!silent) MessageBox.Show(isEn ? "No active IPv4 adapter found." : "Активний IPv4 адаптер не знайдено.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (!found && !silent) MessageBox.Show(isEn ? "No active IPv4 network connection found." : "Активне підключення до IPv4-мережі не знайдено.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex) { AppendLog("[!] Detect error: " + ex.Message); }
             finally
@@ -2650,10 +2686,16 @@ __HOSTS_INIT__
                 suppressNetEvents = false;
                 RefreshAllDynamic();
             }
+            return found;
         }
 
         private async Task ScanPrintersAsync()
         {
+            if (!DetectActiveNetwork(true))
+            {
+                MessageBox.Show(isEn ? "No active IPv4 network connection found. Connect to Wi-Fi or Ethernet and try again." : "Активне підключення до мережі не знайдено. Підключіться до Wi-Fi або Ethernet і повторіть спробу.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
             string baseIp = txtIp.Text.Trim();
             string[] parts = baseIp.Split('.');
             if (parts.Length != 4) return;
@@ -3010,9 +3052,29 @@ __HOSTS_INIT__
             btnCheckUpdates.Enabled = true;
         }
 
-        private async Task ScanLanDevicesAsync()
+        private async Task ScanLanDevicesAsync(bool forceActiveNetwork)
         {
-            string prefix = (txtScanPrefix.Text ?? "").Trim().TrimEnd('.');
+            bool detectedOk = DetectActiveNetwork(true);
+            string prefix = "";
+            if (forceActiveNetwork)
+            {
+                if (!detectedOk)
+                {
+                    MessageBox.Show(isEn ? "No active IPv4 network connection found. Connect to Wi-Fi or Ethernet and try again." : "Активне підключення до мережі не знайдено. Підключіться до Wi-Fi або Ethernet і повторіть спробу.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                prefix = lastAutoPrefix;
+                if (txtScanPrefix != null) txtScanPrefix.Text = prefix;
+            }
+            else
+            {
+                prefix = (txtScanPrefix.Text ?? "").Trim().TrimEnd('.');
+                if (string.IsNullOrEmpty(prefix) && detectedOk)
+                {
+                    prefix = lastAutoPrefix;
+                    txtScanPrefix.Text = prefix;
+                }
+            }
             string[] parts = prefix.Split('.');
             if (parts.Length == 4) prefix = parts[0] + "." + parts[1] + "." + parts[2];
             string[] octets = prefix.Split('.');
@@ -3027,7 +3089,7 @@ __HOSTS_INIT__
             }
             if (!validPrefix)
             {
-                MessageBox.Show(isEn ? "Enter a valid /24 subnet prefix (e.g., 192.168.1)." : "Введіть коректний префікс підмережі (наприклад, 192.168.1).", AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(isEn ? "Connect to an active network or enter a valid /24 subnet prefix." : "Підключіться до активної мережі або вкажіть коректний префікс підмережі (/24).", AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             btnScanLan.Enabled = false;
@@ -3337,7 +3399,6 @@ __HOSTS_INIT__
         {
             string vendor = cmbRouterVendor.SelectedItem == null ? "openwrt" : cmbRouterVendor.SelectedItem.ToString();
             string gw = Regex.Replace(txtRouterIp.Text ?? "", @"[^a-zA-Z0-9._-]", "");
-            if (string.IsNullOrEmpty(gw)) gw = "192.168.1.1";
             string user = Regex.Replace(txtRouterLogin.Text ?? "", @"[^a-zA-Z0-9._-]", "");
             if (string.IsNullOrEmpty(user)) user = "admin";
             string authPass = includeSecret ? txtRouterPass.Text : "********";

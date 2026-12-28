@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -121,11 +121,16 @@ export function PrintersView({
   const [form, setForm] = useState<Omit<NetworkPrinter, 'id'>>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Discovery state
+  // Discovery state (no hardcoded fallback subnet; auto-detects connected network)
   const defaultPrefix = isValidIPv4(network.ipAddress)
     ? network.ipAddress.split('.').slice(0, 3).join('.')
-    : '192.168.1';
+    : '';
   const [scanPrefix, setScanPrefix] = useState(defaultPrefix);
+  useEffect(() => {
+    if (!scanPrefix && defaultPrefix) {
+      setScanPrefix(defaultPrefix);
+    }
+  }, [defaultPrefix, scanPrefix]);
   const [scanPorts, setScanPorts] = useState<number[]>([9100, 631, 515]);
   const [includeWsd, setIncludeWsd] = useState(true);
   const [wuDrivers, setWuDrivers] = useState(true);
@@ -156,10 +161,9 @@ export function PrintersView({
     const defaultDriver = DRIVER_PRESETS[targetOS][0];
     setForm({
       ...EMPTY_FORM,
-      host:
-        network.ipMode === 'static' && isValidIPv4(network.ipAddress)
-          ? network.ipAddress.split('.').slice(0, 3).join('.') + '.210'
-          : '192.168.1.210',
+      host: isValidIPv4(network.ipAddress)
+        ? network.ipAddress.split('.').slice(0, 3).join('.') + '.'
+        : '',
       driver: defaultDriver,
       isDefault: printers.length === 0,
       autoDriverWindowsUpdate: true,

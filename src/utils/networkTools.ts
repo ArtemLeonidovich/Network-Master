@@ -198,7 +198,7 @@ export function generateLanScanScript(subnetPrefix: string, targetOS: TargetOS):
   filename: string;
   content: string;
 } {
-  const safePrefix = subnetPrefix.replace(/[^0-9.]/g, '').replace(/\.$/, '') || '192.168.1';
+  const safePrefix = subnetPrefix.replace(/[^0-9.]/g, '').replace(/\.$/, '');
 
   if (targetOS === 'windows') {
     const content = `<#
@@ -218,6 +218,11 @@ if ($Route) {
     $o = $IpObj.IPAddress.Split('.')
     $Prefix = "$($o[0]).$($o[1]).$($o[2])"
   }
+}
+if (-not $Prefix) {
+  Write-Host "[-] Не вдалося автоматично визначити підключену IPv4-мережу." -ForegroundColor Red
+  Read-Host "Натисніть Enter для завершення"
+  exit 1
 }
 
 Write-Host "[*] Сканування $Prefix.1-254 (пристрої + порти + мережеві папки)..." -ForegroundColor Cyan
@@ -301,6 +306,21 @@ Read-Host "Натисніть Enter для завершення"
 # ${APP_AUTHOR}
 set -u
 PREFIX="${safePrefix}"
+if [ -z "$PREFIX" ]; then
+  if command -v ip >/dev/null 2>&1; then
+    LOCAL_IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}' | head -n1)
+  elif command -v route >/dev/null 2>&1 && command -v ipconfig >/dev/null 2>&1; then
+    IFACE=$(route -n get default 2>/dev/null | awk '/interface:/ {print $2}' | head -n1)
+    LOCAL_IP=$([ -n "$IFACE" ] && ipconfig getifaddr "$IFACE" 2>/dev/null || true)
+  fi
+  if [ -n "\${LOCAL_IP:-}" ]; then
+    PREFIX=$(echo "$LOCAL_IP" | awk -F. '{print $1"."$2"."$3}')
+  fi
+fi
+if [ -z "$PREFIX" ]; then
+  echo "[-] Failed to detect the active connected IPv4 network." >&2
+  exit 1
+fi
 for i in $(seq 1 254); do
   (ping -c 1 -W 1 "$PREFIX.$i" >/dev/null 2>&1 &)
 done
@@ -319,7 +339,7 @@ export function generateShareBrowseScript(host: string, shareName: string, targe
   filename: string;
   content: string;
 } {
-  const safeHost = sanitizeHostToken(host) || '192.168.1.10';
+  const safeHost = sanitizeHostToken(host);
   const safeShare = sanitizeShareToken(shareName);
 
   if (targetOS === 'windows') {
@@ -388,7 +408,7 @@ export function generateRouterConfigScript(
   password: string,
   includePassword: boolean
 ): { filename: string; content: string } {
-  const gw = sanitizeHostToken(cfg.gatewayIp) || '192.168.1.1';
+  const gw = sanitizeHostToken(cfg.gatewayIp);
   const safeLogin = login.trim().replace(/[^a-zA-Z0-9._-]/g, '') || 'admin';
   const maskedPass = includePassword ? password : '********';
   const wifiPassOut = includePassword ? cfg.wifiPassword : '********';

@@ -128,17 +128,15 @@ export const NETWORK_PRESETS: Array<{
 ];
 
 export const INITIAL_NETWORK: NetworkConfig = {
-  adapterName: 'Ethernet',
-  ipMode: 'static',
-  ipAddress: '192.168.10.50',
-  subnetMask: '255.255.255.0',
-  gateway: '192.168.10.1',
-  dnsPrimary: '1.1.1.1',
-  dnsSecondary: '8.8.8.8',
-  workgroup: 'OFFICE',
-  hosts: [
-    { id: 'h-1', ip: '192.168.10.10', hostname: 'fileserver.local', comment: 'Файловий сервер' },
-  ],
+  adapterName: '',
+  ipMode: 'dhcp',
+  ipAddress: '',
+  subnetMask: '',
+  gateway: '',
+  dnsPrimary: '',
+  dnsSecondary: '',
+  workgroup: '',
+  hosts: [],
   options: {
     autoDetectNetwork: true,
     configurePrinterPermissions: true,
@@ -156,61 +154,6 @@ export const INITIAL_NETWORK: NetworkConfig = {
   },
 };
 
-export const INITIAL_PRINTERS: NetworkPrinter[] = [
-  {
-    id: 'p-1',
-    name: 'Бухгалтерія HP LaserJet',
-    location: 'Кімната 204',
-    host: '192.168.10.201',
-    protocol: 'raw',
-    port: 9100,
-    queueName: '',
-    driver: 'HP Universal Printing PCL 6',
-    isDefault: true,
-    testPage: false,
-    checkReachability: true,
-    autoDriverWindowsUpdate: true,
-    enabled: true,
-  },
-  {
-    id: 'p-2',
-    name: 'Рецепція Canon i-SENSYS',
-    location: '1 поверх, рецепція',
-    host: '192.168.10.202',
-    protocol: 'ipp',
-    port: 631,
-    queueName: 'ipp/print',
-    driver: 'Microsoft IPP Class Driver',
-    isDefault: false,
-    testPage: false,
-    checkReachability: true,
-    autoDriverWindowsUpdate: true,
-    enabled: true,
-  },
-  {
-    id: 'p-3',
-    name: 'Склад Етикетки TSC',
-    location: 'Склад №2',
-    host: '192.168.10.215',
-    protocol: 'raw',
-    port: 9100,
-    queueName: '',
-    driver: 'Generic / Text Only',
-    isDefault: false,
-    testPage: false,
-    checkReachability: true,
-    autoDriverWindowsUpdate: true,
-    enabled: false,
-  },
-];
+export const INITIAL_PRINTERS: NetworkPrinter[] = [];
 
-export const INITIAL_PROFILES: ConfigProfile[] = [
-  {
-    id: 'prof-office',
-    name: 'Офіс — поверх 2',
-    updatedAt: '2026-12-20T09:00:00Z',
-    targetOS: 'windows',
-    network: INITIAL_NETWORK,
-    printers: INITIAL_PRINTERS,
-  },
-];
+export const INITIAL_PROFILES: ConfigProfile[] = [];

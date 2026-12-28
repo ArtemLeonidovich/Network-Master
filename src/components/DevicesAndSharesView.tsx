@@ -21,6 +21,7 @@ import {
 import { EXE_DOWNLOAD_FILENAME } from '../constants';
 import { Lang } from '../i18n';
 import { NetworkConfig, NetworkPrinter, TargetOS } from '../types';
+import { detectLocalNetworkPrefix } from '../utils/network';
 import {
   LanDevice,
   LanDeviceType,
@@ -52,9 +53,9 @@ interface DevicesAndSharesViewProps {
   onAddPrinter: (printer: NetworkPrinter) => void;
 }
 
-const SAMPLE_PREFIX = (ip: string) => {
+const DETECTED_PREFIX = (ip: string) => {
   const parts = ip.trim().split('.');
-  return parts.length === 4 ? `${parts[0]}.${parts[1]}.${parts[2]}` : '192.168.1';
+  return parts.length === 4 ? `${parts[0]}.${parts[1]}.${parts[2]}` : '';
 };
 
 export function DevicesAndSharesView({
@@ -75,17 +76,26 @@ export function DevicesAndSharesView({
   onAddPrinter,
 }: DevicesAndSharesViewProps) {
   const isEn = lang === 'en';
-  const [subnetPrefix, setSubnetPrefix] = useState(() => SAMPLE_PREFIX(network.ipAddress || network.gateway));
+  const [subnetPrefix, setSubnetPrefix] = useState(() => DETECTED_PREFIX(network.ipAddress || network.gateway));
+  const [detecting, setDetecting] = useState(false);
+  const [detectNotice, setDetectNotice] = useState('');
   const [scanInput, setScanInput] = useState('');
   const [deviceFilter, setDeviceFilter] = useState<'all' | LanDeviceType>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedShare, setSelectedShare] = useState<NetworkShare | null>(null);
   const [currentPath, setCurrentPath] = useState('');
   const [shareScriptHost, setShareScriptHost] = useState(
-    () => selectedHost || network.hosts[0]?.ip || network.gateway || '192.168.1.10'
+    () => selectedHost || network.hosts[0]?.ip || network.gateway || ''
   );
   const [shareScriptName, setShareScriptName] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const livePrefix = DETECTED_PREFIX(network.ipAddress || network.gateway);
+    if (!subnetPrefix && livePrefix) {
+      setSubnetPrefix(livePrefix);
+    }
+  }, [network.ipAddress, network.gateway, subnetPrefix]);
 
   useEffect(() => {
     if (selectedHost) {
@@ -94,6 +104,31 @@ export function DevicesAndSharesView({
       setCurrentPath('');
     }
   }, [selectedHost]);
+
+  const handleAutoDetectSubnet = async () => {
+    setDetecting(true);
+    setDetectNotice('');
+    try {
+      const detected = await detectLocalNetworkPrefix();
+      if (detected) {
+        setSubnetPrefix(detected.prefix);
+        setDetectNotice(
+          isEn
+            ? `Detected connected network: ${detected.prefix}.0/24`
+            : `Визначено підключену мережу: ${detected.prefix}.0/24`
+        );
+      } else {
+        setSubnetPrefix('');
+        setDetectNotice(
+          isEn
+            ? 'The browser hides your local IP. Download and run the scan script (or desktop app) — it automatically detects and scans your active connected network.'
+            : 'Браузер приховує локальну IP-адресу. Запустіть скрипт сканування (або десктопну програму) — він автоматично визначить і просканує вашу підключену мережу.'
+        );
+      }
+    } finally {
+      setDetecting(false);
+    }
+  };
 
   const copyText = (text: string, id: string) => {
     void navigator.clipboard.writeText(text);
@@ -277,17 +312,34 @@ export function DevicesAndSharesView({
 
             <div className="p-6 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-[#4F6070] dark:text-[#B8C7D4] mb-1">
-                    {isEn ? 'Subnet prefix (/24)' : 'Префікс підмережі (/24)'}
+                <div className="space-y-2">
+                  <label className="block text-xs font-medium text-[#4F6070] dark:text-[#B8C7D4]">
+                    {isEn ? 'Connected subnet (auto-detected)' : 'Підмережа (автовизначення)'}
                   </label>
-                  <input
-                    type="text"
-                    value={subnetPrefix}
-                    onChange={(e) => setSubnetPrefix(e.target.value)}
-                    placeholder="192.168.10"
-                    className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-white focus:outline-none focus:border-[#1A9FFF]"
-                  />
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={subnetPrefix}
+                      onChange={(e) => setSubnetPrefix(e.target.value)}
+                      placeholder={isEn ? 'Auto (active LAN)' : 'Авто (поточна мережа)'}
+                      className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-white focus:outline-none focus:border-[#1A9FFF]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleAutoDetectSubnet()}
+                      disabled={detecting}
+                      title={isEn ? 'Detect connected network' : 'Визначити поточну мережу'}
+                      className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-semibold rounded-lg border border-[#1A9FFF]/60 text-[#1A75B8] dark:text-[#66C0F4] hover:bg-[#E1F1FC] dark:hover:bg-[#171A21] whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                    >
+                      <Radar className={`w-3.5 h-3.5 ${detecting ? 'animate-pulse' : ''}`} />
+                      {isEn ? 'Detect' : 'Авто'}
+                    </button>
+                  </div>
+                  {detectNotice && (
+                    <p className="text-[11px] text-[#4F6070] dark:text-[#8FA3B5] leading-snug">
+                      {detectNotice}
+                    </p>
+                  )}
                 </div>
                 <div className="md:col-span-2">
                   <label className="block text-xs font-medium text-[#4F6070] dark:text-[#B8C7D4] mb-1">
@@ -299,7 +351,7 @@ export function DevicesAndSharesView({
                     rows={3}
                     value={scanInput}
                     onChange={(e) => handleParseScan(e.target.value)}
-                    placeholder="DEVICE;192.168.10.1;AA:BB:CC:DD:EE:01;router.local;80,443;router;1"
+                    placeholder={isEn ? 'Paste scan output here...' : 'Вставте сюди результат сканування...'}
                     className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-white focus:outline-none focus:border-[#1A9FFF]"
                   />
                 </div>
@@ -474,7 +526,7 @@ export function DevicesAndSharesView({
                   type="text"
                   value={shareScriptHost}
                   onChange={(e) => setShareScriptHost(sanitizeHostToken(e.target.value))}
-                  placeholder="192.168.10.10"
+                  placeholder={isEn ? 'IP or computer name' : 'IP або ім’я комп’ютера'}
                   className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-white focus:outline-none focus:border-[#1A9FFF]"
                 />
               </div>
@@ -519,7 +571,7 @@ export function DevicesAndSharesView({
               <textarea
                 rows={2}
                 onChange={(e) => handleParseScan(e.target.value)}
-                placeholder="SHARE;192.168.10.10;SharedDocs;Office documents"
+                placeholder={isEn ? 'Paste share/file output here...' : 'Вставте список папок і файлів...'}
                 className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-white focus:outline-none focus:border-[#1A9FFF]"
               />
             </div>

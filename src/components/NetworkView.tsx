@@ -119,7 +119,7 @@ export function NetworkView({
   const addHost = () => {
     const entry: HostEntry = {
       id: `h-${Date.now()}`,
-      ip: config.ipMode === 'static' && subnet ? subnet.firstUsable : '192.168.1.10',
+      ip: config.ipMode === 'static' && subnet ? subnet.firstUsable : '',
       hostname: '',
       comment: '',
     };
@@ -376,7 +376,7 @@ export function NetworkView({
                     type="text"
                     value={config.ipAddress}
                     onChange={(e) => update('ipAddress', e.target.value)}
-                    placeholder="192.168.10.50"
+                    placeholder="0.0.0.0"
                     className={`w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border text-[#171A21] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 ${
                       issueFor('ipAddress')?.severity === 'error'
                         ? 'border-red-500'
@@ -441,7 +441,7 @@ export function NetworkView({
                     type="text"
                     value={config.gateway}
                     onChange={(e) => update('gateway', e.target.value)}
-                    placeholder="192.168.10.1"
+                    placeholder="0.0.0.0"
                     className={`w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border text-[#171A21] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 ${
                       issueFor('gateway')?.severity === 'error'
                         ? 'border-red-500'
@@ -651,7 +651,7 @@ export function NetworkView({
                     type="text"
                     value={entry.ip}
                     onChange={(e) => updateHost(entry.id, { ip: e.target.value })}
-                    placeholder="192.168.10.10"
+                    placeholder="IPv4"
                     className={`px-3 py-2 text-sm font-mono tabular-nums rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border text-[#171A21] dark:text-white focus:outline-none ${
                       badIp ? 'border-red-500' : 'border-[#C5D2DF] dark:border-[#3A5A75] focus:border-[#66C0F4]'
                     }`}

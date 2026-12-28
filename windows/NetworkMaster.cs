@@ -1,4 +1,4 @@
-// Network Master v1.0.14 — Portable Windows Desktop Application
+// Network Master v1.0.15 — Portable Windows Desktop Application
 // Developed by Artem Leonidovych
 
 using System;
@@ -23,8 +23,8 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("Artem Leonidovych")]
 [assembly: AssemblyProduct("Network Master")]
 [assembly: AssemblyCopyright("Developed by Artem Leonidovych")]
-[assembly: AssemblyVersion("1.0.14.0")]
-[assembly: AssemblyFileVersion("1.0.14.0")]
+[assembly: AssemblyVersion("1.0.15.0")]
+[assembly: AssemblyFileVersion("1.0.15.0")]
 
 namespace NetworkMasterPortable
 {
@@ -53,14 +53,14 @@ namespace NetworkMasterPortable
     {
         public string Name = "";
         public string TargetOS = "windows";
-        public string Adapter = "Ethernet";
-        public string Workgroup = "WORKGROUP";
-        public bool Dhcp = false;
+        public string Adapter = "";
+        public string Workgroup = "";
+        public bool Dhcp = true;
         public string Ip = "";
-        public string Mask = "255.255.255.0";
+        public string Mask = "";
         public string Gateway = "";
-        public string Dns1 = "1.1.1.1";
-        public string Dns2 = "8.8.8.8";
+        public string Dns1 = "";
+        public string Dns2 = "";
     }
 
     public class LanDeviceRow
@@ -643,7 +643,7 @@ namespace NetworkMasterPortable
             Controls.Add(new Label { Text = isEn ? "Protocol" : "Протокол", ForeColor = muted, Location = new Point(235, y), AutoSize = true });
             Controls.Add(new Label { Text = isEn ? "Port" : "Порт", ForeColor = muted, Location = new Point(350, y), AutoSize = true });
             y += 18;
-            txtHost = new TextBox { Text = existing != null ? existing.Host : "192.168.1.210", Location = new Point(20, y), Size = new Size(205, 25), BackColor = inp, ForeColor = fg, BorderStyle = BorderStyle.FixedSingle };
+            txtHost = new TextBox { Text = existing != null ? existing.Host : "", Location = new Point(20, y), Size = new Size(205, 25), BackColor = inp, ForeColor = fg, BorderStyle = BorderStyle.FixedSingle };
             cmbProto = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(235, y), Size = new Size(105, 25), BackColor = inp, ForeColor = fg };
             cmbProto.Items.AddRange(new object[] { "raw", "ipp", "lpr", "smb" });
             cmbProto.SelectedItem = existing != null ? existing.Protocol : "raw";
@@ -711,7 +711,7 @@ namespace NetworkMasterPortable
     public class MainForm : Form
     {
         private const string AppName = "Network Master";
-        private const string AppVersion = "1.0.14";
+        private const string AppVersion = "1.0.15";
         private const string AppAuthor = "Developed by Artem Leonidovych";
         private const string UpdateApi = "https://api.github.com/repos/ArtemLeonidovich/Network-Master/releases/latest";
         private const string LogoBase64 = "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";
@@ -740,7 +740,8 @@ namespace NetworkMasterPortable
         private string latestExeUrl = "";
         private string latestVersion = "";
         private string latestPublishedVersion = "";
-        private string latestExeName = "NetworkMaster v" + "1.0.14" + ".exe";
+        private string lastAutoPrefix = "";
+        private string latestExeName = "NetworkMaster v" + "1.0.15" + ".exe";
         private bool routerUnlocked = false;
         private string currentShareRoot = "";
         private string currentBrowsePath = "";
@@ -749,13 +750,11 @@ namespace NetworkMasterPortable
 
         private List<PrinterEntry> printers = new List<PrinterEntry>
         {
-        new PrinterEntry { Name = "Бухгалтерія HP LaserJet", Location = "Кімната 204", Host = "192.168.10.201", Port = 9100, Protocol = "raw", Queue = "", Driver = "HP Universal Printing PCL 6", IsDefault = true, UseWindowsUpdate = true, Enabled = true },
-        new PrinterEntry { Name = "Рецепція Canon i-SENSYS", Location = "1 поверх, рецепція", Host = "192.168.10.202", Port = 631, Protocol = "ipp", Queue = "ipp/print", Driver = "Microsoft IPP Class Driver", IsDefault = false, UseWindowsUpdate = true, Enabled = true },
-        new PrinterEntry { Name = "Склад Етикетки TSC", Location = "Склад №2", Host = "192.168.10.215", Port = 9100, Protocol = "raw", Queue = "", Driver = "Generic / Text Only", IsDefault = false, UseWindowsUpdate = true, Enabled = false }
+
         };
         private List<HostRow> hosts = new List<HostRow>
         {
-        new HostRow { Ip = "192.168.10.10", Hostname = "fileserver.local", Comment = "Файловий сервер" }
+
         };
         private List<SavedProfile> profiles = new List<SavedProfile>();
 
@@ -800,7 +799,7 @@ namespace NetworkMasterPortable
         private Button btnModeStatic, btnModeDhcp, btnAutoDetect, btnApplyNet, btnRollbackNet;
         private Label lblSubnetSummary;
         private CheckBox chkAutoDetect, chkPrinterPerms, chkPrivateProf, chkFirewall, chkSpooler, chkFlushDns, chkVerifyPing, chkWinsock;
-        private bool ipDhcp = false;
+        private bool ipDhcp = true;
 
         // Printers controls
         private TextBox txtPrinterSearch;
@@ -1152,7 +1151,7 @@ namespace NetworkMasterPortable
             CardPanel cardMap = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 304), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             lblNetMapTitle = new Label { Text = "Підключені пристрої мережі (правий клік — IP і папки)", Location = new Point(16, 12), AutoSize = true, Font = new Font("Segoe UI", 9.6f, FontStyle.Bold), Tag = "title" };
             btnNetMapScan = new Button { Text = "Сканувати пристрої", Location = new Point(706, 8), Size = new Size(162, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            btnNetMapScan.Click += async (s, e) => { await ScanLanDevicesAsync(); };
+            btnNetMapScan.Click += async (s, e) => { await ScanLanDevicesAsync(true); };
             netMapScroll = new Panel { Location = new Point(10, 42), Size = new Size(864, 252), AutoScroll = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             netMapCanvas = new TopologyCanvas { Location = Point.Empty, Size = new Size(846, 250) };
             WireTopologyEvents(netMapCanvas);
@@ -1214,16 +1213,16 @@ namespace NetworkMasterPortable
             cardNet.Controls.Add(MakeFieldLabel("Адаптер / Adapter", 18, 50));
             txtAdapter = MakeInput("Ethernet", 18, 69, 250);
             cardNet.Controls.Add(MakeFieldLabel("Робоча група / Workgroup", 284, 50));
-            txtWorkgroup = MakeInput("OFFICE", 284, 69, 200);
+            txtWorkgroup = MakeInput("WORKGROUP", 284, 69, 200);
             cardNet.Controls.Add(MakeFieldLabel("Основний DNS", 500, 50));
-            txtDns1 = MakeInput("1.1.1.1", 500, 69, 174);
+            txtDns1 = MakeInput("", 500, 69, 174);
             cardNet.Controls.Add(MakeFieldLabel("Резервний DNS", 690, 50));
-            txtDns2 = MakeInput("8.8.8.8", 690, 69, 174);
+            txtDns2 = MakeInput("", 690, 69, 174);
 
             cardNet.Controls.Add(MakeFieldLabel("IPv4-адреса", 18, 108));
-            txtIp = MakeInput("192.168.10.50", 18, 127, 210);
+            txtIp = MakeInput("", 18, 127, 210);
             cardNet.Controls.Add(MakeFieldLabel("Маска підмережі", 244, 108));
-            txtMask = MakeInput("255.255.255.0", 244, 127, 175);
+            txtMask = MakeInput("", 244, 127, 175);
             cmbCidr = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(425, 127), Size = new Size(60, 26), Font = new Font("Consolas", 8.8f) };
             cmbCidr.Items.AddRange(new object[] { "/24", "/25", "/26", "/23", "/22", "/16" });
             cmbCidr.SelectedIndex = 0;
@@ -1238,7 +1237,7 @@ namespace NetworkMasterPortable
                 else if (c == "/16") txtMask.Text = "255.255.0.0";
             };
             cardNet.Controls.Add(MakeFieldLabel("Основний шлюз / Gateway", 500, 108));
-            txtGw = MakeInput("192.168.10.1", 500, 127, 200);
+            txtGw = MakeInput("", 500, 127, 200);
 
             Button btnDnsCf = MakeMiniBtn("Cloudflare", 710, 127, 76);
             btnDnsCf.Click += (s, e) => { txtDns1.Text = "1.1.1.1"; txtDns2.Text = "1.0.0.1"; RefreshScript(); };
@@ -1419,13 +1418,10 @@ namespace NetworkMasterPortable
             // Top scanner toolbar card
             CardPanel scanCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 62), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             Label lPref = MakeFieldLabel("Subnet (/24):", 16, 22);
-            string defPref = "192.168.1";
-            string[] ipOct = txtIp.Text.Split('.');
-            if (ipOct.Length == 4) defPref = ipOct[0] + "." + ipOct[1] + "." + ipOct[2];
-            txtScanPrefix = MakeInput(defPref, 98, 18, 120);
+            txtScanPrefix = MakeInput("", 98, 18, 120);
             btnScanLan = new Button { Location = new Point(228, 15), Size = new Size(176, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.6f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnScanLan.FlatAppearance.BorderSize = 0;
-            btnScanLan.Click += async (s, e) => await ScanLanDevicesAsync();
+            btnScanLan.Click += async (s, e) => await ScanLanDevicesAsync(false);
 
             btnDevAddPrinter = new Button { Location = new Point(414, 15), Size = new Size(140, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnDevAddPrinter.Click += (s, e) => AddSelectedDeviceAsPrinter();
@@ -1541,7 +1537,7 @@ namespace NetworkMasterPortable
             authCard.Controls.Add(lAuthTitle);
 
             authCard.Controls.Add(MakeFieldLabel("Router IP", 18, 38));
-            txtRouterIp = MakeInput(string.IsNullOrEmpty(txtGw.Text) ? "192.168.1.1" : txtGw.Text.Trim(), 18, 56, 152);
+            txtRouterIp = MakeInput(txtGw.Text.Trim(), 18, 56, 152);
             authCard.Controls.Add(MakeFieldLabel("Protocol", 180, 38));
             cmbRouterProto = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(180, 56), Size = new Size(80, 26) };
             cmbRouterProto.Items.AddRange(new object[] { "http", "https" });
@@ -1588,9 +1584,9 @@ namespace NetworkMasterPortable
             cfgCard.Controls.Add(lCfg);
 
             cfgCard.Controls.Add(MakeFieldLabel("SSID 2.4 GHz", 18, 38));
-            txtRwSsid24 = MakeInput("Office-WiFi-2.4G", 18, 56, 196);
+            txtRwSsid24 = MakeInput("", 18, 56, 196);
             cfgCard.Controls.Add(MakeFieldLabel("SSID 5 GHz", 226, 38));
-            txtRwSsid5 = MakeInput("Office-WiFi-5G", 226, 56, 196);
+            txtRwSsid5 = MakeInput("", 226, 56, 196);
             cfgCard.Controls.Add(MakeFieldLabel("Security", 434, 38));
             cmbRouterSec = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(434, 56), Size = new Size(146, 26) };
             cmbRouterSec.Items.AddRange(new object[] { "WPA2+WPA3", "WPA3-SAE", "WPA2-PSK" });
@@ -1600,17 +1596,17 @@ namespace NetworkMasterPortable
             txtRwWifiPass.UseSystemPasswordChar = true;
 
             cfgCard.Controls.Add(MakeFieldLabel("LAN IP", 18, 92));
-            txtRwLanIp = MakeInput("192.168.1.1", 18, 110, 146);
+            txtRwLanIp = MakeInput("", 18, 110, 146);
             cfgCard.Controls.Add(MakeFieldLabel("LAN Mask", 176, 92));
-            txtRwLanMask = MakeInput("255.255.255.0", 176, 110, 146);
+            txtRwLanMask = MakeInput("", 176, 110, 146);
             cfgCard.Controls.Add(MakeFieldLabel("DHCP Start", 334, 92));
-            txtRwDhcpStart = MakeInput("192.168.1.100", 334, 110, 132);
+            txtRwDhcpStart = MakeInput("", 334, 110, 132);
             cfgCard.Controls.Add(MakeFieldLabel("DHCP End", 478, 92));
-            txtRwDhcpEnd = MakeInput("192.168.1.220", 478, 110, 132);
+            txtRwDhcpEnd = MakeInput("", 478, 110, 132);
             cfgCard.Controls.Add(MakeFieldLabel("DNS 1", 622, 92));
-            txtRwDns1 = MakeInput("1.1.1.1", 622, 110, 114);
+            txtRwDns1 = MakeInput("", 622, 110, 114);
             cfgCard.Controls.Add(MakeFieldLabel("DNS 2", 746, 92));
-            txtRwDns2 = MakeInput("8.8.8.8", 746, 110, 114);
+            txtRwDns2 = MakeInput("", 746, 110, 114);
 
             chkRwDhcp = new CheckBox { Location = new Point(18, 148), AutoSize = true, Checked = true, Text = "Enable DHCP" };
             chkRwUpnp = new CheckBox { Location = new Point(160, 148), AutoSize = true, Checked = false, Text = "Enable UPnP" };
@@ -1710,8 +1706,8 @@ namespace NetworkMasterPortable
             pnlTopology.Controls.Add(calcCard);
 
             Label lct = new Label { Text = "IPv4 Subnet Calculator", Location = new Point(18, 14), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
-            txtCalcIp = MakeInput("192.168.10.50", 18, 46, 210);
-            txtCalcMask = MakeInput("255.255.255.0", 242, 46, 210);
+            txtCalcIp = MakeInput("", 18, 46, 210);
+            txtCalcMask = MakeInput("", 242, 46, 210);
             Button btnFromProf = MakeMiniBtn("From profile", 468, 46, 120);
             btnFromProf.Click += (s, e) => { txtCalcIp.Text = txtIp.Text; txtCalcMask.Text = txtMask.Text; };
             lblCalcResult = new Label { Location = new Point(18, 90), Size = new Size(844, 126), Font = new Font("Consolas", 9.4f), Tag = "text" };
@@ -2117,8 +2113,8 @@ namespace NetworkMasterPortable
                 btnNetMapScan.Text = isEn ? "Scan devices" : "Сканувати пристрої";
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Improved Windows compatibility and download safety using native streaming HTTPS requests with atomic file verification; downloads now always display the true published version.\r\nv1.0.12 — Optimized startup, icon loading, GDI font caching, LAN scanner load, and PE integrity checks.\r\nv1.0.11 — Added Windows assembly metadata and startup error dialogs."
-                : "v" + AppVersion + " — Покращено сумісність із Windows і захист завантаження через потоковий HTTPS із атомарною перевіркою файлу; завантаження тепер чесно показує фактичну версію опублікованого релізу.\r\nv1.0.12 — Оптимізовано запуск, іконку, кеш шрифтів, сканер мережі та перевірку цілісності EXE.\r\nv1.0.11 — Додано метадані Windows EXE та діалог помилок запуску.";
+                ? "v" + AppVersion + " — Removed default preset values from network auto-scanning so clicking Scan always detects and scans the active connected network.\r\nv1.0.14 — Added Windows 10/11 app manifest and SHA-256 verification.\r\nv1.0.13 — Improved download safety with native streaming HTTPS and atomic file verification.\r\nv1.0.12 — Optimized startup, icon loading, GDI font caching, LAN scanner load, and PE integrity checks."
+                : "v" + AppVersion + " — Прибрано всі значення за замовчуванням при автоскануванні: натискання «Сканувати» автоматично визначає й сканує поточну підключену мережу.\r\nv1.0.14 — Додано маніфест Windows 10/11 та перевірку SHA-256.\r\nv1.0.13 — Покращено захист завантаження через потоковий HTTPS із атомарною перевіркою файлу.\r\nv1.0.12 — Оптимізовано запуск, іконку, кеш шрифтів, сканер мережі та перевірку цілісності EXE.";
 
             RefreshHeaderMeta();
             RefreshGuide();
@@ -2588,9 +2584,10 @@ namespace NetworkMasterPortable
             }
         }
 
-        private void DetectActiveNetwork(bool silent)
+        private bool DetectActiveNetwork(bool silent)
         {
             suppressNetEvents = true;
+            bool found = false;
             try
             {
                 foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
@@ -2603,21 +2600,58 @@ namespace NetworkMasterPortable
                     {
                         if (ua.Address.AddressFamily != AddressFamily.InterNetwork) continue;
                         string ip = ua.Address.ToString();
-                        if (ip.StartsWith("169.254.")) continue;
-                        txtAdapter.Text = ni.Name;
-                        txtIp.Text = ip;
-                        if (ua.IPv4Mask != null) txtMask.Text = ua.IPv4Mask.ToString();
+                        if (ip.StartsWith("169.254.") || ip.StartsWith("127.")) continue;
+                        string gwIp = "";
                         foreach (var gw in props.GatewayAddresses)
                         {
-                            if (gw.Address.AddressFamily == AddressFamily.InterNetwork) { txtGw.Text = gw.Address.ToString(); break; }
+                            if (gw.Address.AddressFamily == AddressFamily.InterNetwork)
+                            {
+                                string cand = gw.Address.ToString();
+                                if (cand != "0.0.0.0") { gwIp = cand; break; }
+                            }
                         }
-                        if (props.DnsAddresses.Count > 0 && props.DnsAddresses[0].AddressFamily == AddressFamily.InterNetwork)
-                            txtDns1.Text = props.DnsAddresses[0].ToString();
-                        AppendLog("[+] Auto-detected LAN: " + ni.Name + " (" + ip + " / gw " + txtGw.Text + ")");
-                        return;
+                        if (string.IsNullOrEmpty(gwIp)) continue;
+                        txtAdapter.Text = ni.Name;
+                        txtIp.Text = ip;
+                        string maskStr = ua.IPv4Mask != null ? ua.IPv4Mask.ToString() : "255.255.255.0";
+                        txtMask.Text = maskStr;
+                        txtGw.Text = gwIp;
+                        string d1 = "";
+                        string d2 = "";
+                        foreach (var dns in props.DnsAddresses)
+                        {
+                            if (dns.AddressFamily != AddressFamily.InterNetwork) continue;
+                            if (string.IsNullOrEmpty(d1)) d1 = dns.ToString();
+                            else if (string.IsNullOrEmpty(d2)) { d2 = dns.ToString(); break; }
+                        }
+                        txtDns1.Text = d1;
+                        txtDns2.Text = d2;
+
+                        string[] ipParts = ip.Split('.');
+                        if (ipParts.Length == 4)
+                        {
+                            string detectedPref = ipParts[0] + "." + ipParts[1] + "." + ipParts[2];
+                            if (txtScanPrefix != null && (string.IsNullOrWhiteSpace(txtScanPrefix.Text) || txtScanPrefix.Text.Trim() == lastAutoPrefix))
+                            {
+                                txtScanPrefix.Text = detectedPref;
+                            }
+                            lastAutoPrefix = detectedPref;
+                            if (txtRwDhcpStart != null && string.IsNullOrWhiteSpace(txtRwDhcpStart.Text)) txtRwDhcpStart.Text = detectedPref + ".100";
+                            if (txtRwDhcpEnd != null && string.IsNullOrWhiteSpace(txtRwDhcpEnd.Text)) txtRwDhcpEnd.Text = detectedPref + ".220";
+                        }
+                        if (txtRouterIp != null && string.IsNullOrWhiteSpace(txtRouterIp.Text)) txtRouterIp.Text = gwIp;
+                        if (txtRwLanIp != null && string.IsNullOrWhiteSpace(txtRwLanIp.Text)) txtRwLanIp.Text = gwIp;
+                        if (txtRwLanMask != null && string.IsNullOrWhiteSpace(txtRwLanMask.Text)) txtRwLanMask.Text = maskStr;
+                        if (txtRwDns1 != null && string.IsNullOrWhiteSpace(txtRwDns1.Text)) txtRwDns1.Text = d1;
+                        if (txtRwDns2 != null && string.IsNullOrWhiteSpace(txtRwDns2.Text)) txtRwDns2.Text = d2;
+
+                        AppendLog("[+] Auto-detected LAN: " + ni.Name + " (" + ip + " / gw " + gwIp + ")");
+                        found = true;
+                        break;
                     }
+                    if (found) break;
                 }
-                if (!silent) MessageBox.Show(isEn ? "No active IPv4 adapter found." : "Активний IPv4 адаптер не знайдено.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                if (!found && !silent) MessageBox.Show(isEn ? "No active IPv4 network connection found." : "Активне підключення до IPv4-мережі не знайдено.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex) { AppendLog("[!] Detect error: " + ex.Message); }
             finally
@@ -2625,10 +2659,16 @@ namespace NetworkMasterPortable
                 suppressNetEvents = false;
                 RefreshAllDynamic();
             }
+            return found;
         }
 
         private async Task ScanPrintersAsync()
         {
+            if (!DetectActiveNetwork(true))
+            {
+                MessageBox.Show(isEn ? "No active IPv4 network connection found. Connect to Wi-Fi or Ethernet and try again." : "Активне підключення до мережі не знайдено. Підключіться до Wi-Fi або Ethernet і повторіть спробу.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
             string baseIp = txtIp.Text.Trim();
             string[] parts = baseIp.Split('.');
             if (parts.Length != 4) return;
@@ -2985,9 +3025,29 @@ namespace NetworkMasterPortable
             btnCheckUpdates.Enabled = true;
         }
 
-        private async Task ScanLanDevicesAsync()
+        private async Task ScanLanDevicesAsync(bool forceActiveNetwork)
         {
-            string prefix = (txtScanPrefix.Text ?? "").Trim().TrimEnd('.');
+            bool detectedOk = DetectActiveNetwork(true);
+            string prefix = "";
+            if (forceActiveNetwork)
+            {
+                if (!detectedOk)
+                {
+                    MessageBox.Show(isEn ? "No active IPv4 network connection found. Connect to Wi-Fi or Ethernet and try again." : "Активне підключення до мережі не знайдено. Підключіться до Wi-Fi або Ethernet і повторіть спробу.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                prefix = lastAutoPrefix;
+                if (txtScanPrefix != null) txtScanPrefix.Text = prefix;
+            }
+            else
+            {
+                prefix = (txtScanPrefix.Text ?? "").Trim().TrimEnd('.');
+                if (string.IsNullOrEmpty(prefix) && detectedOk)
+                {
+                    prefix = lastAutoPrefix;
+                    txtScanPrefix.Text = prefix;
+                }
+            }
             string[] parts = prefix.Split('.');
             if (parts.Length == 4) prefix = parts[0] + "." + parts[1] + "." + parts[2];
             string[] octets = prefix.Split('.');
@@ -3002,7 +3062,7 @@ namespace NetworkMasterPortable
             }
             if (!validPrefix)
             {
-                MessageBox.Show(isEn ? "Enter a valid /24 subnet prefix (e.g., 192.168.1)." : "Введіть коректний префікс підмережі (наприклад, 192.168.1).", AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(isEn ? "Connect to an active network or enter a valid /24 subnet prefix." : "Підключіться до активної мережі або вкажіть коректний префікс підмережі (/24).", AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             btnScanLan.Enabled = false;
@@ -3312,7 +3372,6 @@ namespace NetworkMasterPortable
         {
             string vendor = cmbRouterVendor.SelectedItem == null ? "openwrt" : cmbRouterVendor.SelectedItem.ToString();
             string gw = Regex.Replace(txtRouterIp.Text ?? "", @"[^a-zA-Z0-9._-]", "");
-            if (string.IsNullOrEmpty(gw)) gw = "192.168.1.1";
             string user = Regex.Replace(txtRouterLogin.Text ?? "", @"[^a-zA-Z0-9._-]", "");
             if (string.IsNullOrEmpty(user)) user = "admin";
             string authPass = includeSecret ? txtRouterPass.Text : "********";

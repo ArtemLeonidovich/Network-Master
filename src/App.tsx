@@ -22,7 +22,7 @@ import {
   ScriptFormat,
   TargetOS,
 } from './types';
-import { validateNetworkConfig } from './utils/network';
+import { detectLocalNetworkPrefix, validateNetworkConfig } from './utils/network';
 import {
   DEFAULT_ADAPTER_BY_OS,
   INITIAL_NETWORK,
@@ -43,9 +43,9 @@ import { FlagGB, FlagUA } from './components/LanguageFlags';
 import { LanDevice, NetworkShare, ShareFileEntry } from './utils/networkTools';
 
 const STORAGE_KEYS = {
-  network: 'network_master_network_v1',
-  printers: 'network_master_printers_v1',
-  profiles: 'network_master_profiles_v1',
+  network: 'network_master_network_v2',
+  printers: 'network_master_printers_v2',
+  profiles: 'network_master_profiles_v2',
   os: 'network_master_os_v1',
   theme: 'network_master_theme_v1',
   lang: 'network_master_lang_v1',
@@ -465,6 +465,24 @@ export default function App() {
               issues={issues}
               onChange={setNetwork}
               onOpenDevices={() => {
+                void (async () => {
+                  const detected = await detectLocalNetworkPrefix();
+                  if (detected) {
+                    setNetwork((prev) => ({
+                      ...prev,
+                      ipMode: 'static',
+                      ipAddress: detected.ip,
+                      subnetMask: detected.subnetMask,
+                      gateway: detected.gatewayGuess,
+                      options: { ...prev.options, autoDetectNetwork: true },
+                    }));
+                    showToast(
+                      lang === 'en'
+                        ? `Detected connected network: ${detected.prefix}.0/24`
+                        : `Визначено підключену мережу: ${detected.prefix}.0/24`
+                    );
+                  }
+                })();
                 setDevicesSubTab('devices');
                 setSection('devices');
               }}

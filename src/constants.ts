@@ -1,5 +1,5 @@
 export const APP_NAME = 'Network Master';
-export const APP_VERSION = '1.0.14';
+export const APP_VERSION = '1.0.15';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,18 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.15',
+    date: '2026-12-28',
+    changes: {
+      uk: [
+        'Прибрано всі значення за замовчуванням при автоскануванні мережі, налаштуванні мережі, принтерах і параметрах роутера: при натисканні «Сканувати» програма автоматично визначає й сканує саме ту активну мережу, до якої підключений користувач.',
+      ],
+      en: [
+        'Removed all default preset values from network auto-scanning, initial network settings, printers, and router forms: clicking Scan now automatically detects and scans the active network the user is connected to.',
+      ],
+    },
+  },
   {
     version: '1.0.14',
     date: '2026-12-28',

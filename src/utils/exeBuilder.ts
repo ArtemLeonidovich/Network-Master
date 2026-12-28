@@ -26,14 +26,14 @@ export function generatePrinterDiscoveryScript(
   useWindowsUpdate: boolean,
   autoInstall: boolean
 ): string {
-  const safePrefix = subnetPrefix.replace(/[^0-9.]/g, '').replace(/\.$/, '') || '192.168.1';
+  const safePrefix = subnetPrefix.replace(/[^0-9.]/g, '').replace(/\.$/, '');
   const portList = ports.length > 0 ? ports.join(', ') : '9100, 631, 515';
 
   return `#Requires -RunAsAdministrator
 <#
   ${APP_NAME} v${APP_VERSION} — Пошук мережевих принтерів та встановлення драйверів із Windows Update
   ${APP_AUTHOR}
-  Запуск: powershell -ExecutionPolicy Bypass -File .\\discover_and_install_printers.ps1
+  Запуск: powershell -File .\\discover_and_install_printers.ps1
 #>
 
 $ErrorActionPreference = "Continue"
@@ -55,6 +55,11 @@ if ($DefaultRoute) {
     $SubnetPrefix = "$($Octets[0]).$($Octets[1]).$($Octets[2])"
     Write-Host "[+] Автовиявлено мережу: $($ActiveAdapter.Name) ($($ActiveIp.IPAddress)/$($ActiveIp.PrefixLength)) -> сканування $SubnetPrefix.0/24" -ForegroundColor Green
   }
+}
+if (-not $SubnetPrefix) {
+  Write-Host "[-] Не вдалося автоматично визначити підключену IPv4-мережу." -ForegroundColor Red
+  Read-Host "Натисніть Enter для виходу"
+  exit 1
 }
 
 # 2. Автоматичне налаштування всіх дозволів для підключення мережевого принтера

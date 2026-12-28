@@ -39,29 +39,34 @@ export function RouterView({ lang, network, onDownload }: RouterViewProps) {
   const [includeSecretInDownload, setIncludeSecretInDownload] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const [config, setConfig] = useState<RouterConfig>(() => ({
-    gatewayIp: network.gateway || '192.168.1.1',
-    protocol: 'http',
-    port: 80,
-    vendor: 'auto',
-    wifi24Ssid: network.options.wifiSsid || 'Office-WiFi-2.4G',
-    wifi5Ssid: 'Office-WiFi-5G',
-    wifiSecurity: 'WPA2+WPA3',
-    wifiPassword: '',
-    wifiChannel: 'auto',
-    hideSsid: false,
-    lanIp: network.gateway || '192.168.1.1',
-    lanMask: network.subnetMask || '255.255.255.0',
-    dhcpEnabled: true,
-    dhcpStart: `${(network.gateway || '192.168.1.1').split('.').slice(0, 3).join('.')}.100`,
-    dhcpEnd: `${(network.gateway || '192.168.1.1').split('.').slice(0, 3).join('.')}.220`,
-    dhcpLeaseHours: 12,
-    dnsPrimary: network.dnsPrimary || '1.1.1.1',
-    dnsSecondary: network.dnsSecondary || '8.8.8.8',
-    upnpEnabled: false,
-    remoteAdminEnabled: false,
-    rebootAfterApply: false,
-  }));
+  const [config, setConfig] = useState<RouterConfig>(() => {
+    const gwParts = (network.gateway || '').split('.');
+    const hasGwPrefix = gwParts.length === 4;
+    const gwPrefix = hasGwPrefix ? gwParts.slice(0, 3).join('.') : '';
+    return {
+      gatewayIp: network.gateway || '',
+      protocol: 'http',
+      port: 80,
+      vendor: 'auto',
+      wifi24Ssid: network.options.wifiSsid || '',
+      wifi5Ssid: '',
+      wifiSecurity: 'WPA2+WPA3',
+      wifiPassword: '',
+      wifiChannel: 'auto',
+      hideSsid: false,
+      lanIp: network.gateway || '',
+      lanMask: network.subnetMask || '',
+      dhcpEnabled: true,
+      dhcpStart: gwPrefix ? `${gwPrefix}.100` : '',
+      dhcpEnd: gwPrefix ? `${gwPrefix}.220` : '',
+      dhcpLeaseHours: 12,
+      dnsPrimary: network.dnsPrimary || '',
+      dnsSecondary: network.dnsSecondary || '',
+      upnpEnabled: false,
+      remoteAdminEnabled: false,
+      rebootAfterApply: false,
+    };
+  });
 
   const update = <K extends keyof RouterConfig>(key: K, value: RouterConfig[K]) => {
     setConfig((prev) => ({ ...prev, [key]: value }));

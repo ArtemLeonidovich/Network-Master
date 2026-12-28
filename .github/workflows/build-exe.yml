@@ -33,7 +33,7 @@ jobs:
           if ($content -match 'AppVersion\s*=\s*"([^"]+)"') {
             $ver = $Matches[1]
           } else {
-            $ver = "1.0.14"
+            $ver = "1.0.15"
           }
           $exeName = "NetworkMaster v$ver.exe"
           Write-Host "Detected version: v$ver ($exeName)"
