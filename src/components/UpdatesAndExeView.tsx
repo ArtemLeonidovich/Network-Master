@@ -58,7 +58,7 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
     }
   });
 
-  const checkForUpdates = useCallback(async (): Promise<ReleaseAsset | undefined> => {
+  const checkForUpdates = useCallback(async (): Promise<{ asset?: ReleaseAsset; version?: string }> => {
     setUpdateState({ status: 'checking' });
     const now = new Date().toLocaleTimeString(lang === 'uk' ? 'uk-UA' : 'en-US');
     try {
@@ -70,7 +70,7 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
 
       if (response.status === 404) {
         setUpdateState({ status: 'no-releases', checkedAt: now });
-        return undefined;
+        return {};
       }
 
       if (!response.ok) {
@@ -79,7 +79,7 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
           code: response.status,
           checkedAt: now,
         });
-        return undefined;
+        return {};
       }
 
       const data = (await response.json()) as RemoteRelease;
@@ -104,13 +104,13 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
           checkedAt: now,
         });
       }
-      return exeAsset;
+      return { asset: exeAsset, version: latestTag || undefined };
     } catch {
       setUpdateState({
         status: 'error',
         checkedAt: now,
       });
-      return undefined;
+      return {};
     }
   }, [lang]);
 
@@ -183,17 +183,25 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
     setDownloadingExe(true);
     try {
       let asset: ReleaseAsset | undefined;
+      let releaseVer: string | undefined;
       if (updateState.status === 'available' || updateState.status === 'up-to-date') {
         asset = updateState.exeAsset;
+        releaseVer = updateState.version;
       }
       if (!asset) {
-        asset = await checkForUpdates();
+        const latest = await checkForUpdates();
+        asset = latest.asset;
+        releaseVer = latest.version;
       }
       if (asset) {
-        const finalName = await triggerAssetDownload(asset, APP_VERSION);
+        const effectiveVer = releaseVer || APP_VERSION;
+        const finalName = await triggerAssetDownload(asset, effectiveVer);
+        const isStale = releaseVer ? compareSemver(releaseVer, APP_VERSION) < 0 : false;
         setExeNotice({
-          kind: 'success',
-          text: t.exeReadyFromRelease(finalName, (asset.size / 1024).toFixed(0)),
+          kind: isStale ? 'info' : 'success',
+          text: isStale
+            ? t.exeStalePublishedNotice(EXE_DOWNLOAD_FILENAME, finalName, (asset.size / 1024).toFixed(0))
+            : t.exeReadyFromRelease(finalName, (asset.size / 1024).toFixed(0)),
         });
       } else {
         setExeNotice({
@@ -210,10 +218,12 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
     setExeNotice(null);
     setDownloadingExe(true);
     try {
-      const asset = existingAsset ?? (await checkForUpdates());
-      const targetExeName = resolveExeDownloadName(version);
+      const checked = existingAsset ? { asset: existingAsset, version } : await checkForUpdates();
+      const asset = checked.asset;
+      const effectiveVer = checked.version || version;
+      const targetExeName = resolveExeDownloadName(effectiveVer);
       if (asset) {
-        const finalName = await triggerAssetDownload(asset, version);
+        const finalName = await triggerAssetDownload(asset, effectiveVer);
         setExeNotice({
           kind: 'success',
           text: t.exeReadyFromRelease(finalName, (asset.size / 1024).toFixed(0)),
@@ -343,7 +353,7 @@ export function UpdatesAndExeView({ lang }: UpdatesAndExeViewProps) {
               {updateState.exeAsset && (
                 <button
                   type="button"
-                  onClick={() => void triggerAssetDownload(updateState.exeAsset!, APP_VERSION)}
+                  onClick={() => void triggerAssetDownload(updateState.exeAsset!, updateState.version)}
                   className="steam-btn-green inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />

@@ -1,7 +1,7 @@
+import crypto from 'crypto';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { Readable } from 'stream';
 import { APP_NAME, APP_VERSION, UPDATE_CHECK_ENDPOINT } from './src/constants';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -14,11 +14,24 @@ const SAFE_SEMVER_RE = /^\d+\.\d+\.\d+$/;
 interface GitHubAsset {
   name?: string;
   browser_download_url?: string;
+  size?: number;
 }
 
 interface GitHubRelease {
   tag_name?: string;
   assets?: GitHubAsset[];
+}
+
+function isValidPeBuffer(buf: Buffer): boolean {
+  if (buf.length < 4096 || buf[0] !== 0x4d || buf[1] !== 0x5a) return false;
+  const peOffset = buf.readUInt32LE(0x3c);
+  if (peOffset < 0x40 || peOffset + 4 > buf.length) return false;
+  return (
+    buf[peOffset] === 0x50 &&
+    buf[peOffset + 1] === 0x45 &&
+    buf[peOffset + 2] === 0x00 &&
+    buf[peOffset + 3] === 0x00
+  );
 }
 
 function buildSafeExeFilename(version: string): string {
@@ -32,7 +45,7 @@ async function createServer() {
   const port = Number(process.env.PORT) || 3000;
 
   // Same-origin download proxy so browsers strictly honor Content-Disposition
-  // with the exact current version filename (e.g., "NetworkMaster v1.0.10.exe")
+  // with the exact current version filename (e.g., "NetworkMaster v1.0.12.exe")
   // instead of falling back to GitHub's dot-sanitized asset name.
   app.get('/api/download-exe', async (req, res) => {
     try {
@@ -48,6 +61,8 @@ async function createServer() {
           'Content-Disposition',
           `attachment; filename="${downloadName}"; filename*=UTF-8''${encoded}`
         );
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Accept-Ranges', 'none');
         res.status(200).end();
         return;
       }
@@ -67,6 +82,10 @@ async function createServer() {
       }
 
       const release = (await metaRes.json()) as GitHubRelease;
+      const actualReleaseVersion = (release.tag_name || '').trim().replace(/^v/i, '');
+      const effectiveDownloadName = SAFE_SEMVER_RE.test(actualReleaseVersion)
+        ? buildSafeExeFilename(actualReleaseVersion)
+        : downloadName;
       const exeAsset = (release.assets || []).find(
         (a) => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.exe')
       );
@@ -92,24 +111,31 @@ async function createServer() {
         return;
       }
 
-      const encodedName = encodeURIComponent(downloadName);
+      const arrBuf = await fileRes.arrayBuffer();
+      const buf = Buffer.from(arrBuf);
+      if (
+        !isValidPeBuffer(buf) ||
+        (typeof exeAsset.size === 'number' && exeAsset.size > 0 && buf.length !== exeAsset.size)
+      ) {
+        res.status(502).json({ error: 'Release asset failed integrity verification.' });
+        return;
+      }
+
+      const encodedName = encodeURIComponent(effectiveDownloadName);
       res.setHeader('Content-Type', 'application/octet-stream');
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="${downloadName}"; filename*=UTF-8''${encodedName}`
+        `attachment; filename="${effectiveDownloadName}"; filename*=UTF-8''${encodedName}`
       );
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Accept-Ranges', 'none');
       res.setHeader('Cache-Control', 'no-store');
-      const contentLen = fileRes.headers.get('content-length');
-      if (contentLen) {
-        res.setHeader('Content-Length', contentLen);
+      res.setHeader('Content-Length', String(buf.length));
+      res.setHeader('X-Content-SHA256', crypto.createHash('sha256').update(buf).digest('hex'));
+      if (actualReleaseVersion) {
+        res.setHeader('X-Release-Version', actualReleaseVersion);
       }
-
-      const nodeStream = Readable.fromWeb(fileRes.body as unknown as Parameters<typeof Readable.fromWeb>[0]);
-      nodeStream.on('error', () => {
-        if (!res.headersSent) res.status(502).end();
-        else res.end();
-      });
-      nodeStream.pipe(res);
+      res.status(200).send(buf);
     } catch {
       if (!res.headersSent) {
         res.status(502).json({ error: 'Download proxy error.' });

@@ -224,6 +224,8 @@ export const UI_TEXT = {
       `Завантажується виконуваний файл ${name} (${kb} КБ).`,
     exeNotPublishedYet: (exeName: string) =>
       `Файл ${exeName} ще не опубліковано на сервері оновлень. Щойно реліз буде доступний, завантаження почнеться автоматично.`,
+    exeStalePublishedNotice: (targetName: string, actualName: string, kb: string) =>
+      `Збірку ${targetName} ще не опубліковано на сервері оновлень. Завантажується остання доступна версія ${actualName} (${kb} КБ) — опублікуйте актуальний реліз, щоб отримати всі виправлення.`,
     updatesTitle: 'Оновлення програми',
     updatesHint: 'Автоматична перевірка наявності нової версії Network Master та пряме завантаження оновлення',
     checkUpdates: 'Перевірити оновлення',
@@ -465,6 +467,8 @@ export const UI_TEXT = {
       `Downloading executable ${name} (${kb} KB).`,
     exeNotPublishedYet: (exeName: string) =>
       `${exeName} has not been published on the update server yet. Once a binary release is available, it will download automatically.`,
+    exeStalePublishedNotice: (targetName: string, actualName: string, kb: string) =>
+      `${targetName} has not been published on the update server yet. Downloading the latest available release ${actualName} (${kb} KB) — publish the current release to get all fixes.`,
     updatesTitle: 'Application Updates',
     updatesHint: 'Automatically check for new Network Master versions and download updates directly',
     checkUpdates: 'Check for updates',

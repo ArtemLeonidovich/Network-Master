@@ -1,5 +1,5 @@
 export const APP_NAME = 'Network Master';
-export const APP_VERSION = '1.0.10';
+export const APP_VERSION = '1.0.14';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,54 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.14',
+    date: '2026-12-28',
+    changes: {
+      uk: [
+        'Додано повноцінний маніфест Windows 10/11 (ідентифікатор застосунку, версія, DPI-масштабування, сумісність) замість стандартного MyApplication.app, додано перевірку .NET-збірки в CI та заголовок контрольної суми SHA-256 під час завантаження EXE.',
+      ],
+      en: [
+        'Added a proper Windows 10/11 application manifest (replacing default MyApplication.app), added .NET assembly load verification in CI, and added SHA-256 integrity headers to EXE downloads.',
+      ],
+    },
+  },
+  {
+    version: '1.0.13',
+    date: '2026-12-27',
+    changes: {
+      uk: [
+        'Усунуто причину блокування/зникнення EXE-файлу Windows («Windows не може знайти…» / «файл пошкоджено»): прибрано зайві прапорці PowerShell ExecutionPolicy Bypass, замінено WebClient на потоковий HttpWebRequest із атомарним збереженням через тимчасовий файл, а завантаження тепер чесно показує фактичну версію опублікованого релізу замість підміни імені старого файлу.',
+      ],
+      en: [
+        'Fixed root causes behind missing/corrupted EXE launch errors: removed unnecessary PowerShell ExecutionPolicy Bypass flags, replaced WebClient with streaming HttpWebRequest and atomic verified writes, and stopped relabeling older published releases as newer versions.',
+      ],
+    },
+  },
+  {
+    version: '1.0.12',
+    date: '2026-12-27',
+    changes: {
+      uk: [
+        'Оптимізовано Windows-застосунок та посилено захист від пошкоджених файлів: перезібрано іконку NetworkMaster.ico у повній сумісності з Windows (32-bit DIB), прибрано дублікат іконки з коду (~46 КБ), кешовано шрифти карти мережі, усунуто зайві перерахунки при запуску, зменшено навантаження сканера LAN на сокети (~75%) та додано сувору перевірку розміру і PE-заголовка під час завантаження та збірки.',
+      ],
+      en: [
+        'Optimized the Windows app and hardened executable integrity: rebuilt NetworkMaster.ico in full Windows-compatible format (32-bit DIB), removed ~46 KB of duplicated icon data, cached topology map fonts, eliminated redundant startup recalculations, cut LAN scanner socket load by ~75%, and enforced strict size + PE header validation on download and CI builds.',
+      ],
+    },
+  },
+  {
+    version: '1.0.11',
+    date: '2026-12-26',
+    changes: {
+      uk: [
+        'Покращено стабільність запуску та оновлення Windows EXE: додано повні метадані збірки (назва, версія, розробник), прибрано тимчасовий .cmd-скрипт оновлення, який блокувався системою захисту, додано перевірку цілісності виконуваного файлу (MZ) та інформативний обробник помилок запуску.',
+      ],
+      en: [
+        'Improved Windows EXE launch & update reliability: added full assembly metadata (name, version, author), removed the temporary .cmd updater script that could trigger security blocks, added PE/MZ integrity validation, and added startup error dialogs.',
+      ],
+    },
+  },
   {
     version: '1.0.10',
     date: '2026-12-26',

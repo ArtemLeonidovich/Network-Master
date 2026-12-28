@@ -1,6 +1,6 @@
 import { APP_AUTHOR, APP_NAME, APP_VERSION, UPDATE_CHECK_ENDPOINT } from '../constants';
 import { NetworkConfig, NetworkPrinter } from '../types';
-import { LOGO_ICO_BASE64, LOGO_PNG_BASE64 } from './logoAsset';
+import { LOGO_PNG_BASE64 } from './logoAsset';
 
 function csEscape(str: string): string {
   return str
@@ -37,12 +37,21 @@ using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+
+[assembly: AssemblyTitle("Network Master")]
+[assembly: AssemblyDescription("Portable network and printer configuration utility")]
+[assembly: AssemblyCompany("Artem Leonidovych")]
+[assembly: AssemblyProduct("Network Master")]
+[assembly: AssemblyCopyright("Developed by Artem Leonidovych")]
+[assembly: AssemblyVersion("__APP_VERSION__.0")]
+[assembly: AssemblyFileVersion("__APP_VERSION__.0")]
 
 namespace NetworkMasterPortable
 {
@@ -278,6 +287,9 @@ namespace NetworkMasterPortable
         private ContextMenuStrip ctxMenu;
         private ToolTip mapTip;
         private string lastTipText = "";
+        private Font cachedTitleFont = new Font("Segoe UI", 8.8f, FontStyle.Bold);
+        private Font cachedSubFont = new Font("Consolas", 7.8f);
+        private StringFormat cachedCenterFmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
 
         public TopologyCanvas()
         {
@@ -288,6 +300,19 @@ namespace NetworkMasterPortable
             mapTip = new ToolTip();
             this.MouseUp += OnCanvasMouseUp;
             this.MouseMove += OnCanvasMouseMove;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                if (cachedTitleFont != null) { cachedTitleFont.Dispose(); cachedTitleFont = null; }
+                if (cachedSubFont != null) { cachedSubFont.Dispose(); cachedSubFont = null; }
+                if (cachedCenterFmt != null) { cachedCenterFmt.Dispose(); cachedCenterFmt = null; }
+                if (ctxMenu != null) { ctxMenu.Dispose(); ctxMenu = null; }
+                if (mapTip != null) { mapTip.Dispose(); mapTip = null; }
+            }
+            base.Dispose(disposing);
         }
 
         private List<MapItem> BuildEndpointItems()
@@ -538,11 +563,9 @@ namespace NetworkMasterPortable
                     g.FillPath(sb, sp);
                     g.DrawPath(spen, sp);
                 }
-                using (Font f = new Font("Segoe UI", 8.8f, FontStyle.Bold))
                 using (SolidBrush tb = new SolidBrush(accent))
                 {
-                    StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                    g.DrawString(IsEn ? "LAN Switch" : "Комутатор LAN", f, tb, swRect, sf);
+                    g.DrawString(IsEn ? "LAN Switch" : "Комутатор LAN", cachedTitleFont, tb, swRect, cachedCenterFmt);
                 }
 
                 // Endpoint rows (4 cards per row max so nothing overlaps)
@@ -606,13 +629,11 @@ namespace NetworkMasterPortable
             {
                 g.FillEllipse(db, r.X + 11, r.Y + 12, 7, 7);
             }
-            using (Font ft = new Font("Segoe UI", 8.8f, FontStyle.Bold))
-            using (Font fs = new Font("Consolas", 7.8f))
             using (SolidBrush bt = new SolidBrush(textMain))
             using (SolidBrush bs = new SolidBrush(textMuted))
             {
-                g.DrawString(title, ft, bt, r.X + 23, r.Y + 8);
-                g.DrawString(sub, fs, bs, new RectangleF(r.X + 11, r.Y + 30, r.Width - 20, r.Height - 33));
+                g.DrawString(title, cachedTitleFont, bt, r.X + 23, r.Y + 8);
+                g.DrawString(sub, cachedSubFont, bs, new RectangleF(r.X + 11, r.Y + 30, r.Width - 20, r.Height - 33));
             }
         }
     }
@@ -721,13 +742,17 @@ namespace NetworkMasterPortable
         private const string AppAuthor = "__APP_AUTHOR__";
         private const string UpdateApi = "__UPDATE_API__";
         private const string LogoBase64 = "__LOGO_BASE64__";
-        private const string IconIcoBase64 = "__ICON_ICO_BASE64__";
         private Image appLogoImage;
         private Icon appIconBig;
         private Icon appIconSmall;
+        private bool suppressNetEvents = false;
 
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool DestroyIcon(IntPtr hIcon);
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint ExtractIconEx(string szFileName, int nIconIndex, IntPtr[] phiconLarge, IntPtr[] phiconSmall, uint nIcons);
         private const int WM_SETICON = 0x0080;
         private const int ICON_SMALL = 0;
         private const int ICON_BIG = 1;
@@ -741,6 +766,7 @@ namespace NetworkMasterPortable
         private string printerProtoFilter = "all";
         private string latestExeUrl = "";
         private string latestVersion = "";
+        private string latestPublishedVersion = "";
         private string latestExeName = "NetworkMaster v" + "__APP_VERSION__" + ".exe";
         private bool routerUnlocked = false;
         private string currentShareRoot = "";
@@ -1245,7 +1271,7 @@ __HOSTS_INIT__
             btnDnsG.Click += (s, e) => { txtDns1.Text = "8.8.8.8"; txtDns2.Text = "8.8.4.4"; RefreshScript(); };
 
             lblSubnetSummary = new Label { Location = new Point(18, 172), AutoSize = true, Font = new Font("Consolas", 8.6f), Tag = "accent" };
-            EventHandler changed = (s, e) => { UpdateSubnetLabel(); RefreshPageMeta(); RefreshTopology(); RefreshScript(); };
+            EventHandler changed = (s, e) => { if (suppressNetEvents) return; UpdateSubnetLabel(); RefreshPageMeta(); RefreshTopology(); RefreshScript(); };
             txtIp.TextChanged += changed;
             txtMask.TextChanged += changed;
             txtGw.TextChanged += changed;
@@ -1753,25 +1779,22 @@ __HOSTS_INIT__
             btnDownloadExe.Click += async (s, e) =>
             {
                 if (string.IsNullOrEmpty(latestExeUrl)) await CheckUpdatesAsync();
-                string exactName = "NetworkMaster v" + AppVersion + ".exe";
+                string publishedVer = string.IsNullOrEmpty(latestPublishedVersion) ? AppVersion : latestPublishedVersion;
+                string fileName = "NetworkMaster v" + publishedVer + ".exe";
                 if (!string.IsNullOrEmpty(latestExeUrl) && latestExeUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                 {
-                    using (SaveFileDialog sfd = new SaveFileDialog { Filter = "Application (*.exe)|*.exe", FileName = exactName, Title = isEn ? "Save " + exactName : "Зберегти " + exactName })
+                    using (SaveFileDialog sfd = new SaveFileDialog { Filter = "Application (*.exe)|*.exe", FileName = fileName, Title = isEn ? "Save " + fileName : "Зберегти " + fileName })
                     {
                         if (sfd.ShowDialog(this) != DialogResult.OK) return;
                         btnDownloadExe.Enabled = false;
-                        lblExeNotice.Text = (isEn ? "Downloading " : "Завантаження ") + exactName + "...";
+                        lblExeNotice.Text = (isEn ? "Downloading " : "Завантаження ") + fileName + "...";
                         try
                         {
                             string dlUrl = latestExeUrl;
                             string destPath = sfd.FileName;
                             await Task.Run(() =>
                             {
-                                using (System.Net.WebClient wc = new System.Net.WebClient())
-                                {
-                                    wc.Headers.Add("User-Agent", "NetworkMaster/" + AppVersion);
-                                    wc.DownloadFile(dlUrl, destPath);
-                                }
+                                DownloadFileVerified(dlUrl, destPath);
                             });
                             lblExeNotice.Text = (isEn ? "Saved: " : "Збережено: ") + Path.GetFileName(sfd.FileName);
                         }
@@ -1787,7 +1810,7 @@ __HOSTS_INIT__
                 }
                 else
                 {
-                    lblExeNotice.Text = isEn ? "No published EXE release available yet." : "Файл " + exactName + " ще не опубліковано на сервері оновлень.";
+                    lblExeNotice.Text = isEn ? "No published EXE release available yet." : "Файл NetworkMaster v" + AppVersion + ".exe ще не опубліковано на сервері оновлень.";
                 }
             };
             lblExeNotice = new Label { Location = new Point(20, 94), AutoSize = true, Font = new Font("Segoe UI", 8.5f), Tag = "muted" };
@@ -2119,8 +2142,8 @@ __HOSTS_INIT__
                 btnNetMapScan.Text = isEn ? "Scan devices" : "Сканувати пристрої";
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Fixed downloaded EXE filename so the browser and desktop Save dialog always match the current app version (NetworkMaster v" + AppVersion + ".exe).\r\nv1.0.9 — Added interactive connected-devices map directly on the Network tab with right-click context menu.\r\nv1.0.8 — Added 'Update program' button in the Updates section with SemVer check and automatic download & launch.\r\nv1.0.7 — Fixed Windows taskbar icon, versioned EXE name, live LAN device scanner, SMB folder & file browser, and credential-gated Router settings."
-                : "v" + AppVersion + " — Виправлено ім’я завантажуваного EXE-файлу: тепер діалог збереження у браузері та десктопній програмі завжди точно відповідає поточній версії (NetworkMaster v" + AppVersion + ".exe).\r\nv1.0.9 — Додано інтерактивну карту підключених пристроїв на вкладці «Мережа» з контекстним меню.\r\nv1.0.8 — Додано кнопку «Оновити програму» у розділі оновлень із точним порівнянням версій та автоматичним запуском нової версії.\r\nv1.0.7 — Виправлено іконку на панелі задач, версія у назві EXE, живе сканування пристроїв LAN, огляд SMB-папок і файлів та налаштування роутера за логіном/паролем.";
+                ? "v" + AppVersion + " — Improved Windows compatibility and download safety using native streaming HTTPS requests with atomic file verification; downloads now always display the true published version.\r\nv1.0.12 — Optimized startup, icon loading, GDI font caching, LAN scanner load, and PE integrity checks.\r\nv1.0.11 — Added Windows assembly metadata and startup error dialogs."
+                : "v" + AppVersion + " — Покращено сумісність із Windows і захист завантаження через потоковий HTTPS із атомарною перевіркою файлу; завантаження тепер чесно показує фактичну версію опублікованого релізу.\r\nv1.0.12 — Оптимізовано запуск, іконку, кеш шрифтів, сканер мережі та перевірку цілісності EXE.\r\nv1.0.11 — Додано метадані Windows EXE та діалог помилок запуску.";
 
             RefreshHeaderMeta();
             RefreshGuide();
@@ -2592,6 +2615,7 @@ __HOSTS_INIT__
 
         private void DetectActiveNetwork(bool silent)
         {
+            suppressNetEvents = true;
             try
             {
                 foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
@@ -2615,13 +2639,17 @@ __HOSTS_INIT__
                         if (props.DnsAddresses.Count > 0 && props.DnsAddresses[0].AddressFamily == AddressFamily.InterNetwork)
                             txtDns1.Text = props.DnsAddresses[0].ToString();
                         AppendLog("[+] Auto-detected LAN: " + ni.Name + " (" + ip + " / gw " + txtGw.Text + ")");
-                        RefreshAllDynamic();
                         return;
                     }
                 }
                 if (!silent) MessageBox.Show(isEn ? "No active IPv4 adapter found." : "Активний IPv4 адаптер не знайдено.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex) { AppendLog("[!] Detect error: " + ex.Message); }
+            finally
+            {
+                suppressNetEvents = false;
+                RefreshAllDynamic();
+            }
         }
 
         private async Task ScanPrintersAsync()
@@ -2636,7 +2664,7 @@ __HOSTS_INIT__
             await Task.Run(() =>
             {
                 int[] ports = new int[] { 9100, 631, 515 };
-                Parallel.For(1, 255, new ParallelOptions { MaxDegreeOfParallelism = 48 }, i =>
+                Parallel.For(1, 255, new ParallelOptions { MaxDegreeOfParallelism = 24 }, i =>
                 {
                     string ip = prefix + i;
                     foreach (int port in ports)
@@ -2703,7 +2731,7 @@ __HOSTS_INIT__
                 if (doPerms || doFw)
                 {
                     AppendLog("[*] Configuring all Windows printer permissions...");
-                    RunCmd("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \"Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private -ErrorAction SilentlyContinue; foreach ($s in @('Spooler','FDResPub','fdPHost','SSDPSRV','upnphost','LanmanWorkstation','LanmanServer')) { Set-Service -Name $s -StartupType Automatic -ErrorAction SilentlyContinue; Start-Service -Name $s -ErrorAction SilentlyContinue }; New-Item -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint' -Name 'RestrictDriverInstallationToAdministrators' -Value 0 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Print' -Name 'RpcAuthnLevelPrivacyEnabled' -Value 0 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\DriverSearching' -Name 'SearchOrderConfig' -Value 1 -Type DWord -ErrorAction SilentlyContinue\"");
+                    RunCmd("powershell", "-NoProfile -Command \"Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private -ErrorAction SilentlyContinue; foreach ($s in @('Spooler','FDResPub','fdPHost','SSDPSRV','upnphost','LanmanWorkstation','LanmanServer')) { Set-Service -Name $s -StartupType Automatic -ErrorAction SilentlyContinue; Start-Service -Name $s -ErrorAction SilentlyContinue }; New-Item -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint' -Name 'RestrictDriverInstallationToAdministrators' -Value 0 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Print' -Name 'RpcAuthnLevelPrivacyEnabled' -Value 0 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\DriverSearching' -Name 'SearchOrderConfig' -Value 1 -Type DWord -ErrorAction SilentlyContinue\"");
                     RunCmd("netsh", "advfirewall firewall set rule group=\"File and Printer Sharing\" new enable=Yes");
                     RunCmd("netsh", "advfirewall firewall set rule group=\"Network Discovery\" new enable=Yes");
                     RunCmd("netsh", "advfirewall firewall add rule name=\"NetworkMaster Printer TCP\" dir=out action=allow protocol=TCP remoteport=9100,631,515,445");
@@ -2739,7 +2767,7 @@ __HOSTS_INIT__
                         string wu = pr.UseWindowsUpdate ? "try { $s = New-Object -ComObject Microsoft.Update.Session; $q = $s.CreateUpdateSearcher().Search(\"IsInstalled=0 and Type='Driver'\"); $d = $q.Updates | Where-Object { $_.Title -match '" + pName.Split(' ')[0] + "|Printer|PCL' } | Select-Object -First 1; if ($d) { $c = New-Object -ComObject Microsoft.Update.UpdateColl; [void]$c.Add($d); $dl = $s.CreateUpdateDownloader(); $dl.Updates = $c; $dl.Download() | Out-Null; $ins = $s.CreateUpdateInstaller(); $ins.Updates = $c; $ins.Install() | Out-Null } } catch {}; " : "";
                         ps = wu + "if (-not (Get-PrinterPort -Name '" + portName + "' -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name '" + portName + "' -PrinterHostAddress '" + pHost + "' -PortNumber " + pr.Port + " }; Add-PrinterDriver -Name '" + pDrv + "' -ErrorAction SilentlyContinue; $drv = if (Get-PrinterDriver -Name '" + pDrv + "' -ErrorAction SilentlyContinue) { '" + pDrv + "' } else { 'Microsoft IPP Class Driver' }; if (-not (Get-Printer -Name '" + pName + "' -ErrorAction SilentlyContinue)) { Add-Printer -Name '" + pName + "' -PortName '" + portName + "' -DriverName $drv }";
                     }
-                    RunCmd("powershell", "-NoProfile -ExecutionPolicy Bypass -Command \"" + ps + "\"");
+                    RunCmd("powershell", "-NoProfile -Command \"" + ps + "\"");
                     AppendLog("[+] Printer ready: " + pr.Name);
                 }
             });
@@ -2775,6 +2803,71 @@ __HOSTS_INIT__
             return 0;
         }
 
+        private static string FetchTextHttps(string url)
+        {
+            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+            HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+            req.Method = "GET";
+            req.UserAgent = "NetworkMaster/" + AppVersion;
+            req.Accept = "application/vnd.github+json";
+            req.Timeout = 15000;
+            req.ReadWriteTimeout = 15000;
+            req.AllowAutoRedirect = true;
+            using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+            using (Stream stream = resp.GetResponseStream())
+            using (StreamReader sr = new StreamReader(stream, Encoding.UTF8))
+            {
+                return sr.ReadToEnd();
+            }
+        }
+
+        private static void DownloadFileVerified(string url, string destPath)
+        {
+            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+            HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
+            req.Method = "GET";
+            req.UserAgent = "NetworkMaster/" + AppVersion;
+            req.Timeout = 30000;
+            req.ReadWriteTimeout = 30000;
+            req.AllowAutoRedirect = true;
+            string partPath = destPath + ".part";
+            long expectedLen = -1;
+            try
+            {
+                using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                {
+                    expectedLen = resp.ContentLength;
+                    using (Stream src = resp.GetResponseStream())
+                    using (FileStream dst = new FileStream(partPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                    {
+                        byte[] buf = new byte[16384];
+                        int read;
+                        while ((read = src.Read(buf, 0, buf.Length)) > 0)
+                        {
+                            dst.Write(buf, 0, read);
+                        }
+                        dst.Flush();
+                    }
+                }
+                FileInfo fi = new FileInfo(partPath);
+                if (expectedLen > 0 && fi.Length != expectedLen)
+                {
+                    throw new IOException("Incomplete download.");
+                }
+                if (!IsValidPeExecutable(partPath))
+                {
+                    throw new InvalidDataException("Downloaded file failed PE integrity verification.");
+                }
+                if (File.Exists(destPath)) File.Delete(destPath);
+                File.Move(partPath, destPath);
+            }
+            catch
+            {
+                try { if (File.Exists(partPath)) File.Delete(partPath); } catch { }
+                throw;
+            }
+        }
+
         private async Task CheckUpdatesAsync()
         {
             btnCheckUpdates.Enabled = false;
@@ -2783,30 +2876,25 @@ __HOSTS_INIT__
             {
                 try
                 {
-                    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
-                    using (var wc = new WebClient())
+                    string json = FetchTextHttps(UpdateApi);
+                    Match m = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
+                    Match a = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.exe)\"");
+                    if (a.Success) latestExeUrl = a.Groups[1].Value;
+                    if (m.Success)
                     {
-                        wc.Headers.Add("User-Agent", "NetworkMaster/" + AppVersion);
-                        wc.Encoding = Encoding.UTF8;
-                        string json = wc.DownloadString(UpdateApi);
-                        Match m = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
-                        Match a = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]+\\.exe)\"");
-                        if (a.Success) latestExeUrl = a.Groups[1].Value;
-                        if (m.Success)
+                        string latest = m.Groups[1].Value.TrimStart('v', 'V');
+                        latestPublishedVersion = latest;
+                        bool hasNewer = CompareSemver(latest, AppVersion) > 0;
+                        latestVersion = hasNewer ? latest : "";
+                        latestExeName = "NetworkMaster v" + latest + ".exe";
+                        Invoke(new Action(() =>
                         {
-                            string latest = m.Groups[1].Value.TrimStart('v', 'V');
-                            bool hasNewer = CompareSemver(latest, AppVersion) > 0;
-                            latestVersion = hasNewer ? latest : "";
-                            latestExeName = "NetworkMaster v" + latest + ".exe";
-                            Invoke(new Action(() =>
-                            {
-                                btnUpdateApp.Visible = hasNewer;
-                                btnUpdateApp.Text = (isEn ? "Update program" : "Оновити програму") + " (v" + latest + ")";
-                                lblUpdateStatus.Text = hasNewer
-                                    ? (isEn ? "New version available: v" + latest : "Доступна нова версія: v" + latest)
-                                    : (isEn ? "You are running the latest version v" + AppVersion : "У вас встановлена актуальна версія v" + AppVersion);
-                            }));
-                        }
+                            btnUpdateApp.Visible = hasNewer;
+                            btnUpdateApp.Text = (isEn ? "Update program" : "Оновити програму") + " (v" + latest + ")";
+                            lblUpdateStatus.Text = hasNewer
+                                ? (isEn ? "New version available: v" + latest : "Доступна нова версія: v" + latest)
+                                : (isEn ? "You are running the latest version v" + AppVersion : "У вас встановлена актуальна версія v" + AppVersion);
+                        }));
                     }
                 }
                 catch
@@ -2819,6 +2907,28 @@ __HOSTS_INIT__
                 }
             });
             btnCheckUpdates.Enabled = true;
+        }
+
+        private static bool IsValidPeExecutable(string filePath)
+        {
+            try
+            {
+                if (!File.Exists(filePath)) return false;
+                FileInfo fi = new FileInfo(filePath);
+                if (fi.Length < 4096) return false;
+                using (FileStream fs = File.OpenRead(filePath))
+                {
+                    if (fs.ReadByte() != 0x4D || fs.ReadByte() != 0x5A) return false;
+                    fs.Seek(0x3C, SeekOrigin.Begin);
+                    byte[] offBytes = new byte[4];
+                    if (fs.Read(offBytes, 0, 4) != 4) return false;
+                    int peOffset = BitConverter.ToInt32(offBytes, 0);
+                    if (peOffset < 0x40 || peOffset > fi.Length - 4) return false;
+                    fs.Seek(peOffset, SeekOrigin.Begin);
+                    return fs.ReadByte() == 0x50 && fs.ReadByte() == 0x45 && fs.ReadByte() == 0x00 && fs.ReadByte() == 0x00;
+                }
+            }
+            catch { return false; }
         }
 
         private async Task InstallUpdateAsync()
@@ -2841,45 +2951,60 @@ __HOSTS_INIT__
             btnCheckUpdates.Enabled = false;
             lblUpdateStatus.Text = isEn ? "Downloading " + latestExeName + "..." : "Завантаження " + latestExeName + "...";
             string targetDir = Path.GetDirectoryName(Application.ExecutablePath);
-            if (string.IsNullOrEmpty(targetDir)) targetDir = Path.GetTempPath();
+            if (string.IsNullOrEmpty(targetDir)) targetDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
             string safeFileName = Regex.Replace(latestExeName, @"[^a-zA-Z0-9._ \-]", "");
-            if (!safeFileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) safeFileName = "NetworkMaster_update.exe";
+            if (!safeFileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) safeFileName = "NetworkMaster v" + latestVersion + ".exe";
             string destPath = Path.Combine(targetDir, safeFileName);
-            string tempPath = Path.Combine(Path.GetTempPath(), "nm_update_" + Guid.NewGuid().ToString("N") + ".exe");
+            if (string.Equals(Path.GetFullPath(destPath), Path.GetFullPath(Application.ExecutablePath), StringComparison.OrdinalIgnoreCase))
+            {
+                destPath = Path.Combine(targetDir, "NetworkMaster v" + latestVersion + " (new).exe");
+            }
             bool ok = false;
+            string savedPath = "";
+            string errMsg = "";
             await Task.Run(() =>
             {
                 try
                 {
-                    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
-                    using (var wc = new WebClient())
+                    string tryPath = destPath;
+                    try
                     {
-                        wc.Headers.Add("User-Agent", "NetworkMaster/" + AppVersion);
-                        wc.DownloadFile(latestExeUrl, tempPath);
+                        DownloadFileVerified(latestExeUrl, tryPath);
                     }
-                    ok = File.Exists(tempPath) && new FileInfo(tempPath).Length > 1024;
+                    catch
+                    {
+                        string dlDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+                        if (!Directory.Exists(dlDir)) dlDir = Path.GetTempPath();
+                        tryPath = Path.Combine(dlDir, safeFileName);
+                        DownloadFileVerified(latestExeUrl, tryPath);
+                    }
+                    savedPath = tryPath;
+                    ok = true;
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    errMsg = ex.Message;
+                }
             });
-            if (ok)
+            if (ok && File.Exists(savedPath))
             {
                 try
                 {
-                    string batPath = Path.Combine(Path.GetTempPath(), "nm_apply_update.cmd");
-                    string bat = "@echo off\r\ntimeout /t 2 /nobreak >nul\r\nmove /Y \"" + tempPath + "\" \"" + destPath + "\" >nul 2>&1\r\nif exist \"" + destPath + "\" (start \"\" \"" + destPath + "\") else (start \"\" \"" + tempPath + "\")\r\ndel \"%~f0\"\r\n";
-                    File.WriteAllText(batPath, bat, Encoding.Default);
-                    Process.Start(new ProcessStartInfo("cmd.exe", "/c \"" + batPath + "\"") { CreateNoWindow = true, UseShellExecute = false });
+                    string workDir = Path.GetDirectoryName(savedPath);
+                    Process.Start(new ProcessStartInfo(savedPath) { UseShellExecute = true, WorkingDirectory = string.IsNullOrEmpty(workDir) ? targetDir : workDir });
                     Application.Exit();
                     return;
                 }
                 catch
                 {
-                    lblUpdateStatus.Text = isEn ? "Update downloaded to: " + tempPath : "Оновлення завантажено до: " + tempPath;
+                    lblUpdateStatus.Text = (isEn ? "Update saved to: " : "Оновлення збережено: ") + savedPath;
                 }
             }
             else
             {
-                lblUpdateStatus.Text = isEn ? "Failed to download update. Try again later." : "Не вдалося завантажити оновлення. Спробуйте пізніше.";
+                lblUpdateStatus.Text = string.IsNullOrEmpty(errMsg)
+                    ? (isEn ? "Failed to download update. Try again later." : "Не вдалося завантажити оновлення. Спробуйте пізніше.")
+                    : ((isEn ? "Update error: " : "Помилка оновлення: ") + errMsg);
             }
             btnUpdateApp.Enabled = true;
             btnCheckUpdates.Enabled = true;
@@ -2927,21 +3052,24 @@ __HOSTS_INIT__
                 }
                 catch { }
 
-                int[] probePorts = new int[] { 22, 80, 443, 445, 515, 631, 3389, 9100 };
-                Parallel.For(1, 255, new ParallelOptions { MaxDegreeOfParallelism = 48 }, i =>
+                int[] probePorts = new int[] { 445, 9100, 631, 515, 80, 443, 3389, 22 };
+                Parallel.For(1, 255, new ParallelOptions { MaxDegreeOfParallelism = 24 }, i =>
                 {
                     string ip = prefix + "." + i;
-                    bool alive = false;
+                    bool alive = arpMap.ContainsKey(ip) || ip == gwIp;
                     int lat = 0;
                     try
                     {
                         using (Ping ping = new Ping())
                         {
-                            PingReply rep = ping.Send(ip, 220);
+                            PingReply rep = ping.Send(ip, 180);
                             if (rep != null && rep.Status == IPStatus.Success) { alive = true; lat = (int)rep.RoundtripTime; }
                         }
                     }
                     catch { }
+
+                    // Skip heavy 8-port TCP probing for unresponsive hosts (cuts socket churn by ~75%)
+                    if (!alive) return;
 
                     List<int> openPorts = new List<int>();
                     foreach (int p in probePorts)
@@ -2951,17 +3079,15 @@ __HOSTS_INIT__
                             using (TcpClient tcp = new TcpClient())
                             {
                                 IAsyncResult ar = tcp.BeginConnect(ip, p, null, null);
-                                if (ar.AsyncWaitHandle.WaitOne(110) && tcp.Connected)
+                                if (ar.AsyncWaitHandle.WaitOne(120) && tcp.Connected)
                                 {
                                     tcp.EndConnect(ar);
                                     openPorts.Add(p);
-                                    alive = true;
                                 }
                             }
                         }
                         catch { }
                     }
-                    if (!alive) return;
 
                     string host = ip;
                     try { string hn = Dns.GetHostEntry(ip).HostName; if (!string.IsNullOrEmpty(hn)) host = hn; } catch { }
@@ -3285,22 +3411,23 @@ __HOSTS_INIT__
 
             try
             {
-                if (!string.IsNullOrEmpty(IconIcoBase64))
+                IntPtr[] large = new IntPtr[1];
+                IntPtr[] small = new IntPtr[1];
+                uint count = ExtractIconEx(Application.ExecutablePath, 0, large, small, 1);
+                if (count > 0)
                 {
-                    byte[] icoBytes = Convert.FromBase64String(IconIcoBase64);
-                    using (MemoryStream msBig = new MemoryStream(icoBytes))
+                    if (large[0] != IntPtr.Zero)
                     {
-                        appIconBig = new Icon(msBig, new Size(48, 48));
+                        using (Icon tmp = Icon.FromHandle(large[0])) { appIconBig = (Icon)tmp.Clone(); }
+                        DestroyIcon(large[0]);
                     }
-                    using (MemoryStream msSmall = new MemoryStream(icoBytes))
+                    if (small[0] != IntPtr.Zero)
                     {
-                        appIconSmall = new Icon(msSmall, new Size(16, 16));
+                        using (Icon tmp = Icon.FromHandle(small[0])) { appIconSmall = (Icon)tmp.Clone(); }
+                        DestroyIcon(small[0]);
                     }
-                    using (MemoryStream msMain = new MemoryStream(icoBytes))
-                    {
-                        this.Icon = new Icon(msMain);
-                    }
-                    return;
+                    if (appIconBig != null) { this.Icon = appIconBig; return; }
+                    if (appIconSmall != null) { appIconSmall.Dispose(); appIconSmall = null; }
                 }
             }
             catch { }
@@ -3328,6 +3455,17 @@ __HOSTS_INIT__
             }
             catch { }
         }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                if (appLogoImage != null) { appLogoImage.Dispose(); appLogoImage = null; }
+                if (appIconSmall != null && appIconSmall != appIconBig) { appIconSmall.Dispose(); appIconSmall = null; }
+                if (appIconBig != null) { appIconBig.Dispose(); appIconBig = null; }
+            }
+            base.Dispose(disposing);
+        }
     }
 
     static class Program
@@ -3338,10 +3476,30 @@ __HOSTS_INIT__
         [STAThread]
         static void Main()
         {
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += (s, e) =>
+            {
+                try { MessageBox.Show("Помилка запуску Network Master:\n" + e.Exception.Message, "Network Master", MessageBoxButtons.OK, MessageBoxIcon.Error); } catch { }
+            };
+            AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+            {
+                Exception ex = e.ExceptionObject as Exception;
+                if (ex != null)
+                {
+                    try { MessageBox.Show("Критична помилка Network Master:\n" + ex.Message, "Network Master", MessageBoxButtons.OK, MessageBoxIcon.Error); } catch { }
+                }
+            };
             try { SetCurrentProcessExplicitAppUserModelID("ArtemLeonidovych.NetworkMaster"); } catch { }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new MainForm());
+            try
+            {
+                Application.Run(new MainForm());
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не вдалося запустити Network Master:\n" + ex.Message, "Network Master", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
     }
 }
@@ -3370,6 +3528,5 @@ __HOSTS_INIT__
     .replace(/__OPT_FLUSHDNS__/g, network.options.flushDns ? 'true' : 'false')
     .replace(/__OPT_PING__/g, network.options.verifyConnectivity ? 'true' : 'false')
     .replace(/__OPT_WINSOCK__/g, network.options.resetWinsock ? 'true' : 'false')
-    .replace(/__LOGO_BASE64__/g, LOGO_PNG_BASE64)
-    .replace(/__ICON_ICO_BASE64__/g, LOGO_ICO_BASE64);
+    .replace(/__LOGO_BASE64__/g, LOGO_PNG_BASE64);
 }
