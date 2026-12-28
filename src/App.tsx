@@ -568,7 +568,13 @@ export default function App() {
           )}
 
           {section === 'topology' && (
-            <TopologyView lang={lang} network={network} printers={printers} targetOS={targetOS} />
+            <TopologyView
+              lang={lang}
+              network={network}
+              printers={printers}
+              targetOS={targetOS}
+              lanDevices={lanDevices}
+            />
           )}
 
           {section === 'guide' && <GuideView lang={lang} targetOS={targetOS} />}

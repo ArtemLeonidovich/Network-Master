@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Check, Copy, Terminal } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Activity, Check, Copy, Loader2, Radar, Terminal, Wifi } from 'lucide-react';
 import { Lang, UI_TEXT } from '../i18n';
 import { NetworkConfig, NetworkPrinter, TargetOS } from '../types';
 import {
@@ -7,22 +7,79 @@ import {
   calculateSubnet,
   checkPrinterSubnetWarning,
   cidrToMask,
+  isValidIPv4,
 } from '../utils/network';
 import { getQuickCommands } from '../utils/scriptGenerators';
 import { PROTOCOL_DEFAULTS } from '../utils/presets';
+import {
+  LanDevice,
+  PingProbeResult,
+  estimateDistanceFromLatency,
+  probeDeviceHttp,
+} from '../utils/networkTools';
 
 interface TopologyViewProps {
   lang: Lang;
   network: NetworkConfig;
   printers: NetworkPrinter[];
   targetOS: TargetOS;
+  lanDevices?: LanDevice[];
 }
 
-export function TopologyView({ lang, network, printers, targetOS }: TopologyViewProps) {
+interface TopologyNode {
+  id: string;
+  kind: 'router' | 'pc' | 'printer' | 'device';
+  label: string;
+  ip: string;
+  sub: string;
+  extra: string;
+  mismatch: boolean;
+  initialLatencyMs?: number;
+}
+
+function buildPingCommand(ip: string, os: TargetOS): string {
+  const clean = ip.trim().replace(/[^a-zA-Z0-9._-]/g, '');
+  return os === 'windows' ? `ping -n 4 ${clean}` : `ping -c 4 ${clean}`;
+}
+
+export function TopologyView({
+  lang,
+  network,
+  printers,
+  targetOS,
+  lanDevices = [],
+}: TopologyViewProps) {
   const t = UI_TEXT[lang];
+  const isUk = lang === 'uk';
   const [calcIp, setCalcIp] = useState(network.ipAddress || '');
   const [calcMask, setCalcMask] = useState(network.subnetMask || '');
-  const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [manualPingIp, setManualPingIp] = useState('');
+  const [pingResults, setPingResults] = useState<Record<string, PingProbeResult>>({});
+  const [pingingIps, setPingingIps] = useState<Record<string, boolean>>({});
+  const [pingingAll, setPingingAll] = useState(false);
+  const [customTargets, setCustomTargets] = useState<string[]>([]);
+
+  // Seed RTT from already-scanned LAN devices (without overriding live ping results)
+  useEffect(() => {
+    if (!lanDevices.length) return;
+    setPingResults((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const dev of lanDevices) {
+        if (dev.ip && dev.latencyMs > 0 && !next[dev.ip]) {
+          next[dev.ip] = {
+            ip: dev.ip,
+            reachable: true,
+            latencyMs: dev.latencyMs,
+            checkedAt: Date.now(),
+          };
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [lanDevices]);
 
   const subnet = useMemo(() => calculateSubnet(calcIp, calcMask), [calcIp, calcMask]);
   const activePrinters = printers.filter((p) => p.enabled);
@@ -31,138 +88,704 @@ export function TopologyView({ lang, network, printers, targetOS }: TopologyView
     [targetOS, network, activePrinters, printers]
   );
 
-  const copyCommand = async (cmd: string) => {
+  const copyText = async (text: string, key: string) => {
     try {
-      await navigator.clipboard.writeText(cmd);
+      await navigator.clipboard.writeText(text);
     } catch {
       const textarea = document.createElement('textarea');
-      textarea.value = cmd;
+      textarea.value = text;
       document.body.appendChild(textarea);
       textarea.select();
       document.execCommand('copy');
       document.body.removeChild(textarea);
     }
-    setCopiedCmd(cmd);
-    setTimeout(() => setCopiedCmd(null), 1500);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1500);
   };
 
-  const nodes = useMemo(() => {
-    return [
-      {
+  const allNodes = useMemo<TopologyNode[]>(() => {
+    const list: TopologyNode[] = [];
+    const seen = new Set<string>();
+
+    const gw = network.gateway.trim();
+    if (gw) {
+      seen.add(gw);
+      list.push({
+        id: `gw-${gw}`,
+        kind: 'router',
+        label: t.routerGateway,
+        ip: gw,
+        sub: gw,
+        extra: isUk ? 'Базова точка' : 'Reference',
+        mismatch: false,
+      });
+    }
+
+    const myIp = network.ipAddress.trim();
+    if (!seen.has(myIp || '__ws__')) {
+      if (myIp) seen.add(myIp);
+      list.push({
         id: 'pc',
-        kind: 'pc' as const,
-        label: network.adapterName || t.adapter,
-        sub: network.ipMode === 'dhcp' ? t.dhcpAutomatic : network.ipAddress || '—',
+        kind: 'pc',
+        label: network.adapterName || (isUk ? 'Робоча станція' : 'Workstation'),
+        ip: myIp,
+        sub: network.ipMode === 'dhcp' ? myIp || t.dhcpAutomatic : myIp || '—',
         extra: network.workgroup ? `${t.groupPrefix}: ${network.workgroup}` : t.workstation,
         mismatch: false,
-      },
-      ...activePrinters.slice(0, 6).map((p) => ({
-        id: p.id,
-        kind: 'printer' as const,
-        label: p.name.length > 18 ? p.name.slice(0, 17) + '…' : p.name,
-        sub: p.host,
-        extra: `${PROTOCOL_DEFAULTS[p.protocol].shortLabel}${p.isDefault ? (lang === 'uk' ? ' · осн.' : ' · def.') : ''}`,
-        mismatch: Boolean(checkPrinterSubnetWarning(p, network)),
-      })),
-    ];
-  }, [network, activePrinters, t, lang]);
+      });
+    }
 
+    for (const p of activePrinters) {
+      const host = p.host.trim();
+      if (!host || seen.has(host)) continue;
+      seen.add(host);
+      list.push({
+        id: p.id,
+        kind: 'printer',
+        label: p.name.length > 18 ? p.name.slice(0, 17) + '…' : p.name,
+        ip: host,
+        sub: `${host}:${p.port}`,
+        extra: `${PROTOCOL_DEFAULTS[p.protocol].shortLabel}${p.isDefault ? (isUk ? ' · осн.' : ' · def.') : ''}`,
+        mismatch: Boolean(checkPrinterSubnetWarning(p, network)),
+      });
+    }
+
+    for (const d of lanDevices) {
+      const ip = d.ip.trim();
+      if (!ip || seen.has(ip)) continue;
+      seen.add(ip);
+      const isPrinter = d.type === 'printer';
+      list.push({
+        id: `dev-${ip}`,
+        kind: isPrinter ? 'printer' : 'device',
+        label: d.hostname && d.hostname !== ip ? d.hostname : ip,
+        ip,
+        sub: ip,
+        extra:
+          d.type === 'printer'
+            ? isUk
+              ? 'Принтер'
+              : 'Printer'
+            : d.type === 'pc'
+              ? isUk
+                ? 'ПК / SMB'
+                : 'PC / SMB'
+              : d.type === 'web'
+                ? 'Web'
+                : d.type === 'ssh'
+                  ? 'SSH'
+                  : isUk
+                    ? 'Пристрій LAN'
+                    : 'LAN device',
+        mismatch:
+          network.ipMode === 'static' &&
+          isValidIPv4(ip) &&
+          isValidIPv4(network.ipAddress) &&
+          Boolean(
+            checkPrinterSubnetWarning(
+              {
+                id: ip,
+                name: d.hostname || ip,
+                location: '',
+                host: ip,
+                protocol: 'raw',
+                port: 9100,
+                queueName: '',
+                driver: '',
+                isDefault: false,
+                testPage: false,
+                checkReachability: false,
+                enabled: true,
+              },
+              network
+            )
+          ),
+        initialLatencyMs: d.latencyMs > 0 ? d.latencyMs : undefined,
+      });
+    }
+
+    for (const ip of customTargets) {
+      if (!ip || seen.has(ip)) continue;
+      seen.add(ip);
+      list.push({
+        id: `custom-${ip}`,
+        kind: 'device',
+        label: ip,
+        ip,
+        sub: ip,
+        extra: isUk ? 'Перевірка Ping' : 'Ping target',
+        mismatch: false,
+      });
+    }
+
+    return list;
+  }, [network, activePrinters, lanDevices, customTargets, t, isUk]);
+
+  const endpointNodes = useMemo(
+    () => allNodes.filter((n) => n.kind !== 'router'),
+    [allNodes]
+  );
+
+  const pingDevice = async (ip: string) => {
+    const clean = ip.trim();
+    if (!clean || pingingIps[clean]) return;
+    setPingingIps((prev) => ({ ...prev, [clean]: true }));
+    const res = await probeDeviceHttp(clean, 1800);
+    setPingResults((prev) => ({ ...prev, [clean]: res }));
+    setPingingIps((prev) => {
+      const next = { ...prev };
+      delete next[clean];
+      return next;
+    });
+  };
+
+  const pingAllDevices = async () => {
+    const targets = allNodes
+      .map((n) => n.ip)
+      .filter((ip, idx, arr) => Boolean(ip) && arr.indexOf(ip) === idx);
+    if (!targets.length || pingingAll) return;
+    setPingingAll(true);
+    const busyMap: Record<string, boolean> = {};
+    for (const ip of targets) busyMap[ip] = true;
+    setPingingIps((prev) => ({ ...prev, ...busyMap }));
+
+    await Promise.all(
+      targets.map(async (ip) => {
+        const res = await probeDeviceHttp(ip, 1800);
+        setPingResults((prev) => ({ ...prev, [ip]: res }));
+        setPingingIps((prev) => {
+          const next = { ...prev };
+          delete next[ip];
+          return next;
+        });
+      })
+    );
+    setPingingAll(false);
+  };
+
+  const handleManualPing = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = manualPingIp.trim();
+    if (!clean) return;
+    if (!customTargets.includes(clean) && !allNodes.some((n) => n.ip === clean)) {
+      setCustomTargets((prev) => [...prev, clean]);
+    }
+    await pingDevice(clean);
+  };
+
+  const getLatencyForNode = (node: TopologyNode): PingProbeResult | null => {
+    if (!node.ip) return null;
+    if (pingResults[node.ip]) return pingResults[node.ip];
+    if (node.initialLatencyMs && node.initialLatencyMs > 0) {
+      return {
+        ip: node.ip,
+        reachable: true,
+        latencyMs: node.initialLatencyMs,
+        checkedAt: 0,
+      };
+    }
+    return null;
+  };
+
+  const shownSvgEndpoints = endpointNodes.slice(0, 6);
   const svgWidth = 880;
-  const colCount = Math.max(nodes.length, 1);
+  const colCount = Math.max(shownSvgEndpoints.length, 1);
   const spacing = svgWidth / (colCount + 1);
-  const nodeWidth = Math.min(184, Math.max(124, spacing - 16));
+  const nodeWidth = Math.min(186, Math.max(126, spacing - 14));
+  const pingableCount = allNodes.filter((n) => Boolean(n.ip)).length;
+  const gwResult = network.gateway ? pingResults[network.gateway.trim()] : undefined;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 overflow-hidden">
-        <div className="px-6 py-5 border-b border-[#C5D2DF] dark:border-[#3A5A75]/70 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+        <div className="px-6 py-5 border-b border-[#C5D2DF] dark:border-[#3A5A75]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-[#171A21] dark:text-white">{t.topologyTitle}</h2>
             <p className="mt-0.5 text-xs text-[#5B6E7F] dark:text-[#8F98A0]">
-              {t.topologyHint} ({activePrinters.length})
+              {isUk
+                ? `Натисніть на пристрій для перевірки Ping · приблизна відстань (≈) оцінюється за затримкою RTT (${shownSvgEndpoints.length})`
+                : `Click any device to ping · approximate distance (≈) estimated from RTT latency (${shownSvgEndpoints.length})`}
             </p>
           </div>
-          {network.ipMode === 'static' && (
-            <span className="text-xs font-mono tabular-nums text-[#5B6E7F] dark:text-[#8F98A0]">
-              {t.maskLabel}: {network.subnetMask}
-            </span>
-          )}
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {network.ipMode === 'static' && network.subnetMask && (
+              <span className="text-xs font-mono tabular-nums text-[#5B6E7F] dark:text-[#8F98A0]">
+                {t.maskLabel}: {network.subnetMask}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={pingAllDevices}
+              disabled={pingingAll || pingableCount === 0}
+              className="steam-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md disabled:opacity-50 whitespace-nowrap"
+            >
+              {pingingAll ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Activity className="w-3.5 h-3.5" />
+              )}
+              {isUk ? 'Пінг усіх' : 'Ping all'}
+            </button>
+          </div>
         </div>
 
         <div className="p-6 overflow-x-auto">
-          <svg viewBox={`0 0 ${svgWidth} 300`} className="w-full min-w-[680px] h-auto" role="img" aria-label={t.topologyTitle}>
-            <line x1={svgWidth / 2} y1={76} x2={svgWidth / 2} y2={122} className="stroke-slate-300 dark:stroke-[#3A5A75]" strokeWidth="2" />
-            <rect x={svgWidth / 2 - 115} y={16} width={230} height={60} rx={10} className="fill-slate-50 dark:fill-[#171A21] stroke-slate-300 dark:stroke-[#3A5A75]" strokeWidth="1.5" />
-            <text x={svgWidth / 2} y={39} textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[12px] font-semibold">
-              {t.routerGateway}
-            </text>
-            <text x={svgWidth / 2} y={59} textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[11px]" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
-              {network.ipMode === 'dhcp' ? t.dhcpServer : network.gateway || t.noGateway}
-            </text>
+          <svg
+            viewBox={`0 0 ${svgWidth} 330`}
+            className="w-full min-w-[680px] h-auto"
+            role="img"
+            aria-label={t.topologyTitle}
+          >
+            <line
+              x1={svgWidth / 2}
+              y1={82}
+              x2={svgWidth / 2}
+              y2={122}
+              className="stroke-slate-300 dark:stroke-[#3A5A75]"
+              strokeWidth="2"
+            />
+
+            {/* Router / Gateway box */}
+            <g
+              className={network.gateway ? 'cursor-pointer' : ''}
+              onClick={() => network.gateway && void pingDevice(network.gateway)}
+            >
+              <rect
+                x={svgWidth / 2 - 122}
+                y={14}
+                width={244}
+                height={68}
+                rx={10}
+                className={
+                  gwResult?.reachable
+                    ? 'fill-emerald-50/80 dark:fill-[#171A21] stroke-emerald-500'
+                    : gwResult && !gwResult.reachable
+                      ? 'fill-amber-50/80 dark:fill-[#171A21] stroke-amber-500'
+                      : 'fill-slate-50 dark:fill-[#171A21] stroke-slate-300 dark:stroke-[#66C0F4]/60'
+                }
+                strokeWidth="1.5"
+              />
+              <text
+                x={svgWidth / 2}
+                y={36}
+                textAnchor="middle"
+                className="fill-slate-900 dark:fill-slate-100 text-[12px] font-semibold"
+              >
+                {t.routerGateway}
+              </text>
+              <text
+                x={svgWidth / 2}
+                y={54}
+                textAnchor="middle"
+                className="fill-slate-500 dark:fill-slate-300 text-[11px]"
+                style={{ fontFamily: 'JetBrains Mono, monospace' }}
+              >
+                {network.gateway || (network.ipMode === 'dhcp' ? t.dhcpServer : t.noGateway)}
+              </text>
+              <text
+                x={svgWidth / 2}
+                y={71}
+                textAnchor="middle"
+                className={
+                  gwResult?.reachable
+                    ? 'fill-emerald-700 dark:fill-emerald-400 text-[10px] font-medium'
+                    : 'fill-slate-500 dark:fill-[#66C0F4] text-[10px]'
+                }
+              >
+                {network.gateway && pingingIps[network.gateway]
+                  ? 'Ping…'
+                  : gwResult?.reachable && gwResult.latencyMs !== null
+                    ? `${isUk ? '0 м (база)' : '0 m (base)'} · ${gwResult.latencyMs} ms`
+                    : gwResult && !gwResult.reachable
+                      ? `${isUk ? '0 м (база) · таймаут' : '0 m (base) · timeout'}`
+                      : isUk
+                        ? '0 м (базова точка)'
+                        : '0 m (reference)'}
+              </text>
+            </g>
 
             {(network.dnsPrimary || network.dnsSecondary) && (
               <>
-                <line x1={svgWidth / 2 + 115} y1={46} x2={svgWidth / 2 + 185} y2={46} className="stroke-slate-300 dark:stroke-[#3A5A75]" strokeWidth="1.5" strokeDasharray="4 4" />
-                <rect x={svgWidth / 2 + 185} y={22} width={180} height={48} rx={8} className="fill-white dark:fill-[#171A21]/60 stroke-slate-200 dark:stroke-slate-800" strokeWidth="1" />
-                <text x={svgWidth / 2 + 275} y={42} textAnchor="middle" className="fill-slate-600 dark:fill-slate-300 text-[10px] font-medium">
+                <line
+                  x1={svgWidth / 2 + 122}
+                  y1={48}
+                  x2={svgWidth / 2 + 185}
+                  y2={48}
+                  className="stroke-slate-300 dark:stroke-[#3A5A75]"
+                  strokeWidth="1.5"
+                  strokeDasharray="4 4"
+                />
+                <rect
+                  x={svgWidth / 2 + 185}
+                  y={24}
+                  width={185}
+                  height={48}
+                  rx={8}
+                  className="fill-white dark:fill-[#171A21]/60 stroke-slate-200 dark:stroke-slate-700"
+                  strokeWidth="1"
+                />
+                <text
+                  x={svgWidth / 2 + 277}
+                  y={44}
+                  textAnchor="middle"
+                  className="fill-slate-600 dark:fill-slate-300 text-[10px] font-medium"
+                >
                   {t.dnsLabel}
                 </text>
-                <text x={svgWidth / 2 + 275} y={58} textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10.5px]" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                <text
+                  x={svgWidth / 2 + 277}
+                  y={60}
+                  textAnchor="middle"
+                  className="fill-slate-500 dark:fill-slate-400 text-[10.5px]"
+                  style={{ fontFamily: 'JetBrains Mono, monospace' }}
+                >
                   {[network.dnsPrimary, network.dnsSecondary].filter(Boolean).join(' · ')}
                 </text>
               </>
             )}
 
-            <rect x={110} y={122} width={svgWidth - 220} height={34} rx={8} className="fill-slate-100 dark:fill-[#2A475E] stroke-slate-300 dark:stroke-[#3A5A75]" strokeWidth="1.5" />
-            <text x={svgWidth / 2} y={143} textAnchor="middle" className="fill-slate-700 dark:fill-slate-300 text-[11px] font-medium" style={{ fontFamily: 'JetBrains Mono, monospace' }}>
-              {t.lanSwitch} · {network.ipMode === 'static' ? `${subnet?.networkAddress || network.ipAddress}` : t.autoDhcpSubnet}
+            <rect
+              x={110}
+              y={122}
+              width={svgWidth - 220}
+              height={34}
+              rx={8}
+              className="fill-slate-100 dark:fill-[#2A475E] stroke-slate-300 dark:stroke-[#3A5A75]"
+              strokeWidth="1.5"
+            />
+            <text
+              x={svgWidth / 2}
+              y={143}
+              textAnchor="middle"
+              className="fill-slate-700 dark:fill-slate-200 text-[11px] font-medium"
+              style={{ fontFamily: 'JetBrains Mono, monospace' }}
+            >
+              {t.lanSwitch} ·{' '}
+              {subnet
+                ? `${subnet.networkAddress}/${subnet.cidr}`
+                : network.ipAddress || t.autoDhcpSubnet}
             </text>
 
-            {nodes.map((node, i) => {
+            {shownSvgEndpoints.map((node, i) => {
               const cx = spacing * (i + 1);
+              const res = getLatencyForNode(node);
+              const isBusy = Boolean(node.ip && pingingIps[node.ip]);
+              const dist = estimateDistanceFromLatency(
+                res?.reachable ? res.latencyMs : null,
+                false,
+                lang
+              );
+              const distBadge = isBusy
+                ? 'Ping…'
+                : res?.reachable && res.latencyMs !== null
+                  ? `${dist.label} · ${res.latencyMs} ms`
+                  : res && !res.reachable
+                    ? isUk
+                      ? 'Таймаут'
+                      : 'Timeout'
+                    : isUk
+                      ? '≈ — м'
+                      : '≈ — m';
+              const strokeCls = node.mismatch
+                ? 'stroke-amber-500'
+                : res?.reachable
+                  ? 'stroke-emerald-500'
+                  : res && !res.reachable
+                    ? 'stroke-rose-500'
+                    : node.kind === 'pc'
+                      ? 'stroke-blue-600 dark:stroke-[#66C0F4]'
+                      : 'stroke-slate-300 dark:stroke-[#3A5A75]';
+              const boxCls = node.mismatch
+                ? 'fill-amber-50 dark:fill-amber-950/30 stroke-amber-500'
+                : res?.reachable
+                  ? 'fill-emerald-50/70 dark:fill-[#171A21] stroke-emerald-500'
+                  : res && !res.reachable
+                    ? 'fill-rose-50/70 dark:fill-[#171A21] stroke-rose-500'
+                    : node.kind === 'pc'
+                      ? 'fill-blue-50/70 dark:fill-[#1A9FFF]/15 stroke-blue-600 dark:stroke-[#66C0F4]'
+                      : 'fill-slate-50 dark:fill-[#171A21] stroke-slate-300 dark:stroke-[#3A5A75]';
+
               return (
-                <g key={node.id}>
-                  <line
-                    x1={cx}
-                    y1={156}
-                    x2={cx}
-                    y2={198}
-                    className={node.mismatch ? 'stroke-amber-500' : node.kind === 'pc' ? 'stroke-blue-600 dark:stroke-[#66C0F4]' : 'stroke-slate-300 dark:stroke-[#3A5A75]'}
-                    strokeWidth="2"
+                <g
+                  key={node.id}
+                  className={node.ip ? 'cursor-pointer' : ''}
+                  onClick={() => node.ip && void pingDevice(node.ip)}
+                >
+                  <title>
+                    {node.label} ({node.ip || node.sub}) —{' '}
+                    {res?.reachable && res.latencyMs !== null
+                      ? `${dist.label}, ${res.latencyMs} ms`
+                      : res && !res.reachable
+                        ? isUk
+                          ? 'Немає відповіді'
+                          : 'No response'
+                        : isUk
+                          ? 'Натисніть для Ping'
+                          : 'Click to ping'}
+                  </title>
+                  <line x1={cx} y1={156} x2={cx} y2={208} className={strokeCls} strokeWidth="2" />
+
+                  {/* Distance badge on the line from router/switch */}
+                  <rect
+                    x={cx - Math.min(62, nodeWidth / 2 - 4)}
+                    y={170}
+                    width={Math.min(124, nodeWidth - 8)}
+                    height={21}
+                    rx={6}
+                    className="fill-white dark:fill-[#101822] stroke-slate-300 dark:stroke-[#3A5A75]"
+                    strokeWidth="1"
                   />
+                  <text
+                    x={cx}
+                    y={184}
+                    textAnchor="middle"
+                    className={
+                      res?.reachable
+                        ? 'fill-emerald-700 dark:fill-emerald-400 text-[9.5px] font-semibold'
+                        : res && !res.reachable
+                          ? 'fill-rose-600 dark:fill-rose-400 text-[9.5px] font-medium'
+                          : 'fill-slate-500 dark:fill-slate-400 text-[9.5px]'
+                    }
+                    style={{ fontFamily: 'JetBrains Mono, monospace' }}
+                  >
+                    {distBadge}
+                  </text>
+
                   <rect
                     x={cx - nodeWidth / 2}
-                    y={198}
+                    y={208}
                     width={nodeWidth}
-                    height={80}
+                    height={92}
                     rx={10}
-                    className={
-                      node.mismatch
-                        ? 'fill-amber-50 dark:fill-amber-950/30 stroke-amber-500'
-                        : node.kind === 'pc'
-                          ? 'fill-blue-50/70 dark:fill-[#1A9FFF]/15 stroke-blue-600 dark:stroke-[#66C0F4]'
-                          : 'fill-slate-50 dark:fill-[#171A21] stroke-slate-300 dark:stroke-[#3A5A75]'
-                    }
+                    className={boxCls}
                     strokeWidth="1.5"
                   />
-                  <text x={cx} y={222} textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">
-                    {node.label}
+                  <text
+                    x={cx}
+                    y={233}
+                    textAnchor="middle"
+                    className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold"
+                  >
+                    {node.label.length > 18 ? node.label.slice(0, 17) + '…' : node.label}
                   </text>
-                  <text x={cx} y={242} textAnchor="middle" className={node.kind === 'pc' ? 'fill-blue-700 dark:fill-[#66C0F4] text-[10.5px]' : 'fill-slate-600 dark:fill-slate-300 text-[10.5px]'} style={{ fontFamily: 'JetBrains Mono, monospace' }}>
+                  <text
+                    x={cx}
+                    y={252}
+                    textAnchor="middle"
+                    className={
+                      node.kind === 'pc'
+                        ? 'fill-blue-700 dark:fill-[#66C0F4] text-[10.5px]'
+                        : 'fill-slate-600 dark:fill-slate-300 text-[10.5px]'
+                    }
+                    style={{ fontFamily: 'JetBrains Mono, monospace' }}
+                  >
                     {node.sub}
                   </text>
-                  <text x={cx} y={261} textAnchor="middle" className={node.mismatch ? 'fill-amber-700 dark:fill-amber-400 text-[10px] font-medium' : 'fill-slate-500 dark:fill-slate-400 text-[10px]'}>
+                  <text
+                    x={cx}
+                    y={271}
+                    textAnchor="middle"
+                    className={
+                      node.mismatch
+                        ? 'fill-amber-700 dark:fill-amber-400 text-[10px] font-medium'
+                        : 'fill-slate-500 dark:fill-slate-400 text-[10px]'
+                    }
+                  >
                     {node.mismatch ? t.outOfSubnet : node.extra}
+                  </text>
+                  <text
+                    x={cx}
+                    y={289}
+                    textAnchor="middle"
+                    className="fill-sky-700 dark:fill-[#66C0F4] text-[9.5px] font-medium"
+                  >
+                    {node.ip
+                      ? isBusy
+                        ? isUk
+                          ? 'Перевірка…'
+                          : 'Pinging…'
+                        : isUk
+                          ? 'Клік — Ping'
+                          : 'Click to ping'
+                      : isUk
+                        ? 'IP не вказано'
+                        : 'No IP set'}
                   </text>
                 </g>
               );
             })}
           </svg>
 
-          {activePrinters.length > 6 && (
-            <p className="mt-3 text-xs text-[#5B6E7F] dark:text-[#8F98A0] text-center">
-              {t.firstShownPrinters(activePrinters.length)}
+          {endpointNodes.length > 6 && (
+            <p className="mt-2 text-xs text-[#5B6E7F] dark:text-[#8F98A0] text-center">
+              {isUk
+                ? `На схемі показано перші 6 із ${endpointNodes.length} пристроїв — повний список із Ping і відстанню наведено нижче.`
+                : `Showing first 6 of ${endpointNodes.length} devices on the diagram — see the full Ping & distance table below.`}
             </p>
+          )}
+        </div>
+      </section>
+
+      {/* Distance from router & Ping table */}
+      <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#C5D2DF] dark:border-[#3A5A75]/70 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <Wifi className="w-4 h-4 text-[#1A75B8] dark:text-[#66C0F4] shrink-0 mt-0.5" />
+            <div>
+              <h2 className="text-base font-semibold text-[#171A21] dark:text-white">
+                {isUk ? 'Відстань від роутера та Ping пристроїв' : 'Distance from router & Device Ping'}
+              </h2>
+              <p className="mt-0.5 text-xs text-[#5B6E7F] dark:text-[#8F98A0]">
+                {isUk
+                  ? 'Відстань приблизна (≈), оцінюється за часом відгуку (RTT). У браузері використовується HTTP-таймінг; точний ICMP Ping та оцінка Wi-Fi сигналу працюють у десктопному NetworkMaster.exe.'
+                  : 'Distance is approximate (≈), estimated from round-trip latency (RTT). The browser uses HTTP timing; exact ICMP Ping and Wi-Fi signal estimates run natively in NetworkMaster.exe.'}
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleManualPing} className="flex items-center gap-2 shrink-0">
+            <input
+              type="text"
+              value={manualPingIp}
+              onChange={(e) => setManualPingIp(e.target.value)}
+              placeholder={isUk ? 'IP для Ping' : 'IP to ping'}
+              aria-label={isUk ? 'IP-адреса для Ping' : 'IP address to ping'}
+              className="w-40 px-3 py-1.5 text-xs font-mono rounded-md bg-[#F4F7FA] dark:bg-[#101822] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white focus:outline-none focus:border-[#66C0F4]"
+            />
+            <button
+              type="submit"
+              disabled={!manualPingIp.trim() || Boolean(pingingIps[manualPingIp.trim()])}
+              className="steam-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md disabled:opacity-50 whitespace-nowrap"
+            >
+              <Radar className="w-3.5 h-3.5" />
+              Ping
+            </button>
+          </form>
+        </div>
+
+        <div className="overflow-x-auto">
+          {allNodes.length === 0 ? (
+            <div className="px-6 py-8 text-center text-xs text-[#5B6E7F] dark:text-[#8F98A0]">
+              {isUk
+                ? 'Немає підключених або доданих пристроїв. Виконайте автовиявлення мережі, додайте принтер або введіть IP-адресу для Ping вище.'
+                : 'No connected or added devices yet. Auto-detect your network, add a printer, or enter an IP above to ping.'}
+            </div>
+          ) : (
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[#D8E2EC] dark:border-[#3A5A75]/60 text-[#5B6E7F] dark:text-[#8F98A0] bg-[#F4F7FA]/70 dark:bg-[#101822]/40">
+                  <th className="px-6 py-2.5 font-medium">{isUk ? 'Пристрій' : 'Device'}</th>
+                  <th className="px-4 py-2.5 font-medium">IP</th>
+                  <th className="px-4 py-2.5 font-medium">{isUk ? 'Затримка (RTT)' : 'Latency (RTT)'}</th>
+                  <th className="px-4 py-2.5 font-medium">
+                    {isUk ? '≈ Відстань від роутера' : '≈ Distance from router'}
+                  </th>
+                  <th className="px-4 py-2.5 font-medium">{isUk ? 'Статус' : 'Status'}</th>
+                  <th className="px-6 py-2.5 font-medium text-right">{isUk ? 'Дії' : 'Actions'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#D8E2EC] dark:divide-[#3A5A75]/40">
+                {allNodes.map((node) => {
+                  const res = getLatencyForNode(node);
+                  const isBusy = Boolean(node.ip && pingingIps[node.ip]);
+                  const dist = estimateDistanceFromLatency(
+                    res?.reachable ? res.latencyMs : null,
+                    node.kind === 'router',
+                    lang
+                  );
+                  const pingCmd = node.ip ? buildPingCommand(node.ip, targetOS) : '';
+                  const copyKey = `ping-${node.id}`;
+                  return (
+                    <tr
+                      key={node.id}
+                      className="hover:bg-[#F4F7FA]/60 dark:hover:bg-[#171A21]/40 transition-colors"
+                    >
+                      <td className="px-6 py-3 font-medium text-[#171A21] dark:text-white">
+                        <div>{node.label}</div>
+                        <div className="text-[11px] font-normal text-[#5B6E7F] dark:text-[#8F98A0]">
+                          {node.extra}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 font-mono tabular-nums text-[#354656] dark:text-[#C7D5E0]">
+                        {node.ip || '—'}
+                      </td>
+                      <td className="px-4 py-3 font-mono tabular-nums text-[#171A21] dark:text-white">
+                        {isBusy
+                          ? '…'
+                          : res?.reachable && res.latencyMs !== null
+                            ? `${res.latencyMs} ms`
+                            : '—'}
+                      </td>
+                      <td className="px-4 py-3 font-mono tabular-nums">
+                        <span
+                          className={
+                            dist.tier === 'base'
+                              ? 'text-[#1A75B8] dark:text-[#66C0F4] font-semibold'
+                              : dist.tier === 'near'
+                                ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                                : dist.tier === 'mid'
+                                  ? 'text-amber-700 dark:text-amber-400 font-semibold'
+                                  : dist.tier === 'far'
+                                    ? 'text-rose-700 dark:text-rose-400 font-semibold'
+                                    : 'text-[#5B6E7F] dark:text-[#8F98A0]'
+                          }
+                        >
+                          {dist.label}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        {isBusy ? (
+                          <span className="inline-flex items-center gap-1 text-[#1A75B8] dark:text-[#66C0F4]">
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                            {isUk ? 'Перевірка…' : 'Pinging…'}
+                          </span>
+                        ) : res?.reachable ? (
+                          <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                            {isUk ? 'Відповідає' : 'Reachable'}
+                          </span>
+                        ) : res && !res.reachable ? (
+                          <span className="text-rose-700 dark:text-rose-400 font-medium">
+                            {isUk ? 'Таймаут' : 'Timeout'}
+                          </span>
+                        ) : (
+                          <span className="text-[#5B6E7F] dark:text-[#8F98A0]">
+                            {isUk ? 'Не перевірено' : 'Not tested'}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-6 py-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={!node.ip || isBusy}
+                            onClick={() => node.ip && void pingDevice(node.ip)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md border border-[#C5D2DF] dark:border-[#3A5A75] text-[#171A21] dark:text-[#C7D5E0] hover:border-[#1A9FFF] hover:text-[#1A75B8] dark:hover:text-[#66C0F4] disabled:opacity-40 transition-colors"
+                          >
+                            <Activity className="w-3 h-3" />
+                            Ping
+                          </button>
+                          {pingCmd && (
+                            <button
+                              type="button"
+                              onClick={() => void copyText(pingCmd, copyKey)}
+                              title={pingCmd}
+                              aria-label={pingCmd}
+                              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0] hover:bg-[#F4F7FA] dark:hover:bg-slate-800 transition-colors"
+                            >
+                              {copiedKey === copyKey ? (
+                                <Check className="w-3 h-3 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3 h-3" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           )}
         </div>
       </section>
@@ -189,7 +812,9 @@ export function TopologyView({ lang, network, printers, targetOS }: TopologyView
           <div className="p-6 space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-[#354656] dark:text-[#C7D5E0] mb-1.5">{t.ipAddress}</label>
+                <label className="block text-xs font-medium text-[#354656] dark:text-[#C7D5E0] mb-1.5">
+                  {t.ipAddress}
+                </label>
                 <input
                   type="text"
                   value={calcIp}
@@ -198,7 +823,9 @@ export function TopologyView({ lang, network, printers, targetOS }: TopologyView
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#354656] dark:text-[#C7D5E0] mb-1.5">{t.subnetMask}</label>
+                <label className="block text-xs font-medium text-[#354656] dark:text-[#C7D5E0] mb-1.5">
+                  {t.subnetMask}
+                </label>
                 <input
                   type="text"
                   value={calcMask}
@@ -233,8 +860,14 @@ export function TopologyView({ lang, network, printers, targetOS }: TopologyView
                   [t.calcRows.first, subnet.firstUsable],
                   [t.calcRows.last, subnet.lastUsable],
                   [t.calcRows.wildcard, subnet.wildcardMask],
-                  [t.calcRows.usable, subnet.usableHosts.toLocaleString(lang === 'uk' ? 'uk-UA' : 'en-US')],
-                  [t.calcRows.classType, `${t.calcRows.classWord} ${subnet.ipClass} · ${subnet.isPrivate ? t.calcRows.privateNet : t.calcRows.publicNet}`],
+                  [
+                    t.calcRows.usable,
+                    subnet.usableHosts.toLocaleString(lang === 'uk' ? 'uk-UA' : 'en-US'),
+                  ],
+                  [
+                    t.calcRows.classType,
+                    `${t.calcRows.classWord} ${subnet.ipClass} · ${subnet.isPrivate ? t.calcRows.privateNet : t.calcRows.publicNet}`,
+                  ],
                 ].map(([label, value]) => (
                   <div key={label} className="py-2.5 flex items-center justify-between gap-4">
                     <dt className="text-xs text-[#5B6E7F] dark:text-[#8F98A0]">{label}</dt>
@@ -262,7 +895,7 @@ export function TopologyView({ lang, network, printers, targetOS }: TopologyView
 
           <div className="divide-y divide-[#D8E2EC] dark:divide-[#3A5A75]/50">
             {quickCommands.map((item) => {
-              const isCopied = copiedCmd === item.cmd;
+              const isCopied = copiedKey === `cmd-${item.cmd}`;
               return (
                 <div key={item.cmd} className="px-6 py-3.5 flex items-center justify-between gap-4">
                   <div className="min-w-0 flex-1">
@@ -276,7 +909,7 @@ export function TopologyView({ lang, network, printers, targetOS }: TopologyView
                   </div>
                   <button
                     type="button"
-                    onClick={() => copyCommand(item.cmd)}
+                    onClick={() => void copyText(item.cmd, `cmd-${item.cmd}`)}
                     aria-label={item.title}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-md border border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0] hover:bg-[#F4F7FA] dark:hover:bg-slate-800 transition-colors shrink-0 whitespace-nowrap"
                   >

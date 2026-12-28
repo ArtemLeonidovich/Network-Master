@@ -258,11 +258,27 @@ namespace NetworkMasterPortable
         public string Workgroup = "WORKGROUP";
         public List<PrinterEntry> Printers = new List<PrinterEntry>();
         public List<LanDeviceRow> Devices = new List<LanDeviceRow>();
+        public Dictionary<string, int> PingLatency = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        public HashSet<string> PingFailed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        public string WorkstationDistance = "";
 
         public event Action<string> CopyIpRequested;
         public event Action<string> BrowseSharesRequested;
         public event Action<string, string, int> AddPrinterRequested;
         public event Action<string> OpenWebRequested;
+        public event Action<string> PingRequested;
+
+        public static string EstimateDistance(int rttMs, bool isRouter, bool isEn)
+        {
+            if (isRouter) return isEn ? "0 m (base)" : "0 м (база)";
+            if (rttMs < 0) return isEn ? "≈ — m" : "≈ — м";
+            if (rttMs <= 1) return isEn ? "≈ 1–5 m" : "≈ 1–5 м";
+            if (rttMs <= 3) return isEn ? "≈ 5–12 m" : "≈ 5–12 м";
+            if (rttMs <= 8) return isEn ? "≈ 12–22 m" : "≈ 12–22 м";
+            if (rttMs <= 15) return isEn ? "≈ 22–35 m" : "≈ 22–35 м";
+            if (rttMs <= 30) return isEn ? "≈ 35–55 m" : "≈ 35–55 м";
+            return isEn ? "≈ 55+ m" : "≈ 55+ м";
+        }
 
         private class MapItem
         {
@@ -275,6 +291,9 @@ namespace NetworkMasterPortable
             public string WebUrl = "";
             public int PrinterPort = 9100;
             public bool CanAddPrinter = false;
+            public int LatencyMs = -1;
+            public bool PingFail = false;
+            public string DistanceText = "";
         }
 
         private class NodeHit
@@ -289,6 +308,7 @@ namespace NetworkMasterPortable
         private string lastTipText = "";
         private Font cachedTitleFont = new Font("Segoe UI", 8.8f, FontStyle.Bold);
         private Font cachedSubFont = new Font("Consolas", 7.8f);
+        private Font cachedBadgeFont = new Font("Consolas", 7.1f, FontStyle.Bold);
         private StringFormat cachedCenterFmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
 
         public TopologyCanvas()
@@ -308,6 +328,7 @@ namespace NetworkMasterPortable
             {
                 if (cachedTitleFont != null) { cachedTitleFont.Dispose(); cachedTitleFont = null; }
                 if (cachedSubFont != null) { cachedSubFont.Dispose(); cachedSubFont = null; }
+                if (cachedBadgeFont != null) { cachedBadgeFont.Dispose(); cachedBadgeFont = null; }
                 if (cachedCenterFmt != null) { cachedCenterFmt.Dispose(); cachedCenterFmt = null; }
                 if (ctxMenu != null) { ctxMenu.Dispose(); ctxMenu = null; }
                 if (mapTip != null) { mapTip.Dispose(); mapTip = null; }
@@ -326,13 +347,25 @@ namespace NetworkMasterPortable
             if (!Dhcp && !string.IsNullOrEmpty(myIp)) seen.Add(myIp);
 
             // Workstation card always first
+            int wsLat = -1;
+            bool wsFail = false;
+            if (!string.IsNullOrEmpty(myIp))
+            {
+                int tmpWs;
+                if (PingLatency != null && PingLatency.TryGetValue(myIp, out tmpWs)) wsLat = tmpWs;
+                else if (PingFailed != null && PingFailed.Contains(myIp)) wsFail = true;
+            }
+            string wsDist = !string.IsNullOrEmpty(WorkstationDistance) ? WorkstationDistance : EstimateDistance(wsLat, false, IsEn);
             MapItem ws = new MapItem
             {
                 Name = IsEn ? "Workstation" : "Робоча станція",
-                Ip = Dhcp ? "" : myIp,
-                DisplayAddress = Dhcp ? "DHCP" : myIp,
+                Ip = myIp,
+                DisplayAddress = Dhcp ? (string.IsNullOrEmpty(myIp) ? "DHCP" : myIp) : myIp,
                 Subtitle = Adapter + (string.IsNullOrEmpty(Workgroup) ? "" : " · " + Workgroup),
-                Kind = "workstation"
+                Kind = "workstation",
+                LatencyMs = wsLat,
+                PingFail = wsFail,
+                DistanceText = wsDist
             };
             items.Add(ws);
 
@@ -345,6 +378,11 @@ namespace NetworkMasterPortable
                 seen.Add(host);
                 bool outSub = !Dhcp && SubnetCalc.IsValidIPv4(host) && !SubnetCalc.SameSubnet(host, Ip, Mask);
                 string safeHost = Regex.Replace(host, @"[^a-zA-Z0-9._-]", "");
+                int pLat = -1;
+                bool pFail = false;
+                int tmpP;
+                if (PingLatency != null && PingLatency.TryGetValue(safeHost, out tmpP)) pLat = tmpP;
+                else if (PingFailed != null && PingFailed.Contains(safeHost)) pFail = true;
                 items.Add(new MapItem
                 {
                     Name = string.IsNullOrEmpty(p.Name) ? host : p.Name,
@@ -355,7 +393,10 @@ namespace NetworkMasterPortable
                     OutOfSubnet = outSub,
                     WebUrl = string.IsNullOrEmpty(safeHost) ? "" : ("http://" + safeHost + "/"),
                     PrinterPort = p.Port,
-                    CanAddPrinter = false
+                    CanAddPrinter = false,
+                    LatencyMs = pLat,
+                    PingFail = pFail,
+                    DistanceText = EstimateDistance(pLat, false, IsEn)
                 });
             }
 
@@ -377,6 +418,12 @@ namespace NetworkMasterPortable
                 if (d.Ports.Contains("443")) web = "https://" + safeIp + "/";
                 else if (d.Ports.Contains("80")) web = "http://" + safeIp + "/";
 
+                int dLat = d.LatencyMs > 0 ? d.LatencyMs : -1;
+                bool dFail = false;
+                int tmpD;
+                if (PingLatency != null && PingLatency.TryGetValue(safeIp, out tmpD)) dLat = tmpD;
+                else if (PingFailed != null && PingFailed.Contains(safeIp)) { dLat = -1; dFail = true; }
+
                 items.Add(new MapItem
                 {
                     Name = (!string.IsNullOrEmpty(d.Hostname) && d.Hostname != ip) ? d.Hostname : ip,
@@ -387,7 +434,10 @@ namespace NetworkMasterPortable
                     OutOfSubnet = outSub,
                     WebUrl = web,
                     PrinterPort = pPort,
-                    CanAddPrinter = !d.IsPrinter
+                    CanAddPrinter = !d.IsPrinter,
+                    LatencyMs = dLat,
+                    PingFail = dFail,
+                    DistanceText = EstimateDistance(dLat, false, IsEn)
                 });
             }
 
@@ -399,15 +449,22 @@ namespace NetworkMasterPortable
             List<MapItem> items = BuildEndpointItems();
             int rows = (items.Count + 3) / 4;
             if (rows < 1) rows = 1;
-            return 162 + rows * 96 + 18;
+            return 162 + rows * 114 + 18;
         }
 
         private void OnCanvasMouseMove(object sender, MouseEventArgs e)
         {
             NodeHit hit = FindHit(e.Location);
             Cursor = hit != null ? Cursors.Hand : Cursors.Default;
+            string extraInfo = "";
+            if (hit != null)
+            {
+                if (!string.IsNullOrEmpty(hit.Item.DistanceText)) extraInfo += " · " + hit.Item.DistanceText;
+                if (hit.Item.LatencyMs >= 0) extraInfo += " (" + hit.Item.LatencyMs + " ms)";
+                else if (hit.Item.PingFail) extraInfo += (IsEn ? " (timeout)" : " (таймаут)");
+            }
             string nextTip = hit != null
-                ? (hit.Item.Name + " (" + hit.Item.DisplayAddress + ") — " + (IsEn ? "Right-click for actions" : "Правий клік для меню"))
+                ? (hit.Item.Name + " (" + hit.Item.DisplayAddress + ")" + extraInfo + " — " + (IsEn ? "Right-click for Ping & actions" : "Правий клік для Ping і меню"))
                 : "";
             if (nextTip != lastTipText)
             {
@@ -458,6 +515,11 @@ namespace NetworkMasterPortable
                 miCopy.ForeColor = menuFg;
                 miCopy.Click += (s, e) => { if (CopyIpRequested != null) CopyIpRequested(copyVal); };
                 ctxMenu.Items.Add(miCopy);
+
+                ToolStripMenuItem miPing = new ToolStripMenuItem(IsEn ? "Ping device (" + copyVal + ")" : "Пінг пристрою (" + copyVal + ")");
+                miPing.ForeColor = accentFg;
+                miPing.Click += (s, e) => { if (PingRequested != null) PingRequested(copyVal); };
+                ctxMenu.Items.Add(miPing);
             }
 
             if (item.Kind != "dns" && !string.IsNullOrEmpty(item.Ip) && item.Ip != "DHCP")
@@ -520,11 +582,21 @@ namespace NetworkMasterPortable
                 string gwRaw = (Gateway ?? "").Trim();
                 string gwDisp = Dhcp ? (string.IsNullOrEmpty(gwRaw) ? "DHCP" : gwRaw) : (string.IsNullOrEmpty(gwRaw) ? (IsEn ? "No gateway" : "Без шлюзу") : gwRaw);
                 string gwSafe = Regex.Replace(gwRaw, @"[^a-zA-Z0-9._-]", "");
-                Rectangle routerRect = new Rectangle(cx - 115, 16, 230, 56);
-                DrawNode(g, routerRect, card, accent, textMain, textMuted,
+                int gwLat = -1;
+                bool gwFail = false;
+                if (!string.IsNullOrEmpty(gwSafe))
+                {
+                    int tmpGw;
+                    if (PingLatency != null && PingLatency.TryGetValue(gwSafe, out tmpGw)) gwLat = tmpGw;
+                    else if (PingFailed != null && PingFailed.Contains(gwSafe)) gwFail = true;
+                }
+                string gwLine = gwDisp + "\n" + EstimateDistance(0, true, IsEn) + (gwLat >= 0 ? (" · " + gwLat + " ms") : (gwFail ? (IsEn ? " · timeout" : " · таймаут") : ""));
+                Color gwBorder = gwLat >= 0 ? Color.FromArgb(34, 197, 94) : (gwFail ? Color.FromArgb(239, 68, 68) : accent);
+                Rectangle routerRect = new Rectangle(cx - 122, 12, 244, 62);
+                DrawNode(g, routerRect, card, gwBorder, textMain, textMuted,
                     IsEn ? "Router / Gateway" : "Роутер / Шлюз",
-                    gwDisp,
-                    dotBlue);
+                    gwLine,
+                    gwLat >= 0 ? Color.FromArgb(34, 197, 94) : (gwFail ? Color.FromArgb(239, 68, 68) : dotBlue));
                 nodeHits.Add(new NodeHit
                 {
                     Bounds = routerRect,
@@ -534,6 +606,9 @@ namespace NetworkMasterPortable
                         Ip = gwSafe,
                         DisplayAddress = gwDisp,
                         Kind = "router",
+                        LatencyMs = gwLat,
+                        PingFail = gwFail,
+                        DistanceText = EstimateDistance(0, true, IsEn),
                         WebUrl = string.IsNullOrEmpty(gwSafe) ? "" : ("http://" + gwSafe + "/")
                     }
                 });
@@ -573,14 +648,17 @@ namespace NetworkMasterPortable
                 int perRow = 4;
                 int rowCount = (items.Count + perRow - 1) / perRow;
                 int prevBusBottomY = swRect.Bottom;
+                Color okCol = Color.FromArgb(34, 197, 94);
+                Color errCol = Color.FromArgb(239, 68, 68);
+                Color badgeBg = DarkMode ? Color.FromArgb(16, 24, 34) : Color.White;
 
                 for (int r = 0; r < rowCount; r++)
                 {
                     int rowStart = r * perRow;
                     int countInRow = Math.Min(perRow, items.Count - rowStart);
-                    int nodeY = 158 + r * 96;
-                    int rowBusY = nodeY - 18;
-                    int cardW = Math.Min(178, Math.Max(138, (w - 60 - (countInRow - 1) * 16) / countInRow));
+                    int nodeY = 176 + r * 114;
+                    int rowBusY = nodeY - 38;
+                    int cardW = Math.Min(182, Math.Max(140, (w - 60 - (countInRow - 1) * 16) / countInRow));
                     int totalW = countInRow * cardW + (countInRow - 1) * 16;
                     int firstCenter = cx - totalW / 2 + cardW / 2;
                     int step = cardW + 16;
@@ -594,13 +672,31 @@ namespace NetworkMasterPortable
                         MapItem it = items[rowStart + c];
                         int nx = firstCenter + c * step;
                         bool isWs = it.Kind == "workstation";
-                        Color nBorder = isWs ? green : (it.OutOfSubnet ? warn : cardBorder);
-                        Color nDot = isWs ? green : (it.OutOfSubnet ? warn : dotBlue);
+                        Color nBorder = it.OutOfSubnet ? warn : (it.LatencyMs >= 0 ? okCol : (it.PingFail ? errCol : (isWs ? green : cardBorder)));
+                        Color nDot = it.OutOfSubnet ? warn : (it.LatencyMs >= 0 ? okCol : (it.PingFail ? errCol : (isWs ? green : dotBlue)));
 
-                        using (Pen pPen = new Pen(it.OutOfSubnet ? warn : lineCol, 2f))
+                        using (Pen pPen = new Pen(it.OutOfSubnet ? warn : (it.LatencyMs >= 0 ? okCol : (it.PingFail ? errCol : lineCol)), 2f))
                         {
                             if (it.OutOfSubnet) pPen.DashStyle = DashStyle.Dash;
                             g.DrawLine(pPen, nx, rowBusY, nx, nodeY);
+                        }
+
+                        // Approximate distance badge centered on connector line
+                        string badgeTxt = it.PingFail
+                            ? (IsEn ? "Timeout" : "Таймаут")
+                            : (it.LatencyMs >= 0
+                                ? (it.DistanceText + " · " + it.LatencyMs + "ms")
+                                : (string.IsNullOrEmpty(it.DistanceText) ? (IsEn ? "≈ — m" : "≈ — м") : it.DistanceText));
+                        int bW = Math.Min(cardW - 8, 134);
+                        Rectangle bRect = new Rectangle(nx - bW / 2, nodeY - 26, bW, 19);
+                        using (GraphicsPath bp = CardPanel.RoundedRect(bRect, 5))
+                        using (SolidBrush bFill = new SolidBrush(badgeBg))
+                        using (Pen bPen = new Pen(nBorder, 1f))
+                        using (SolidBrush bText = new SolidBrush(it.LatencyMs >= 0 ? okCol : (it.PingFail ? errCol : textMuted)))
+                        {
+                            g.FillPath(bFill, bp);
+                            g.DrawPath(bPen, bp);
+                            g.DrawString(badgeTxt, cachedBadgeFont, bText, bRect, cachedCenterFmt);
                         }
 
                         Rectangle nRect = new Rectangle(nx - cardW / 2, nodeY, cardW, 74);
@@ -841,8 +937,13 @@ __HOSTS_INIT__
 
         // Topology controls
         private TopologyCanvas topoCanvas;
-        private TextBox txtCalcIp, txtCalcMask;
-        private Label lblCalcResult;
+        private TextBox txtCalcIp, txtCalcMask, txtTopoPingIp;
+        private Label lblCalcResult, lblTopoPingStatus, lblCalcTitle;
+        private Button btnTopoPingAll, btnTopoPingOne, btnFromProfRef;
+        private DataGridView gridTopoDevices;
+        private Dictionary<string, int> topoPingLatency = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private HashSet<string> topoPingFailed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private string workstationDistance = "";
 
         // Guide controls
         private TextBox txtGuideBody;
@@ -1722,25 +1823,69 @@ __HOSTS_INIT__
             pnlTopology = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             contentHost.Controls.Add(pnlTopology);
 
-            topoScroll = new Panel { Location = new Point(4, 4), Size = new Size(884, 262), AutoScroll = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            topoCanvas = new TopologyCanvas { Location = Point.Empty, Size = new Size(866, 260) };
+            // Ping & approximate distance toolbar
+            CardPanel pingBar = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 58), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            btnTopoPingAll = new Button { Location = new Point(16, 13), Size = new Size(168, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnTopoPingAll.FlatAppearance.BorderSize = 0;
+            btnTopoPingAll.Click += async (s, e) => await PingAllTopologyAsync();
+
+            txtTopoPingIp = MakeInput("", 198, 17, 150);
+            btnTopoPingOne = MakeMiniBtn("Ping IP", 358, 15, 96);
+            btnTopoPingOne.Click += async (s, e) => await PingSingleDeviceAsync(txtTopoPingIp.Text.Trim(), true);
+
+            lblTopoPingStatus = new Label { Location = new Point(468, 19), Size = new Size(400, 22), Font = new Font("Segoe UI", 8.2f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            pingBar.Controls.AddRange(new Control[] { btnTopoPingAll, txtTopoPingIp, btnTopoPingOne, lblTopoPingStatus });
+            pnlTopology.Controls.Add(pingBar);
+
+            topoScroll = new Panel { Location = new Point(4, 70), Size = new Size(884, 278), AutoScroll = true, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            topoCanvas = new TopologyCanvas { Location = Point.Empty, Size = new Size(866, 276) };
             WireTopologyEvents(topoCanvas);
             topoScroll.Controls.Add(topoCanvas);
             topoScroll.Resize += (s, e) => { if (topoCanvas != null) topoCanvas.Width = Math.Max(640, topoScroll.ClientSize.Width - 2); };
             pnlTopology.Controls.Add(topoScroll);
 
-            CardPanel calcCard = new CardPanel { Location = new Point(4, 274), Size = new Size(884, 232), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            // Devices RTT & approximate distance table
+            gridTopoDevices = new DataGridView
+            {
+                Location = new Point(4, 356),
+                Size = new Size(884, 154),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                ReadOnly = true,
+                RowHeadersVisible = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                MultiSelect = false,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                BorderStyle = BorderStyle.FixedSingle,
+                EnableHeadersVisualStyles = false
+            };
+            gridTopoDevices.Columns.Add(new DataGridViewTextBoxColumn { Name = "Device", HeaderText = "Пристрій", FillWeight = 24 });
+            gridTopoDevices.Columns.Add(new DataGridViewTextBoxColumn { Name = "Ip", HeaderText = "IP", FillWeight = 18 });
+            gridTopoDevices.Columns.Add(new DataGridViewTextBoxColumn { Name = "Type", HeaderText = "Тип", FillWeight = 14 });
+            gridTopoDevices.Columns.Add(new DataGridViewTextBoxColumn { Name = "Rtt", HeaderText = "RTT (ms)", FillWeight = 12 });
+            gridTopoDevices.Columns.Add(new DataGridViewTextBoxColumn { Name = "Dist", HeaderText = "≈ Відстань", FillWeight = 17 });
+            gridTopoDevices.Columns.Add(new DataGridViewTextBoxColumn { Name = "Status", HeaderText = "Статус", FillWeight = 15 });
+            gridTopoDevices.CellDoubleClick += async (s, e) =>
+            {
+                if (e.RowIndex < 0) return;
+                string rip = Convert.ToString(gridTopoDevices.Rows[e.RowIndex].Cells["Ip"].Value ?? "").Trim();
+                if (!string.IsNullOrEmpty(rip)) { txtTopoPingIp.Text = rip; await PingSingleDeviceAsync(rip, false); }
+            };
+            pnlTopology.Controls.Add(gridTopoDevices);
+
+            CardPanel calcCard = new CardPanel { Location = new Point(4, 520), Size = new Size(884, 232), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             pnlTopology.Controls.Add(calcCard);
 
-            Label lct = new Label { Text = "IPv4 Subnet Calculator", Location = new Point(18, 14), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
+            lblCalcTitle = new Label { Text = "IPv4 Subnet Calculator", Location = new Point(18, 14), AutoSize = true, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold), Tag = "title" };
             txtCalcIp = MakeInput("__IP__", 18, 46, 210);
             txtCalcMask = MakeInput("__MASK__", 242, 46, 210);
-            Button btnFromProf = MakeMiniBtn("From profile", 468, 46, 120);
-            btnFromProf.Click += (s, e) => { txtCalcIp.Text = txtIp.Text; txtCalcMask.Text = txtMask.Text; };
+            btnFromProfRef = MakeMiniBtn("From profile", 468, 46, 120);
+            btnFromProfRef.Click += (s, e) => { txtCalcIp.Text = txtIp.Text; txtCalcMask.Text = txtMask.Text; };
             lblCalcResult = new Label { Location = new Point(18, 90), Size = new Size(844, 126), Font = new Font("Consolas", 9.4f), Tag = "text" };
             txtCalcIp.TextChanged += (s, e) => RefreshCalc();
             txtCalcMask.TextChanged += (s, e) => RefreshCalc();
-            calcCard.Controls.AddRange(new Control[] { lct, txtCalcIp, txtCalcMask, btnFromProf, lblCalcResult });
+            calcCard.Controls.AddRange(new Control[] { lblCalcTitle, txtCalcIp, txtCalcMask, btnFromProfRef, lblCalcResult });
             RefreshCalc();
         }
 
@@ -1979,6 +2124,22 @@ __HOSTS_INIT__
                 btnNetMapScan.ForeColor = cAccent;
                 btnNetMapScan.FlatAppearance.BorderColor = cCardBorder;
             }
+            if (btnTopoPingAll != null)
+            {
+                btnTopoPingAll.BackColor = cAccent;
+                btnTopoPingAll.ForeColor = darkMode ? Color.FromArgb(16, 24, 34) : Color.White;
+            }
+            if (gridTopoDevices != null)
+            {
+                gridTopoDevices.BackgroundColor = cCard;
+                gridTopoDevices.GridColor = cCardBorder;
+                gridTopoDevices.DefaultCellStyle.BackColor = cInput;
+                gridTopoDevices.DefaultCellStyle.ForeColor = cText;
+                gridTopoDevices.DefaultCellStyle.SelectionBackColor = cNavActive;
+                gridTopoDevices.DefaultCellStyle.SelectionForeColor = cAccent;
+                gridTopoDevices.ColumnHeadersDefaultCellStyle.BackColor = cNavActive;
+                gridTopoDevices.ColumnHeadersDefaultCellStyle.ForeColor = cText;
+            }
         }
 
         private void PaintTree(Control root)
@@ -2138,10 +2299,27 @@ __HOSTS_INIT__
                 lblNetMapTitle.Text = isEn ? "Connected Network Devices (right-click for IP & folders)" : "Підключені пристрої мережі (правий клік — IP і папки)";
             if (btnNetMapScan != null)
                 btnNetMapScan.Text = isEn ? "Scan devices" : "Сканувати пристрої";
+            if (btnTopoPingAll != null)
+                btnTopoPingAll.Text = isEn ? "Ping all devices" : "Пінг усіх пристроїв";
+            if (btnTopoPingOne != null)
+                btnTopoPingOne.Text = isEn ? "Ping IP" : "Пінг IP";
+            if (lblCalcTitle != null)
+                lblCalcTitle.Text = isEn ? "IPv4 Subnet Calculator" : "Калькулятор підмережі IPv4";
+            if (btnFromProfRef != null)
+                btnFromProfRef.Text = isEn ? "From profile" : "З профілю";
+            if (lblTopoPingStatus != null && string.IsNullOrEmpty(lblTopoPingStatus.Text))
+                lblTopoPingStatus.Text = isEn ? "≈ Distance estimated from ICMP RTT / Wi-Fi signal" : "≈ Відстань приблизна (за ICMP RTT / Wi-Fi сигналом)";
+            if (gridTopoDevices != null && gridTopoDevices.Columns.Count >= 6)
+            {
+                gridTopoDevices.Columns["Device"].HeaderText = isEn ? "Device" : "Пристрій";
+                gridTopoDevices.Columns["Type"].HeaderText = isEn ? "Type" : "Тип";
+                gridTopoDevices.Columns["Dist"].HeaderText = isEn ? "≈ Distance" : "≈ Відстань";
+                gridTopoDevices.Columns["Status"].HeaderText = isEn ? "Status" : "Статус";
+            }
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Removed default preset values from network auto-scanning so clicking Scan always detects and scans the active connected network.\r\nv1.0.14 — Added Windows 10/11 app manifest and SHA-256 verification.\r\nv1.0.13 — Improved download safety with native streaming HTTPS and atomic file verification.\r\nv1.0.12 — Optimized startup, icon loading, GDI font caching, LAN scanner load, and PE integrity checks."
-                : "v" + AppVersion + " — Прибрано всі значення за замовчуванням при автоскануванні: натискання «Сканувати» автоматично визначає й сканує поточну підключену мережу.\r\nv1.0.14 — Додано маніфест Windows 10/11 та перевірку SHA-256.\r\nv1.0.13 — Покращено захист завантаження через потоковий HTTPS із атомарною перевіркою файлу.\r\nv1.0.12 — Оптимізовано запуск, іконку, кеш шрифтів, сканер мережі та перевірку цілісності EXE.";
+                ? "v" + AppVersion + " — Added approximate router distance estimates and live Ping controls on the Topology & Subnet view.\r\nv1.0.15 — Removed default preset values from network auto-scanning so clicking Scan always detects and scans the active connected network.\r\nv1.0.14 — Added Windows 10/11 app manifest and SHA-256 verification.\r\nv1.0.13 — Improved download safety with native streaming HTTPS and atomic file verification."
+                : "v" + AppVersion + " — Додано приблизну відстань пристроїв від роутера та функцію Ping у розділі «Топологія і підмережа».\r\nv1.0.15 — Прибрано всі значення за замовчуванням при автоскануванні: натискання «Сканувати» автоматично визначає й сканує поточну підключену мережу.\r\nv1.0.14 — Додано маніфест Windows 10/11 та перевірку SHA-256.\r\nv1.0.13 — Покращено захист завантаження через потоковий HTTPS із атомарною перевіркою файлу.";
 
             RefreshHeaderMeta();
             RefreshGuide();
@@ -2249,6 +2427,11 @@ __HOSTS_INIT__
                 RefreshPrintersGrid(); RefreshTopology(); RefreshScript(); RefreshPageMeta();
                 MessageBox.Show((isEn ? "Added printer: " : "Додано принтер: ") + name, AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
+            c.PingRequested += async (ip) =>
+            {
+                if (txtTopoPingIp != null) txtTopoPingIp.Text = ip;
+                await PingSingleDeviceAsync(ip, true);
+            };
         }
 
         private void SyncCanvas(TopologyCanvas c)
@@ -2265,6 +2448,9 @@ __HOSTS_INIT__
             c.Workgroup = txtWorkgroup.Text.Trim();
             c.Printers = printers;
             c.Devices = lanDevices;
+            c.PingLatency = topoPingLatency;
+            c.PingFailed = topoPingFailed;
+            c.WorkstationDistance = workstationDistance;
             int reqH = c.CalculateRequiredHeight();
             if (c == netMapCanvas)
             {
@@ -2278,7 +2464,7 @@ __HOSTS_INIT__
             }
             else if (c == topoCanvas)
             {
-                int targetH = Math.Max(260, reqH);
+                int targetH = Math.Max(276, reqH);
                 if (c.Height != targetH) c.Height = targetH;
                 if (topoScroll != null)
                 {
@@ -2289,10 +2475,249 @@ __HOSTS_INIT__
             c.Invalidate();
         }
 
+        private string DetectWifiDistanceEstimate()
+        {
+            try
+            {
+                string outTxt = RunCmd("netsh", "wlan show interfaces");
+                Match m = Regex.Match(outTxt, @"Signal\s*:\s*(\d+)\s*%", RegexOptions.IgnoreCase);
+                if (m.Success)
+                {
+                    int sig;
+                    if (int.TryParse(m.Groups[1].Value, out sig))
+                    {
+                        if (sig >= 88) return isEn ? ("≈ 1–5 m (Wi-Fi " + sig + "%)") : ("≈ 1–5 м (Wi-Fi " + sig + "%)");
+                        if (sig >= 72) return isEn ? ("≈ 5–12 m (Wi-Fi " + sig + "%)") : ("≈ 5–12 м (Wi-Fi " + sig + "%)");
+                        if (sig >= 55) return isEn ? ("≈ 12–22 m (Wi-Fi " + sig + "%)") : ("≈ 12–22 м (Wi-Fi " + sig + "%)");
+                        if (sig >= 38) return isEn ? ("≈ 22–35 m (Wi-Fi " + sig + "%)") : ("≈ 22–35 м (Wi-Fi " + sig + "%)");
+                        return isEn ? ("≈ 35+ m (Wi-Fi " + sig + "%)") : ("≈ 35+ м (Wi-Fi " + sig + "%)");
+                    }
+                }
+            }
+            catch { }
+            return "";
+        }
+
+        private async Task PingSingleDeviceAsync(string rawIp, bool showPopup)
+        {
+            string ip = (rawIp ?? "").Trim();
+            if (string.IsNullOrEmpty(ip))
+            {
+                if (showPopup) MessageBox.Show(isEn ? "Enter an IP address to ping." : "Введіть IP-адресу для перевірки Ping.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (lblTopoPingStatus != null) lblTopoPingStatus.Text = (isEn ? "Pinging " : "Пінг ") + ip + "...";
+            if (btnTopoPingOne != null) btnTopoPingOne.Enabled = false;
+            int avgRtt = -1;
+            int okCount = 0;
+            await Task.Run(() =>
+            {
+                int total = 0;
+                for (int k = 0; k < 2; k++)
+                {
+                    try
+                    {
+                        using (Ping p = new Ping())
+                        {
+                            PingReply rep = p.Send(ip, 1000);
+                            if (rep != null && rep.Status == IPStatus.Success)
+                            {
+                                total += (int)rep.RoundtripTime;
+                                okCount++;
+                            }
+                        }
+                    }
+                    catch { }
+                }
+                if (okCount > 0) avgRtt = total / okCount;
+            });
+
+            if (okCount > 0)
+            {
+                topoPingLatency[ip] = avgRtt;
+                topoPingFailed.Remove(ip);
+            }
+            else
+            {
+                topoPingLatency.Remove(ip);
+                topoPingFailed.Add(ip);
+            }
+            string gwIp = txtGw.Text.Trim();
+            bool isGw = !string.IsNullOrEmpty(gwIp) && string.Equals(ip, gwIp, StringComparison.OrdinalIgnoreCase);
+            string distTxt = TopologyCanvas.EstimateDistance(avgRtt, isGw, isEn);
+            if (lblTopoPingStatus != null)
+            {
+                lblTopoPingStatus.Text = okCount > 0
+                    ? (ip + ": " + avgRtt + " ms · " + distTxt + " (" + okCount + "/2)")
+                    : (ip + ": " + (isEn ? "Timeout (0/2)" : "Таймаут (0/2)"));
+            }
+            if (btnTopoPingOne != null) btnTopoPingOne.Enabled = true;
+            RefreshTopology();
+            if (showPopup)
+            {
+                string msg = okCount > 0
+                    ? ((isEn ? "Host is reachable: " : "Пристрій відповідає: ") + ip + "\nRTT: " + avgRtt + " ms (" + okCount + "/2)\n" + (isEn ? "Approx. distance from router: " : "Приблизна відстань від роутера: ") + distTxt)
+                    : ((isEn ? "No ping reply from: " : "Немає відповіді на Ping від: ") + ip);
+                MessageBox.Show(msg, "Ping", MessageBoxButtons.OK, okCount > 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            }
+        }
+
+        private async Task PingAllTopologyAsync()
+        {
+            HashSet<string> targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string gw = txtGw.Text.Trim();
+            if (!string.IsNullOrEmpty(gw)) targets.Add(gw);
+            string myIp = txtIp.Text.Trim();
+            if (!string.IsNullOrEmpty(myIp)) targets.Add(myIp);
+            foreach (var p in printers) { if (p.Enabled && !string.IsNullOrWhiteSpace(p.Host)) targets.Add(p.Host.Trim()); }
+            foreach (var d in lanDevices) { if (!string.IsNullOrWhiteSpace(d.Ip)) targets.Add(d.Ip.Trim()); }
+
+            if (targets.Count == 0)
+            {
+                MessageBox.Show(isEn ? "No devices found yet. Run Auto-detect or Scan LAN first." : "Поки немає пристроїв. Спочатку виконайте автовиявлення мережі або сканування LAN.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (btnTopoPingAll != null) btnTopoPingAll.Enabled = false;
+            if (lblTopoPingStatus != null) lblTopoPingStatus.Text = isEn ? ("Pinging " + targets.Count + " device(s)...") : ("Перевірка Ping (" + targets.Count + " пристр.)...");
+
+            List<string> list = new List<string>(targets);
+            Dictionary<string, int> okMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> failSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            object lk = new object();
+            string wifiEst = "";
+
+            await Task.Run(() =>
+            {
+                wifiEst = DetectWifiDistanceEstimate();
+                Parallel.ForEach(list, new ParallelOptions { MaxDegreeOfParallelism = 12 }, ip =>
+                {
+                    int total = 0;
+                    int ok = 0;
+                    for (int k = 0; k < 2; k++)
+                    {
+                        try
+                        {
+                            using (Ping ping = new Ping())
+                            {
+                                PingReply rep = ping.Send(ip, 600);
+                                if (rep != null && rep.Status == IPStatus.Success)
+                                {
+                                    total += (int)rep.RoundtripTime;
+                                    ok++;
+                                }
+                            }
+                        }
+                        catch { }
+                    }
+                    lock (lk)
+                    {
+                        if (ok > 0) okMap[ip] = total / ok;
+                        else failSet.Add(ip);
+                    }
+                });
+            });
+
+            foreach (var kv in okMap) { topoPingLatency[kv.Key] = kv.Value; topoPingFailed.Remove(kv.Key); }
+            foreach (var f in failSet) { topoPingLatency.Remove(f); topoPingFailed.Add(f); }
+            if (!string.IsNullOrEmpty(wifiEst)) workstationDistance = wifiEst;
+
+            if (lblTopoPingStatus != null)
+                lblTopoPingStatus.Text = isEn
+                    ? ("Done: " + okMap.Count + "/" + list.Count + " online · ≈ distance from RTT" + (string.IsNullOrEmpty(wifiEst) ? "" : "/Wi-Fi"))
+                    : ("Готово: " + okMap.Count + "/" + list.Count + " у мережі · ≈ відстань за RTT" + (string.IsNullOrEmpty(wifiEst) ? "" : "/Wi-Fi"));
+            if (btnTopoPingAll != null) btnTopoPingAll.Enabled = true;
+            RefreshTopology();
+        }
+
+        private void RefreshTopoDevicesGrid()
+        {
+            if (gridTopoDevices == null) return;
+            gridTopoDevices.Rows.Clear();
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            string gw = txtGw.Text.Trim();
+            if (!string.IsNullOrEmpty(gw))
+            {
+                seen.Add(gw);
+                int rtt;
+                bool ok = topoPingLatency.TryGetValue(gw, out rtt);
+                bool fail = !ok && topoPingFailed.Contains(gw);
+                gridTopoDevices.Rows.Add(
+                    isEn ? "Router / Gateway" : "Роутер / Шлюз",
+                    gw,
+                    "Router",
+                    ok ? (rtt + " ms") : "—",
+                    TopologyCanvas.EstimateDistance(0, true, isEn),
+                    ok ? (isEn ? "Reachable" : "Відповідає") : (fail ? (isEn ? "Timeout" : "Таймаут") : "—")
+                );
+            }
+
+            string myIp = txtIp.Text.Trim();
+            if (!string.IsNullOrEmpty(myIp) && !seen.Contains(myIp))
+            {
+                seen.Add(myIp);
+                int rtt;
+                bool ok = topoPingLatency.TryGetValue(myIp, out rtt);
+                bool fail = !ok && topoPingFailed.Contains(myIp);
+                string dist = !string.IsNullOrEmpty(workstationDistance) ? workstationDistance : TopologyCanvas.EstimateDistance(ok ? rtt : -1, false, isEn);
+                gridTopoDevices.Rows.Add(
+                    isEn ? "Workstation" : "Робоча станція",
+                    myIp,
+                    txtAdapter.Text.Trim(),
+                    ok ? (rtt + " ms") : "—",
+                    dist,
+                    ok ? (isEn ? "Reachable" : "Відповідає") : (fail ? (isEn ? "Timeout" : "Таймаут") : "—")
+                );
+            }
+
+            foreach (var p in printers)
+            {
+                if (!p.Enabled) continue;
+                string h = (p.Host ?? "").Trim();
+                if (string.IsNullOrEmpty(h) || seen.Contains(h)) continue;
+                seen.Add(h);
+                int rtt;
+                bool ok = topoPingLatency.TryGetValue(h, out rtt);
+                bool fail = !ok && topoPingFailed.Contains(h);
+                gridTopoDevices.Rows.Add(
+                    string.IsNullOrEmpty(p.Name) ? h : p.Name,
+                    h,
+                    p.Protocol.ToUpper(),
+                    ok ? (rtt + " ms") : "—",
+                    TopologyCanvas.EstimateDistance(ok ? rtt : -1, false, isEn),
+                    ok ? (isEn ? "Reachable" : "Відповідає") : (fail ? (isEn ? "Timeout" : "Таймаут") : "—")
+                );
+            }
+
+            foreach (var d in lanDevices)
+            {
+                string ip = (d.Ip ?? "").Trim();
+                if (string.IsNullOrEmpty(ip) || seen.Contains(ip)) continue;
+                seen.Add(ip);
+                int rtt = d.LatencyMs > 0 ? d.LatencyMs : -1;
+                int tmpR;
+                bool ok = false;
+                bool fail = false;
+                if (topoPingLatency.TryGetValue(ip, out tmpR)) { rtt = tmpR; ok = true; }
+                else if (topoPingFailed.Contains(ip)) { rtt = -1; fail = true; }
+                else if (d.LatencyMs > 0) ok = true;
+
+                gridTopoDevices.Rows.Add(
+                    (!string.IsNullOrEmpty(d.Hostname) && d.Hostname != ip) ? d.Hostname : ip,
+                    ip,
+                    d.DeviceType,
+                    ok ? (rtt + " ms") : "—",
+                    TopologyCanvas.EstimateDistance(ok ? rtt : -1, false, isEn),
+                    ok ? (isEn ? "Reachable" : "Відповідає") : (fail ? (isEn ? "Timeout" : "Таймаут") : "—")
+                );
+            }
+        }
+
         private void RefreshTopology()
         {
             SyncCanvas(topoCanvas);
             SyncCanvas(netMapCanvas);
+            RefreshTopoDevicesGrid();
         }
 
         private void RefreshCalc()

@@ -469,3 +469,76 @@ ${cfg.rebootAfterApply ? 'reboot' : '# Reboot skipped'}
 `;
   return { filename: `router_${cfg.vendor}_config.sh`, content };
 }
+
+export interface DistanceEstimate {
+  label: string;
+  tier: 'base' | 'near' | 'mid' | 'far' | 'unknown';
+}
+
+export function estimateDistanceFromLatency(
+  latencyMs: number | null | undefined,
+  isRouter: boolean,
+  lang: 'uk' | 'en'
+): DistanceEstimate {
+  if (isRouter) {
+    return {
+      label: lang === 'uk' ? '0 м (роутер)' : '0 m (router)',
+      tier: 'base',
+    };
+  }
+  if (latencyMs === null || latencyMs === undefined || latencyMs < 0) {
+    return { label: '—', tier: 'unknown' };
+  }
+  if (latencyMs <= 1) {
+    return { label: lang === 'uk' ? '≈ 1–5 м' : '≈ 1–5 m', tier: 'near' };
+  }
+  if (latencyMs <= 3) {
+    return { label: lang === 'uk' ? '≈ 5–12 м' : '≈ 5–12 m', tier: 'near' };
+  }
+  if (latencyMs <= 8) {
+    return { label: lang === 'uk' ? '≈ 12–22 м' : '≈ 12–22 m', tier: 'mid' };
+  }
+  if (latencyMs <= 15) {
+    return { label: lang === 'uk' ? '≈ 22–35 м' : '≈ 22–35 m', tier: 'mid' };
+  }
+  if (latencyMs <= 30) {
+    return { label: lang === 'uk' ? '≈ 35–55 м' : '≈ 35–55 m', tier: 'far' };
+  }
+  return { label: lang === 'uk' ? '≈ 55+ м' : '≈ 55+ m', tier: 'far' };
+}
+
+export interface PingProbeResult {
+  ip: string;
+  reachable: boolean;
+  latencyMs: number | null;
+  checkedAt: number;
+}
+
+export async function probeDeviceHttp(ip: string, timeoutMs = 1800): Promise<PingProbeResult> {
+  const cleanIp = ip.trim().replace(/[^a-zA-Z0-9._-]/g, '');
+  if (!cleanIp) {
+    return { ip: cleanIp, reachable: false, latencyMs: null, checkedAt: Date.now() };
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const start = performance.now();
+  try {
+    await fetch(`http://${cleanIp}/?nm=${Date.now()}`, {
+      mode: 'no-cors',
+      cache: 'no-store',
+      signal: ctrl.signal,
+    });
+    const rtt = Math.max(1, Math.round(performance.now() - start));
+    return { ip: cleanIp, reachable: true, latencyMs: rtt, checkedAt: Date.now() };
+  } catch (err) {
+    const elapsed = Math.round(performance.now() - start);
+    const aborted = err instanceof DOMException && err.name === 'AbortError';
+    if (!aborted && elapsed > 0 && elapsed < timeoutMs - 50) {
+      return { ip: cleanIp, reachable: true, latencyMs: elapsed, checkedAt: Date.now() };
+    }
+    return { ip: cleanIp, reachable: false, latencyMs: null, checkedAt: Date.now() };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+

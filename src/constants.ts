@@ -1,5 +1,5 @@
 export const APP_NAME = 'Network Master';
-export const APP_VERSION = '1.0.15';
+export const APP_VERSION = '1.0.16';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,18 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.16',
+    date: '2026-12-28',
+    changes: {
+      uk: [
+        'У розділі «Топологія і підмережа» (веб-версія та десктопний NetworkMaster.exe) додано відображення приблизної відстані підключених пристроїв від роутера (≈) та можливість перевірки Ping для окремого або всіх пристроїв одразу.',
+      ],
+      en: [
+        'Added approximate distance from the router (≈) for connected devices and single/bulk Ping controls in the Topology & Subnet view (both web and desktop NetworkMaster.exe).',
+      ],
+    },
+  },
   {
     version: '1.0.15',
     date: '2026-12-28',
