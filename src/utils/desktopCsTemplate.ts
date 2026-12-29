@@ -4109,8 +4109,8 @@ __HOSTS_INIT__
             if (lblTopoZoomHint != null) lblTopoZoomHint.Text = zoomHintTxt;
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Fixed Windows Wi-Fi Hotspot broadcast & visibility (proper SharedAccess registry, 2.4 GHz compatibility default, WlanSvc/Wi-Fi adapter wake, safe WinRT restart without ICS SoftAP teardown), added Max Security mode to Wi-Fi Hotspot (same encrypted tunnel + DNS leak guard + client LAN isolation + Kill Switch as VPN), and added a 10-second Exit Countdown dialog before closing with one-click full Windows network/VPN/Proxy defaults reset.\r\nv1.1.12 — Added 'Restore Windows Network, VPN & Proxy to Defaults' in Settings and automatic Wi-Fi Hotspot gateway setup with collapsible manual dropdown.\r\nv1.1.11 — Added 'Wi-Fi Hotspot' menu section with VPN-routed Wi-Fi sharing and a dedicated isolated gateway exclusively for Wi-Fi Hotspot clients."
-                : "v" + AppVersion + " — Виправлено запуск і видимість точки Wi-Fi у Windows (коректний реєстр SharedAccess, сумісний діапазон 2.4 ГГц за замовчуванням, перевірка WlanSvc/Wi-Fi адаптера, безпечний старт WinRT без збою SoftAP), додано режим «Максимальний захист» у налаштування точки Wi-Fi (як у VPN: шифрований тунель + захист DNS + ізоляція клієнтів + Kill Switch) та додано вікно зворотного відліку перед закриттям програми з можливістю повернути всі мережеві налаштування системи за замовчуванням.\r\nv1.1.12 — У розділ «Налаштування» додано кнопку «Відновити мережу, VPN та Proxy Windows за замовчуванням», а в «Точці Wi-Fi» шлюз роздачі налаштовується автоматично з прихованим меню ручного введення.\r\nv1.1.11 — Додано новий розділ меню «Точка Wi-Fi» для роздачі Wi-Fi вже з VPN та окремим шлюзом виключно для роздачі Wi-Fi.";
+                ? "v" + AppVersion + " — Fixed Windows EXE compilation error (ShowExitCountdownDialog theme color), hardened network & system security (strict TLS 1.2/1.3 without TLS 1.0 downgrade, private per-user elevated PowerShell runner preventing ShellExecuteEx length overflow, RouterOS/OpenWrt script-injection sanitization, private-IP SSRF guard in VPN server probing, unbiased CSPRNG 16-char Wi-Fi passwords), and optimized process timeouts & server rate limiting.\r\nv1.1.13 — Fixed Windows Wi-Fi Hotspot visibility, added Max Security mode to Wi-Fi Hotspot, and added a 10-second Exit Countdown dialog with full Windows network/VPN/Proxy defaults reset.\r\nv1.1.12 — Added 'Restore Windows Network, VPN & Proxy to Defaults' in Settings and automatic Wi-Fi Hotspot gateway setup with collapsible manual dropdown."
+                : "v" + AppVersion + " — Виправлено помилку компіляції Windows EXE (колір фону вікна виходу), посилено мережеву й системну безпеку (суворий TLS 1.2/1.3 без відкату на TLS 1.0, захищений запуск довгих PowerShell-скриптів із приватного каталогу користувача без переповнення командного рядка UAC, захист від ін'єкцій у скриптах роутера, блокування внутрішніх IP при скануванні VPN, криптостійкий 16-символьний генератор паролів Wi-Fi) та оптимізовано роботу процесів і сервера.\r\nv1.1.13 — Виправлено видимість точки Wi-Fi, додано режим «Максимальний захист» у точку Wi-Fi та вікно зворотного відліку перед закриттям із відновленням мережі за замовчуванням.\r\nv1.1.12 — Додано кнопку «Відновити мережу, VPN та Proxy Windows за замовчуванням» у Налаштуваннях та автоматичний шлюз точки Wi-Fi.";
 
             ApplyVpnAndSpeedLanguage();
             ApplyTooltips();
@@ -4305,9 +4305,9 @@ __HOSTS_INIT__
             };
             c.OpenWebRequested += (url) =>
             {
-                if (!string.IsNullOrEmpty(url) && (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+                if (IsSafeHttpUrl(url))
                 {
-                    try { Process.Start(url); } catch { }
+                    try { Process.Start(url.Trim()); } catch { }
                 }
             };
             c.AddPrinterRequested += (name, ip, port) =>
@@ -5839,12 +5839,49 @@ __HOSTS_INIT__
             return string.IsNullOrEmpty(s) ? "Ethernet" : s;
         }
 
+        private static void EnsureModernTls()
+        {
+            try
+            {
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)12288;
+            }
+            catch
+            {
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+            }
+        }
+
+        private static bool IsPrivateOrReservedIpv4(string ip)
+        {
+            IPAddress addr;
+            if (string.IsNullOrWhiteSpace(ip) || !IPAddress.TryParse(ip.Trim(), out addr)) return true;
+            if (addr.AddressFamily != AddressFamily.InterNetwork) return true;
+            byte[] b = addr.GetAddressBytes();
+            if (b.Length != 4) return true;
+            if (b[0] == 0 || b[0] == 10 || b[0] == 127) return true;
+            if (b[0] == 100 && b[1] >= 64 && b[1] <= 127) return true;
+            if (b[0] == 169 && b[1] == 254) return true;
+            if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return true;
+            if (b[0] == 192 && b[1] == 168) return true;
+            if (b[0] == 198 && (b[1] == 18 || b[1] == 19)) return true;
+            if (b[0] >= 224) return true;
+            return false;
+        }
+
         private static bool IsSafeHttpUrl(string url)
         {
+            if (string.IsNullOrWhiteSpace(url)) return false;
+            string s = url.Trim();
+            if (s.Length > 2048) return false;
+            for (int i = 0; i < s.Length; i++)
+            {
+                char ch = s[i];
+                if (ch <= 32 || ch == '"' || ch == '\'' || ch == '<' || ch == '>' || ch == (char)96) return false;
+            }
             Uri u;
-            return !string.IsNullOrWhiteSpace(url) &&
-                   Uri.TryCreate(url.Trim(), UriKind.Absolute, out u) &&
-                   (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps);
+            return Uri.TryCreate(s, UriKind.Absolute, out u) &&
+                   (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps) &&
+                   !string.IsNullOrWhiteSpace(u.Host);
         }
 
         private static string SanitizeExplorerPath(string raw)
@@ -5861,14 +5898,30 @@ __HOSTS_INIT__
             return Convert.ToBase64String(Encoding.Unicode.GetBytes(script ?? ""));
         }
 
+        private string GetPrivateRunDir()
+        {
+            string runDir = Path.Combine(AppDataDir, "run");
+            if (!Directory.Exists(runDir)) Directory.CreateDirectory(runDir);
+            return runDir;
+        }
+
         private string RunPowerShellEncoded(string script, int timeoutMs, out int exitCode)
         {
             exitCode = -1;
             StringBuilder outBuf = new StringBuilder();
             StringBuilder errBuf = new StringBuilder();
+            string tmpScript = null;
             try
             {
-                ProcessStartInfo psi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -EncodedCommand " + EncodePsCommand(script))
+                string payload = script ?? "";
+                string cmdToEncode = payload;
+                if (payload.Length > 2500)
+                {
+                    tmpScript = Path.Combine(GetPrivateRunDir(), "anm_ps_" + Guid.NewGuid().ToString("N") + ".ps1");
+                    File.WriteAllText(tmpScript, payload, new UTF8Encoding(true));
+                    cmdToEncode = "$s=[System.IO.File]::ReadAllText('" + SanitizePsSingleQuote(tmpScript) + "',[System.Text.Encoding]::UTF8); & ([scriptblock]::Create($s))";
+                }
+                ProcessStartInfo psi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -EncodedCommand " + EncodePsCommand(cmdToEncode))
                 {
                     CreateNoWindow = true,
                     UseShellExecute = false,
@@ -5898,6 +5951,13 @@ __HOSTS_INIT__
             {
                 errBuf.AppendLine(ex.Message);
             }
+            finally
+            {
+                if (!string.IsNullOrEmpty(tmpScript))
+                {
+                    try { if (File.Exists(tmpScript)) File.Delete(tmpScript); } catch { }
+                }
+            }
             return (outBuf.ToString() + " " + errBuf.ToString()).Trim();
         }
 
@@ -5921,7 +5981,14 @@ __HOSTS_INIT__
                 p.Start();
                 p.BeginOutputReadLine();
                 p.BeginErrorReadLine();
-                p.WaitForExit(30000);
+                if (!p.WaitForExit(30000))
+                {
+                    try { p.Kill(); } catch { }
+                }
+                else
+                {
+                    p.WaitForExit();
+                }
                 return (outBuf.ToString() + errBuf.ToString()).Trim();
             }
         }
@@ -6186,7 +6253,7 @@ __HOSTS_INIT__
 
         private static string FetchTextHttps(string url)
         {
-            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+            EnsureModernTls();
             HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
             req.Method = "GET";
             req.UserAgent = "NetworkMaster/" + AppVersion;
@@ -6204,7 +6271,7 @@ __HOSTS_INIT__
 
         private static void DownloadFileVerified(string url, string destPath, Action<long, long> onProgress)
         {
-            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+            EnsureModernTls();
             HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
             req.Method = "GET";
             req.UserAgent = "NetworkMaster/" + AppVersion;
@@ -6837,19 +6904,35 @@ __HOSTS_INIT__
             string gw = Regex.Replace(txtRouterIp.Text ?? "", @"[^a-zA-Z0-9._-]", "");
             string user = Regex.Replace(txtRouterLogin.Text ?? "", @"[^a-zA-Z0-9._-]", "");
             if (string.IsNullOrEmpty(user)) user = "admin";
-            string authPass = includeSecret ? txtRouterPass.Text : "********";
-            string wifiPass = includeSecret ? txtRwWifiPass.Text : "********";
+            string lanIp = Regex.Replace(txtRwLanIp.Text ?? "", @"[^0-9.]", "");
+            if (!IsValidIpv4Simple(lanIp)) lanIp = "192.168.1.1";
+            string lanMask = Regex.Replace(txtRwLanMask.Text ?? "", @"[^0-9.]", "");
+            if (!IsValidIpv4Simple(lanMask)) lanMask = "255.255.255.0";
+            string dhcpStart = Regex.Replace(txtRwDhcpStart.Text ?? "", @"[^0-9.]", "");
+            if (!IsValidIpv4Simple(dhcpStart)) dhcpStart = "192.168.1.100";
+            string dhcpEnd = Regex.Replace(txtRwDhcpEnd.Text ?? "", @"[^0-9.]", "");
+            if (!IsValidIpv4Simple(dhcpEnd)) dhcpEnd = "192.168.1.200";
+            string dns1 = Regex.Replace(txtRwDns1.Text ?? "", @"[^0-9.]", "");
+            if (!IsValidIpv4Simple(dns1)) dns1 = "1.1.1.1";
+            string dns2 = Regex.Replace(txtRwDns2.Text ?? "", @"[^0-9.]", "");
+            if (!IsValidIpv4Simple(dns2)) dns2 = "";
+            string cleanSsid = Regex.Replace(txtRwSsid24.Text ?? "", @"[\r\n\0""'\\$\[\];|&]", "").Trim();
+            if (string.IsNullOrEmpty(cleanSsid)) cleanSsid = "Office-WiFi";
+            string rawAuthPass = includeSecret ? (txtRouterPass.Text ?? "") : "********";
+            string authPass = Regex.Replace(rawAuthPass, @"[\r\n\0]", "");
+            string rawWifiPass = includeSecret ? (txtRwWifiPass.Text ?? "") : "********";
+            string wifiPass = Regex.Replace(rawWifiPass, @"[\r\n\0""'\\$\[\];|&]", "");
 
             StringBuilder sb = new StringBuilder();
             if (vendor == "mikrotik")
             {
                 sb.AppendLine("# " + AppName + " v" + AppVersion + " — MikroTik RouterOS");
                 sb.AppendLine("# ssh " + user + "@" + gw + "  (password: " + authPass + ")");
-                sb.AppendLine("/ip address set [find interface=bridge] address=" + txtRwLanIp.Text.Trim() + "/24");
-                sb.AppendLine("/ip pool set [find name=default-dhcp] ranges=" + txtRwDhcpStart.Text.Trim() + "-" + txtRwDhcpEnd.Text.Trim());
+                sb.AppendLine("/ip address set [find interface=bridge] address=" + lanIp + "/24");
+                sb.AppendLine("/ip pool set [find name=default-dhcp] ranges=" + dhcpStart + "-" + dhcpEnd);
                 sb.AppendLine("/ip dhcp-server set [find name=defconf] disabled=" + (chkRwDhcp.Checked ? "no" : "yes"));
-                sb.AppendLine("/ip dns set servers=" + txtRwDns1.Text.Trim() + (string.IsNullOrWhiteSpace(txtRwDns2.Text) ? "" : "," + txtRwDns2.Text.Trim()) + " allow-remote-requests=yes");
-                sb.AppendLine("/interface wireless set [find default-name=wlan1] ssid=\"" + txtRwSsid24.Text.Replace("\"", "\\\"") + "\" hide-ssid=" + (chkRwHideSsid.Checked ? "yes" : "no"));
+                sb.AppendLine("/ip dns set servers=" + dns1 + (string.IsNullOrEmpty(dns2) ? "" : "," + dns2) + " allow-remote-requests=yes");
+                sb.AppendLine("/interface wireless set [find default-name=wlan1] ssid=\"" + cleanSsid + "\" hide-ssid=" + (chkRwHideSsid.Checked ? "yes" : "no"));
                 sb.AppendLine("/ip upnp set enabled=" + (chkRwUpnp.Checked ? "yes" : "no"));
                 sb.AppendLine("/ip service set www disabled=" + (chkRwRemote.Checked ? "no" : "yes"));
                 return sb.ToString();
@@ -6857,12 +6940,12 @@ __HOSTS_INIT__
             sb.AppendLine("#!/usr/bin/env bash");
             sb.AppendLine("# " + AppName + " v" + AppVersion + " — Router Config (" + vendor.ToUpper() + ")");
             sb.AppendLine("# ssh " + user + "@" + gw + "  (password: " + authPass + ")");
-            sb.AppendLine("uci set network.lan.ipaddr='" + txtRwLanIp.Text.Trim().Replace("'", "") + "'");
-            sb.AppendLine("uci set network.lan.netmask='" + txtRwLanMask.Text.Trim().Replace("'", "") + "'");
+            sb.AppendLine("uci set network.lan.ipaddr='" + lanIp + "'");
+            sb.AppendLine("uci set network.lan.netmask='" + lanMask + "'");
             sb.AppendLine("uci set dhcp.lan.ignore='" + (chkRwDhcp.Checked ? "0" : "1") + "'");
-            sb.AppendLine("uci set network.lan.dns='" + txtRwDns1.Text.Trim() + " " + txtRwDns2.Text.Trim() + "'");
-            sb.AppendLine("uci set wireless.default_radio0.ssid='" + txtRwSsid24.Text.Replace("'", "") + "'");
-            sb.AppendLine("uci set wireless.default_radio0.key='" + wifiPass.Replace("'", "") + "'");
+            sb.AppendLine("uci set network.lan.dns='" + (string.IsNullOrEmpty(dns2) ? dns1 : (dns1 + " " + dns2)) + "'");
+            sb.AppendLine("uci set wireless.default_radio0.ssid='" + cleanSsid + "'");
+            sb.AppendLine("uci set wireless.default_radio0.key='" + wifiPass + "'");
             sb.AppendLine("uci set wireless.default_radio0.hidden='" + (chkRwHideSsid.Checked ? "1" : "0") + "'");
             sb.AppendLine("uci set upnpd.config.enabled='" + (chkRwUpnp.Checked ? "1" : "0") + "'");
             sb.AppendLine("uci commit && /etc/init.d/network reload && wifi reload");
@@ -8395,7 +8478,7 @@ __HOSTS_INIT__
         {
             try
             {
-                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
+                EnsureModernTls();
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
                 req.Method = "HEAD";
                 req.Timeout = 7000;
@@ -8414,7 +8497,7 @@ __HOSTS_INIT__
             List<string> candidates = new List<string>();
             try
             {
-                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
+                EnsureModernTls();
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://dist.torproject.org/torbrowser/");
                 req.Timeout = 10000;
                 req.ReadWriteTimeout = 10000;
@@ -8468,7 +8551,7 @@ __HOSTS_INIT__
             SetTorStatus(isEn ? "Downloading Tor Expert Bundle..." : "Завантаження Tor Expert Bundle...", 10);
             await Task.Run(() =>
             {
-                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
+                EnsureModernTls();
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
                 req.Timeout = 25000;
                 req.ReadWriteTimeout = 25000;
@@ -8693,7 +8776,7 @@ __HOSTS_INIT__
 
         private string ResolveLatestSingBoxZipUrl()
         {
-            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
+            EnsureModernTls();
             try
             {
                 HttpWebRequest r1 = (HttpWebRequest)WebRequest.Create("https://github.com/SagerNet/sing-box/releases/latest");
@@ -8756,7 +8839,7 @@ __HOSTS_INIT__
             SetTorStatus(isEn ? "Downloading sing-box..." : "Завантаження sing-box...", 12);
             await Task.Run(() =>
             {
-                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
+                EnsureModernTls();
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
                 req.Timeout = 25000;
                 req.ReadWriteTimeout = 25000;
@@ -9351,7 +9434,7 @@ __HOSTS_INIT__
 
             await Task.Run(() =>
             {
-                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
+                EnsureModernTls();
                 string directIp = "";
                 string tunnelIp = "";
                 bool torApiConfirmed = false;
@@ -9766,7 +9849,7 @@ __HOSTS_INIT__
                 List<string[]> rawCandidates = new List<string[]>();
                 try
                 {
-                    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
+                    EnsureModernTls();
                     HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://www.vpngate.net/api/iphone/");
                     req.Timeout = 16000;
                     req.ReadWriteTimeout = 16000;
@@ -9783,6 +9866,7 @@ __HOSTS_INIT__
                             if (p.Length < 15) continue;
                             string ip = p[1].Trim();
                             if (!Regex.IsMatch(ip, "^(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)$")) continue;
+                            if (IsPrivateOrReservedIpv4(ip)) continue;
                             string cc = Regex.Replace(p[6].Trim().ToUpperInvariant(), "[^A-Z]", "");
                             if (cc.Length != 2) continue;
                             int score = ParseIntSafe(p[2].Trim(), 0, 0, int.MaxValue);
@@ -10161,7 +10245,7 @@ __HOSTS_INIT__
             string resolvedLoc = "";
             await Task.Run(() =>
             {
-                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
+                EnsureModernTls();
                 try
                 {
                     HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://ipwho.is/");
@@ -10952,13 +11036,21 @@ __HOSTS_INIT__
         private static string GenerateHotspotPassword()
         {
             const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$";
-            byte[] buf = new byte[14];
+            const int targetLen = 16;
+            int maxValid = 256 - (256 % chars.Length);
+            StringBuilder sb = new StringBuilder(targetLen);
+            byte[] buf = new byte[32];
             using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create())
             {
-                rng.GetBytes(buf);
+                while (sb.Length < targetLen)
+                {
+                    rng.GetBytes(buf);
+                    for (int i = 0; i < buf.Length && sb.Length < targetLen; i++)
+                    {
+                        if (buf[i] < maxValid) sb.Append(chars[buf[i] % chars.Length]);
+                    }
+                }
             }
-            StringBuilder sb = new StringBuilder(14);
-            for (int i = 0; i < buf.Length; i++) sb.Append(chars[buf[i] % chars.Length]);
             return sb.ToString();
         }
 
@@ -11326,11 +11418,16 @@ __HOSTS_INIT__
                 return RunPowerShellEncoded(script, timeoutMs, out exitCode);
             }
             exitCode = -1;
-            string tmpOut = Path.Combine(Path.GetTempPath(), "anm_hs_" + Guid.NewGuid().ToString("N") + ".txt");
+            string runDir = GetPrivateRunDir();
+            string token = Guid.NewGuid().ToString("N");
+            string tmpScript = Path.Combine(runDir, "anm_el_" + token + ".ps1");
+            string tmpOut = Path.Combine(runDir, "anm_out_" + token + ".txt");
             try
             {
-                string wrapped = script + "\r\n";
-                string runner = "try { & { " + wrapped + " } *>&1 | Out-File -FilePath '" + SanitizePsSingleQuote(tmpOut) + "' -Encoding UTF8 } catch { $_.Exception.Message | Out-File -FilePath '" + SanitizePsSingleQuote(tmpOut) + "' -Encoding UTF8; exit 1 }";
+                File.WriteAllText(tmpScript, (script ?? "") + "\r\n", new UTF8Encoding(true));
+                string safeIn = SanitizePsSingleQuote(tmpScript);
+                string safeOut = SanitizePsSingleQuote(tmpOut);
+                string runner = "$s=[System.IO.File]::ReadAllText('" + safeIn + "',[System.Text.Encoding]::UTF8); try { & ([scriptblock]::Create($s)) *>&1 | Out-File -LiteralPath '" + safeOut + "' -Encoding UTF8 } catch { $_.Exception.Message | Out-File -LiteralPath '" + safeOut + "' -Encoding UTF8; exit 1 }";
                 ProcessStartInfo psi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand " + EncodePsCommand(runner))
                 {
                     UseShellExecute = true,
@@ -11358,6 +11455,7 @@ __HOSTS_INIT__
             }
             finally
             {
+                try { if (File.Exists(tmpScript)) File.Delete(tmpScript); } catch { }
                 try { if (File.Exists(tmpOut)) File.Delete(tmpOut); } catch { }
             }
         }
@@ -11491,7 +11589,7 @@ __HOSTS_INIT__
                 dlg.MinimizeBox = false;
                 dlg.ShowInTaskbar = false;
                 dlg.TopMost = true;
-                dlg.BackColor = cBg;
+                dlg.BackColor = cCanvas;
                 dlg.ForeColor = cText;
                 if (appIconSmall != null) dlg.Icon = appIconSmall;
 
@@ -11611,8 +11709,7 @@ __HOSTS_INIT__
                         StopTorAndRestoreProxy();
                         RollbackCreatedVpnProfiles();
                         string ps = BuildWindowsFullNetworkResetPsScript();
-                        int ec = 0;
-                        await Task.Run(() => RunPowerShellPossiblyElevated(ps, 45000, out ec));
+                        await Task.Run(() => { int ec = 0; RunPowerShellPossiblyElevated(ps, 45000, out ec); });
                     }
                     catch { }
                     choice = 2;
@@ -12003,7 +12100,7 @@ __HOSTS_INIT__
 
             try
             {
-                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
+                EnsureModernTls();
                 if (string.IsNullOrEmpty(lastExternalIp) || lastExternalIp == "—") await CheckExternalIpAsync();
 
                 lblSpeedPhase.Text = isEn ? "Measuring Ping..." : "Вимірювання Ping...";

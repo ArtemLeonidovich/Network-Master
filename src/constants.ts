@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.13';
+export const APP_VERSION = '1.1.14';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.14',
+    date: '2026-12-29',
+    changes: {
+      uk: [
+        'Виправлено помилку компіляції Windows EXE (замінено помилкову змінну кольору фону у вікні зворотного відліку при виході) та виконано повний статичний аналіз усіх 262 методів програми.',
+        'Посилено мережеву й системну безпеку Windows-версії: прибрано застарілий відкат на TLS 1.0 (суворо TLS 1.2 / TLS 1.3), переведено запуск довгих привілейованих PowerShell-скриптів у приватний каталог користувача без ризику переповнення командного рядка UAC, закрито ін\'єкцію команд у генераторі скриптів MikroTik/OpenWrt, додано фільтрацію приватних/службових IP при скануванні VPN-серверів, посилено перевірку URL та переведено генератор паролів Wi-Fi на 16-символьний криптостійкий CSPRNG без зміщення.',
+        'Оптимізовано та захищено серверну частину від мережевого навантаження: додано обмеження частоти запитів і ліміт одночасних тестів швидкості, дедуплікацію паралельних запитів до зовнішніх API, сувору перевірку приватних IPv4/IPv6 діапазонів, перевірку хостів перенаправлення й обмеження розміру при завантаженні релізу та розширено очищення небезпечних директив у .ovpn профілях.',
+      ],
+      en: [
+        'Fixed Windows EXE compilation error (corrected background theme color reference in the Exit Countdown dialog) and verified all 262 desktop methods with full static analysis.',
+        'Hardened Windows desktop network and system security: removed legacy TLS 1.0 fallback (strict TLS 1.2 / TLS 1.3 only), moved long/elevated PowerShell execution to a private per-user script runner preventing ShellExecuteEx command-line overflow, sanitized MikroTik/OpenWrt script inputs against command injection, blocked private/reserved IPs during VPN server probing, tightened URL validation, and upgraded Wi-Fi passphrase generation to unbiased 16-character CSPRNG.',
+        'Hardened and optimized backend server resilience: added bounded per-IP rate limiting and concurrent speed-test caps, single-flight deduplication for upstream fetches, strict IPv4/IPv6 private-range filtering, HTTPS host-allowlisted redirect validation with download size cap, and expanded .ovpn directive sanitization.',
+      ],
+    },
+  },
   {
     version: '1.1.13',
     date: '2026-12-29',

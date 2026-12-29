@@ -10,7 +10,16 @@ const __dirname = path.dirname(__filename);
 
 const ALLOWED_DOWNLOAD_PREFIX =
   'https://github.com/ArtemLeonidovich/Network-Master/releases/download/';
+const ALLOWED_RELEASE_REDIRECT_HOSTS = new Set([
+  'github.com',
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+  'github-releases.githubusercontent.com',
+]);
 const SAFE_SEMVER_RE = /^\d+\.\d+\.\d+$/;
+const MAX_EXE_DOWNLOAD_BYTES = 32 * 1024 * 1024;
+const MAX_CONCURRENT_SPEEDTESTS = 8;
+const MAX_RATE_KEYS = 2000;
 
 interface GitHubAsset {
   name?: string;
@@ -52,6 +61,7 @@ const UPDATE_CACHE_TTL_MS = 60_000;
 
 async function createServer() {
   const app = express();
+  app.disable('x-powered-by');
   const port = Number(process.env.PORT) || 3000;
 
   interface IspCacheEntry {
@@ -82,27 +92,71 @@ async function createServer() {
   }
 
   // Safe global response headers (intentionally omit X-Frame-Options for iframe preview compatibility)
-  app.use((_req, res, next) => {
+  app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (req.path.startsWith('/api/')) {
+      res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    }
     next();
   });
 
+  // Memory-bounded sliding-window per-IP rate limiter for /api/* routes (DoS & flood protection)
+  interface RateBucket {
+    windowStart: number;
+    count: number;
+  }
+  const rateBuckets = new Map<string, RateBucket>();
+  function createRateLimiter(bucketName: string, windowMs: number, maxRequests: number) {
+    return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+      const now = Date.now();
+      const clientKey = `${bucketName}:${extractClientIp(req) || 'local'}`;
+      if (rateBuckets.size >= MAX_RATE_KEYS) {
+        for (const [k, v] of rateBuckets) {
+          if (now - v.windowStart > 120_000) rateBuckets.delete(k);
+        }
+        if (rateBuckets.size >= MAX_RATE_KEYS) rateBuckets.clear();
+      }
+      const existing = rateBuckets.get(clientKey);
+      if (!existing || now - existing.windowStart >= windowMs) {
+        rateBuckets.set(clientKey, { windowStart: now, count: 1 });
+        next();
+        return;
+      }
+      if (existing.count >= maxRequests) {
+        res.setHeader('Retry-After', String(Math.ceil((windowMs - (now - existing.windowStart)) / 1000)));
+        res.status(429).json({ error: 'Too many requests. Please wait a moment and try again.' });
+        return;
+      }
+      existing.count += 1;
+      next();
+    };
+  }
+
+  app.use('/api/vpn/', createRateLimiter('vpn', 60_000, 30));
+  app.use('/api/speedtest/', createRateLimiter('speed', 60_000, 90));
+  app.use('/api/download-exe', createRateLimiter('dl', 60_000, 12));
+  app.use('/api/my-ip', createRateLimiter('ip', 60_000, 45));
+  app.use('/api/check-update', createRateLimiter('upd', 60_000, 30));
+
   const ispCache = new Map<string, IspCacheEntry>();
   const ISP_CACHE_TTL_MS = 10 * 60_000;
-  let vpnGateCache: {
+  interface VpnGateCache {
     fetchedAt: number;
     totalAvailable: number;
     testedCount: number;
     servers: VpnGateServer[];
-  } | null = null;
+  }
+  let vpnGateCache: VpnGateCache | null = null;
+  let vpnGateInFlight: Promise<VpnGateCache> | null = null;
+  let updateMetaInFlight: Promise<CachedUpdateMeta> | null = null;
+  let activeSpeedtests = 0;
   const VPNGATE_CACHE_TTL_MS = 5 * 60_000;
   const VPNGATE_REFRESH_COOLDOWN_MS = 15_000;
   const SAFE_IPV4_RE = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
-  const SAFE_IPV6_RE = /^[0-9a-fA-F:]{2,45}$/;
   const DANGEROUS_OVPN_DIRECTIVE_RE =
-    /^\s*(?:script-security|up|down|ipchange|route-up|route-pre-down|client-connect|client-disconnect|learn-address|tls-verify|auth-user-pass-verify|plugin|management|setenv|setenv-safe|http-proxy-option|crl-verify)\b/i;
+    /^\s*(?:script-security|up|down|ipchange|route-up|route-pre-down|client-connect|client-disconnect|learn-address|tls-verify|tls-crypt-v2-verify|auth-user-pass-verify|plugin|management|management-client|setenv|setenv-safe|http-proxy-option|crl-verify|config|cd|chroot|writepid|log|log-append|status|askpass)\b/i;
 
   function sanitizeOvpnConfig(raw: string): string {
     const cleaned = raw
@@ -226,7 +280,7 @@ async function createServer() {
           ? String(fwd[0]).split(',')[0].trim()
           : req.socket.remoteAddress || '';
     const cleaned = raw.replace(/^::ffff:/i, '').trim();
-    if (SAFE_IPV4_RE.test(cleaned) || SAFE_IPV6_RE.test(cleaned)) {
+    if (net.isIPv4(cleaned) || net.isIPv6(cleaned)) {
       return cleaned;
     }
     return '';
@@ -234,15 +288,33 @@ async function createServer() {
 
   function isPrivateIp(ip: string): boolean {
     if (!ip) return true;
-    return /^(0\.|127\.|10\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1?$|fc|fd|fe80)/i.test(
-      ip
-    );
+    const normalized = ip.trim().toLowerCase().replace(/^::ffff:/i, '');
+    if (net.isIPv4(normalized)) {
+      const octets = normalized.split('.').map((n) => parseInt(n, 10));
+      if (octets.length !== 4 || octets.some((n) => !Number.isFinite(n) || n < 0 || n > 255)) return true;
+      const [a, b] = octets;
+      if (a === 0 || a === 10 || a === 127) return true;
+      if (a === 100 && b >= 64 && b <= 127) return true;
+      if (a === 169 && b === 254) return true;
+      if (a === 172 && b >= 16 && b <= 31) return true;
+      if (a === 192 && b === 168) return true;
+      if (a === 198 && (b === 18 || b === 19)) return true;
+      if (a >= 224) return true;
+      return false;
+    }
+    if (net.isIPv6(normalized)) {
+      if (normalized === '::' || normalized === '::1') return true;
+      if (/^(?:fc|fd|fe[89ab]|ff)/i.test(normalized)) return true;
+      if (/^0{0,4}:0{0,4}:0{0,4}:0{0,4}:0{0,4}:0{0,4}:0{0,4}:0{0,3}[01]$/.test(normalized)) return true;
+      return false;
+    }
+    return true;
   }
 
   async function lookupIsp(ip: string): Promise<IspCacheEntry> {
     const empty: IspCacheEntry = { fetchedAt: Date.now(), isp: '', org: '', country: '', city: '' };
     if (!ip || isPrivateIp(ip)) return empty;
-    if (!SAFE_IPV4_RE.test(ip) && !SAFE_IPV6_RE.test(ip)) return empty;
+    if (!net.isIPv4(ip) && !net.isIPv6(ip)) return empty;
 
     const cached = ispCache.get(ip);
     if (cached && Date.now() - cached.fetchedAt < ISP_CACHE_TTL_MS) return cached;
@@ -285,16 +357,22 @@ async function createServer() {
       if (!force && age < VPNGATE_CACHE_TTL_MS) return vpnGateCache;
       if (force && age < VPNGATE_REFRESH_COOLDOWN_MS) return vpnGateCache;
     }
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 16000);
-    const resp = await fetch('https://www.vpngate.net/api/iphone/', {
-      signal: ctrl.signal,
-      headers: { 'User-Agent': `${APP_NAME}/${APP_VERSION}` },
-    });
-    clearTimeout(timer);
-    if (!resp.ok) {
-      throw new Error(`VPNGate HTTP ${resp.status}`);
-    }
+    if (vpnGateInFlight) return vpnGateInFlight;
+    vpnGateInFlight = (async () => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 16000);
+      let resp: Response;
+      try {
+        resp = await fetch('https://www.vpngate.net/api/iphone/', {
+          signal: ctrl.signal,
+          headers: { 'User-Agent': `${APP_NAME}/${APP_VERSION}` },
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+      if (!resp.ok) {
+        throw new Error(`VPNGate HTTP ${resp.status}`);
+      }
     const text = await resp.text();
     const lines = text.split(/\r?\n/);
     const all: VpnGateServer[] = [];
@@ -382,13 +460,19 @@ async function createServer() {
       return b.score - a.score;
     });
 
-    vpnGateCache = {
-      fetchedAt: Date.now(),
-      totalAvailable: all.length,
-      testedCount,
-      servers: verified.slice(0, 28),
-    };
-    return vpnGateCache;
+      vpnGateCache = {
+        fetchedAt: Date.now(),
+        totalAvailable: all.length,
+        testedCount,
+        servers: verified.slice(0, 28),
+      };
+      return vpnGateCache;
+    })();
+    try {
+      return await vpnGateInFlight;
+    } finally {
+      vpnGateInFlight = null;
+    }
   }
 
   // Same-origin observed client exit IP + real ISP lookup endpoint
@@ -552,6 +636,19 @@ async function createServer() {
   });
 
   app.get('/api/speedtest/download', (req, res) => {
+    if (activeSpeedtests >= MAX_CONCURRENT_SPEEDTESTS) {
+      res.status(429).json({ error: 'Too many concurrent speed tests. Please retry shortly.' });
+      return;
+    }
+    activeSpeedtests++;
+    let released = false;
+    const release = () => {
+      if (!released) {
+        released = true;
+        activeSpeedtests = Math.max(0, activeSpeedtests - 1);
+      }
+    };
+
     const raw = typeof req.query.bytes === 'string' ? parseInt(req.query.bytes, 10) : 4 * 1024 * 1024;
     const targetBytes = Number.isFinite(raw)
       ? Math.max(SPEEDTEST_MIN_BYTES, Math.min(SPEEDTEST_MAX_BYTES, raw))
@@ -565,7 +662,9 @@ async function createServer() {
     let closed = false;
     req.on('close', () => {
       closed = true;
+      release();
     });
+    res.on('finish', release);
 
     const pump = () => {
       while (remaining > 0 && !closed) {
@@ -584,6 +683,19 @@ async function createServer() {
   });
 
   app.post('/api/speedtest/upload', (req, res) => {
+    if (activeSpeedtests >= MAX_CONCURRENT_SPEEDTESTS) {
+      res.status(429).json({ error: 'Too many concurrent speed tests. Please retry shortly.' });
+      return;
+    }
+    activeSpeedtests++;
+    let released = false;
+    const release = () => {
+      if (!released) {
+        released = true;
+        activeSpeedtests = Math.max(0, activeSpeedtests - 1);
+      }
+    };
+
     const startedAt = Date.now();
     let received = 0;
     let exceeded = false;
@@ -593,6 +705,7 @@ async function createServer() {
       if (received > SPEEDTEST_MAX_BYTES && !exceeded) {
         exceeded = true;
         req.destroy();
+        release();
         if (!res.headersSent) {
           res.setHeader('Cache-Control', 'no-store');
           res.status(413).json({ error: 'Payload exceeds speed test limit.' });
@@ -601,6 +714,7 @@ async function createServer() {
     });
 
     req.on('end', () => {
+      release();
       if (exceeded || res.headersSent) return;
       const elapsedMs = Math.max(1, Date.now() - startedAt);
       res.setHeader('Cache-Control', 'no-store');
@@ -608,14 +722,52 @@ async function createServer() {
       res.status(200).json({ bytes: received, serverMs: elapsedMs });
     });
 
+    req.on('close', release);
     req.on('error', () => {
+      release();
       if (!res.headersSent) {
         res.status(400).json({ error: 'Upload stream interrupted.' });
       }
     });
   });
 
-  // Same-origin cached update check proxy to avoid browser CORS/rate-limit issues
+  async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...init, signal: ctrl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function fetchAllowlistedReleaseFile(initialUrl: string): Promise<Response> {
+    let currentUrl = initialUrl;
+    for (let hop = 0; hop < 4; hop++) {
+      const parsed = new URL(currentUrl);
+      if (parsed.protocol !== 'https:' || !ALLOWED_RELEASE_REDIRECT_HOSTS.has(parsed.hostname.toLowerCase())) {
+        throw new Error('Disallowed release download host');
+      }
+      const r = await fetchWithTimeout(
+        currentUrl,
+        {
+          headers: { 'User-Agent': `NetworkMaster/${APP_VERSION}` },
+          redirect: 'manual',
+        },
+        30_000
+      );
+      if (r.status >= 300 && r.status < 400) {
+        const loc = r.headers.get('location');
+        if (!loc) throw new Error('Empty redirect location');
+        currentUrl = new URL(loc, currentUrl).toString();
+        continue;
+      }
+      return r;
+    }
+    throw new Error('Too many release redirects');
+  }
+
+  // Same-origin cached update check proxy with single-flight deduplication and strict timeout
   app.get('/api/check-update', async (_req, res) => {
     try {
       const now = Date.now();
@@ -625,60 +777,71 @@ async function createServer() {
         return;
       }
 
-      const metaRes = await fetch(UPDATE_CHECK_ENDPOINT, {
-        headers: {
-          Accept: 'application/vnd.github+json',
-          'User-Agent': `NetworkMaster/${APP_VERSION}`,
-        },
-      });
+      if (!updateMetaInFlight) {
+        updateMetaInFlight = (async (): Promise<CachedUpdateMeta> => {
+          const metaRes = await fetchWithTimeout(
+            UPDATE_CHECK_ENDPOINT,
+            {
+              headers: {
+                Accept: 'application/vnd.github+json',
+                'User-Agent': `NetworkMaster/${APP_VERSION}`,
+              },
+            },
+            10_000
+          );
 
-      if (metaRes.status === 404) {
-        const payload = { status: 'no-releases', assets: [] };
-        cachedUpdateMeta = { fetchedAt: now, status: 200, payload };
-        res.setHeader('Cache-Control', 'no-store');
-        res.status(200).json(payload);
-        return;
+          if (metaRes.status === 404) {
+            return { fetchedAt: Date.now(), status: 200, payload: { status: 'no-releases', assets: [] } };
+          }
+          if (!metaRes.ok) {
+            return {
+              fetchedAt: Date.now(),
+              status: 502,
+              payload: {
+                status: 'error',
+                code: metaRes.status,
+                error: 'Update service returned HTTP ' + metaRes.status,
+              },
+            };
+          }
+
+          const release = (await metaRes.json()) as GitHubRelease & {
+            name?: string;
+            body?: string;
+            published_at?: string;
+          };
+          const payload = {
+            status: 'ok',
+            tag_name: release.tag_name || '',
+            name: release.name || '',
+            body: release.body || '',
+            published_at: release.published_at || '',
+            assets: (release.assets || []).map((a) => ({
+              name: a.name || '',
+              size: a.size || 0,
+              browser_download_url: a.browser_download_url || '',
+            })),
+          };
+          return { fetchedAt: Date.now(), status: 200, payload };
+        })();
       }
 
-      if (!metaRes.ok) {
-        res.setHeader('Cache-Control', 'no-store');
-        res.status(502).json({
-          status: 'error',
-          code: metaRes.status,
-          error: 'Update service returned HTTP ' + metaRes.status,
-        });
-        return;
+      let meta: CachedUpdateMeta;
+      try {
+        meta = await updateMetaInFlight;
+      } finally {
+        updateMetaInFlight = null;
       }
-
-      const release = (await metaRes.json()) as GitHubRelease & {
-        name?: string;
-        body?: string;
-        published_at?: string;
-      };
-      const payload = {
-        status: 'ok',
-        tag_name: release.tag_name || '',
-        name: release.name || '',
-        body: release.body || '',
-        published_at: release.published_at || '',
-        assets: (release.assets || []).map((a) => ({
-          name: a.name || '',
-          size: a.size || 0,
-          browser_download_url: a.browser_download_url || '',
-        })),
-      };
-      cachedUpdateMeta = { fetchedAt: now, status: 200, payload };
+      if (meta.status === 200) cachedUpdateMeta = meta;
       res.setHeader('Cache-Control', 'no-store');
-      res.status(200).json(payload);
+      res.status(meta.status).json(meta.payload);
     } catch {
       res.setHeader('Cache-Control', 'no-store');
       res.status(502).json({ status: 'error', error: 'Update check proxy error.' });
     }
   });
 
-  // Same-origin download proxy so browsers strictly honor Content-Disposition
-  // with the exact current version filename (e.g., "NetworkMaster v1.0.18.exe")
-  // instead of falling back to GitHub's dot-sanitized asset name.
+  // Same-origin download proxy with strict HTTPS host allowlist, timeout, size cap & PE integrity check
   app.get('/api/download-exe', async (req, res) => {
     try {
       const requestedRaw =
@@ -699,12 +862,16 @@ async function createServer() {
         return;
       }
 
-      const metaRes = await fetch(UPDATE_CHECK_ENDPOINT, {
-        headers: {
-          Accept: 'application/vnd.github+json',
-          'User-Agent': `NetworkMaster/${APP_VERSION}`,
+      const metaRes = await fetchWithTimeout(
+        UPDATE_CHECK_ENDPOINT,
+        {
+          headers: {
+            Accept: 'application/vnd.github+json',
+            'User-Agent': `NetworkMaster/${APP_VERSION}`,
+          },
         },
-      });
+        10_000
+      );
 
       if (!metaRes.ok) {
         res.status(metaRes.status === 404 ? 404 : 502).json({
@@ -731,20 +898,39 @@ async function createServer() {
         return;
       }
 
-      const fileRes = await fetch(exeAsset.browser_download_url, {
-        headers: {
-          'User-Agent': `NetworkMaster/${APP_VERSION}`,
-        },
-        redirect: 'follow',
-      });
+      if (typeof exeAsset.size === 'number' && exeAsset.size > MAX_EXE_DOWNLOAD_BYTES) {
+        res.status(502).json({ error: 'Release asset exceeds maximum allowed size.' });
+        return;
+      }
 
+      const fileRes = await fetchAllowlistedReleaseFile(exeAsset.browser_download_url);
       if (!fileRes.ok || !fileRes.body) {
         res.status(502).json({ error: 'Failed to retrieve release executable.' });
         return;
       }
 
-      const arrBuf = await fileRes.arrayBuffer();
-      const buf = Buffer.from(arrBuf);
+      const reader = fileRes.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let totalBytes = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          totalBytes += value.byteLength;
+          if (totalBytes > MAX_EXE_DOWNLOAD_BYTES) {
+            try {
+              await reader.cancel();
+            } catch {
+              // ignore
+            }
+            res.status(502).json({ error: 'Release asset exceeds maximum allowed size.' });
+            return;
+          }
+          chunks.push(value);
+        }
+      }
+
+      const buf = Buffer.concat(chunks, totalBytes);
       if (
         !isValidPeBuffer(buf) ||
         (typeof exeAsset.size === 'number' && exeAsset.size > 0 && buf.length !== exeAsset.size)

@@ -200,15 +200,23 @@ export function resolveAutoHotspotGateway(
 
 export function generateStrongHotspotPassword(length = 16): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*';
-  const arr = new Uint32Array(length);
-  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-    crypto.getRandomValues(arr);
-  } else {
-    for (let i = 0; i < length; i++) arr[i] = Math.floor(Math.random() * 100000);
-  }
+  const maxValid = 256 - (256 % chars.length);
+  const cryptoApi = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined;
   let out = '';
+  if (cryptoApi && typeof cryptoApi.getRandomValues === 'function') {
+    const buf = new Uint8Array(Math.max(32, length * 2));
+    while (out.length < length) {
+      cryptoApi.getRandomValues(buf);
+      for (let i = 0; i < buf.length && out.length < length; i++) {
+        if (buf[i] < maxValid) {
+          out += chars[buf[i] % chars.length];
+        }
+      }
+    }
+    return out;
+  }
   for (let i = 0; i < length; i++) {
-    out += chars[arr[i] % chars.length];
+    out += chars[Math.floor(Math.random() * chars.length)];
   }
   return out;
 }
