@@ -2,16 +2,35 @@ import { APP_AUTHOR, APP_NAME, APP_VERSION } from '../constants';
 import { NetworkConfig, NetworkPrinter, ScriptFormat, TargetOS } from '../types';
 import { isValidIPv4, isValidSubnetMask, maskToCidr } from './network';
 
+function stripCtrl(str: string | undefined | null): string {
+  return String(str ?? '').replace(/[\r\n\0]/g, ' ').trim();
+}
+
 function psEscape(str: string): string {
-  return str.replace(/'/g, "''");
+  return stripCtrl(str).replace(/'/g, "''");
+}
+
+function psInlineSafe(str: string): string {
+  return stripCtrl(str).replace(/["`$\r\n\0;|&<>']/g, '');
 }
 
 function shEscape(str: string): string {
-  return str.replace(/'/g, `'\\''`);
+  return stripCtrl(str).replace(/'/g, `'\\''`);
 }
 
 function batEscape(str: string): string {
-  return str.replace(/[%^&|<>"]/g, (ch) => (ch === '%' ? '%%' : `^${ch}`));
+  return stripCtrl(str)
+    .replace(/["!]/g, '')
+    .replace(/[%^&|<>]/g, (ch) => (ch === '%' ? '%%' : `^${ch}`));
+}
+
+function xmlEscape(str: string): string {
+  return stripCtrl(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
 }
 
 function sanitizeId(name: string): string {
@@ -121,7 +140,7 @@ export function generateWindowsPowerShell(
         const pName = psEscape(printer.name);
         lines.push(`if (Get-Printer -Name '${pName}' -ErrorAction SilentlyContinue) {`);
         lines.push(`  Remove-Printer -Name '${pName}' -ErrorAction SilentlyContinue`);
-        lines.push(`  Write-Ok "Видалено принтер: ${pName}"`);
+        lines.push(`  Write-Ok 'Видалено принтер: ${pName}'`);
         lines.push('}');
       });
       lines.push('');
@@ -153,12 +172,12 @@ export function generateWindowsPowerShell(
     lines.push('Set-NetIPInterface -InterfaceIndex $Adapter.ifIndex -Dhcp Enabled');
   } else {
     const prefix = isValidSubnetMask(network.subnetMask) ? maskToCidr(network.subnetMask) : 24;
-    const ip = psEscape(network.ipAddress.trim());
-    const gw = psEscape(network.gateway.trim());
-    lines.push(`Write-Step "Призначення статичної IP-адреси ${ip}/${prefix}..."`);
+    const ip = isValidIPv4(network.ipAddress) ? network.ipAddress.trim() : psEscape(network.ipAddress.trim());
+    const gw = isValidIPv4(network.gateway) ? network.gateway.trim() : '';
+    lines.push(`Write-Step 'Призначення статичної IP-адреси ${ip}/${prefix}...'`);
     lines.push('Set-NetIPInterface -InterfaceIndex $Adapter.ifIndex -Dhcp Disabled -ErrorAction SilentlyContinue');
     lines.push('Remove-NetIPAddress -InterfaceIndex $Adapter.ifIndex -AddressFamily IPv4 -Confirm:$false -ErrorAction SilentlyContinue');
-    if (gw && isValidIPv4(network.gateway)) {
+    if (gw) {
       lines.push('Remove-NetRoute -InterfaceIndex $Adapter.ifIndex -AddressFamily IPv4 -Confirm:$false -ErrorAction SilentlyContinue');
       lines.push(
         `New-NetIPAddress -InterfaceIndex $Adapter.ifIndex -IPAddress '${ip}' -PrefixLength ${prefix} -DefaultGateway '${gw}' -ErrorAction Stop | Out-Null`
@@ -168,7 +187,7 @@ export function generateWindowsPowerShell(
         `New-NetIPAddress -InterfaceIndex $Adapter.ifIndex -IPAddress '${ip}' -PrefixLength ${prefix} -ErrorAction Stop | Out-Null`
       );
     }
-    lines.push(`Write-Ok "IP-адресу ${ip}/${prefix} встановлено."`);
+    lines.push(`Write-Ok 'IP-адресу ${ip}/${prefix} встановлено.'`);
   }
 
   const dnsServers = [network.dnsPrimary.trim(), network.dnsSecondary.trim()].filter(isValidIPv4);
@@ -241,33 +260,35 @@ export function generateWindowsPowerShell(
   }
 
   if (network.options.enableWifi && network.options.wifiSsid.trim()) {
-    const ssid = psEscape(network.options.wifiSsid.trim());
+    const ssidPs = psEscape(network.options.wifiSsid.trim());
+    const ssidXml = xmlEscape(network.options.wifiSsid.trim());
     const auth = network.options.wifiSecurity === 'WPA3' ? 'WPA3SAE' : network.options.wifiSecurity === 'OPEN' ? 'open' : 'WPA2PSK';
     const encryption = network.options.wifiSecurity === 'OPEN' ? 'none' : 'AES';
-    const keyVal = network.options.wifiPassword
-      ? psEscape(network.options.wifiPassword)
+    const keyXml = network.options.wifiPassword
+      ? xmlEscape(network.options.wifiPassword)
       : 'ВВЕДІТЬ_ПАРОЛЬ_WIFI';
     lines.push('# Wi-Fi підключення');
-    lines.push(`Write-Step "Створення профілю Wi-Fi для мережі ${ssid}..."`);
-    lines.push(`$WifiXml = @"`);
+    lines.push(`Write-Step 'Створення профілю Wi-Fi для мережі ${ssidPs}...'`);
+    lines.push(`$WifiXml = @'`);
     lines.push(`<?xml version="1.0"?>`);
     lines.push(`<WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1">`);
-    lines.push(`  <name>${ssid}</name>`);
-    lines.push(`  <SSIDConfig><SSID><name>${ssid}</name></SSID></SSIDConfig>`);
+    lines.push(`  <name>${ssidXml}</name>`);
+    lines.push(`  <SSIDConfig><SSID><name>${ssidXml}</name></SSID></SSIDConfig>`);
     lines.push(`  <connectionType>ESS</connectionType>`);
     lines.push(`  <connectionMode>auto</connectionMode>`);
     lines.push(`  <MSM><security><authEncryption><authentication>${auth}</authentication><encryption>${encryption}</encryption><useOneX>false</useOneX></authEncryption>`);
     if (network.options.wifiSecurity !== 'OPEN') {
-      lines.push(`  <sharedKey><keyType>passPhrase</keyType><protected>false</protected><keyMaterial>${keyVal}</keyMaterial></sharedKey>`);
+      lines.push(`  <sharedKey><keyType>passPhrase</keyType><protected>false</protected><keyMaterial>${keyXml}</keyMaterial></sharedKey>`);
     }
     lines.push(`  </security></MSM></WLANProfile>`);
-    lines.push(`"@`);
+    lines.push(`'@`);
     lines.push('$WifiPath = Join-Path $env:TEMP "wifi_profile.xml"');
     lines.push('$WifiXml | Set-Content -Path $WifiPath -Encoding UTF8');
     lines.push('netsh wlan add profile filename="$WifiPath" user=all | Out-Null');
-    lines.push(`netsh wlan connect name="${ssid}" | Out-Null`);
+    lines.push(`$WifiName = '${ssidPs}'`);
+    lines.push('netsh wlan connect name="$WifiName" | Out-Null');
     lines.push('Remove-Item -Path $WifiPath -Force -ErrorAction SilentlyContinue');
-    lines.push(`Write-Ok "Профіль Wi-Fi '${ssid}' додано."`);
+    lines.push(`Write-Ok 'Профіль Wi-Fi ${ssidPs} додано.'`);
     lines.push('');
   }
 
@@ -278,11 +299,13 @@ export function generateWindowsPowerShell(
     lines.push('$HostsPath = "$env:SystemRoot\\System32\\drivers\\etc\\hosts"');
     lines.push('$HostsContent = Get-Content -Path $HostsPath -Raw -ErrorAction SilentlyContinue');
     validHosts.forEach((h) => {
-      const entry = `${h.ip.trim()} ${h.hostname.trim()}`;
+      const safeHost = stripCtrl(h.hostname).replace(/[^a-zA-Z0-9._-]/g, '');
+      if (!safeHost) return;
+      const entry = `${h.ip.trim()} ${safeHost}`;
       const comment = h.comment.trim() ? ` # ${psEscape(h.comment.trim())}` : '';
-      lines.push(`if ($HostsContent -notmatch [regex]::Escape('${psEscape(h.hostname.trim())}')) {`);
-      lines.push(`  Add-Content -Path $HostsPath -Value "\`r\`n${entry}${comment}" -Encoding ASCII`);
-      lines.push(`  Write-Ok "Додано до hosts: ${entry}"`);
+      lines.push(`if ($HostsContent -notmatch [regex]::Escape('${psEscape(safeHost)}')) {`);
+      lines.push(`  Add-Content -Path $HostsPath -Value ("\`r\`n" + '${psEscape(entry)}${comment}') -Encoding ASCII`);
+      lines.push(`  Write-Ok 'Додано до hosts: ${psEscape(entry)}'`);
       lines.push('}');
     });
     lines.push('');
@@ -307,8 +330,8 @@ export function generateWindowsPowerShell(
       const pPort = printer.port || 9100;
       const portName = `IP_${pHost}_${pPort}`;
 
-      lines.push(`# Принтер ${idx + 1}: ${pName}`);
-      lines.push(`Write-Step "Налаштування принтера: ${pName} (${pHost}:${pPort})..."`);
+      lines.push(`# Принтер ${idx + 1}: ${stripCtrl(printer.name)}`);
+      lines.push(`Write-Step 'Налаштування принтера: ${pName} (${pHost}:${pPort})...'`);
 
       if (printer.protocol === 'smb') {
         const sharePath = pHost.startsWith('\\\\')
@@ -316,18 +339,18 @@ export function generateWindowsPowerShell(
           : `\\\\${pHost}\\${psEscape(printer.queueName.trim() || 'Printer')}`;
         lines.push(`try {`);
         lines.push(`  Add-Printer -ConnectionName '${sharePath}' -ErrorAction Stop`);
-        lines.push(`  Write-Ok "Підключено спільний принтер: ${sharePath}"`);
+        lines.push(`  Write-Ok 'Підключено спільний принтер: ${sharePath}'`);
         if (printer.isDefault) {
           lines.push(`  (New-Object -ComObject WScript.Network).SetDefaultPrinter('${sharePath}')`);
-          lines.push(`  Write-Ok "Встановлено за замовчуванням: ${sharePath}"`);
+          lines.push(`  Write-Ok 'Встановлено за замовчуванням: ${sharePath}'`);
         }
         lines.push(`} catch {`);
-        lines.push(`  Write-Err "Не вдалося підключити ${sharePath}: $($_.Exception.Message)"`);
+        lines.push(`  Write-Err ('Не вдалося підключити ${sharePath}: ' + $_.Exception.Message)`);
         lines.push(`}`);
       } else {
         if (printer.checkReachability) {
           lines.push(`$Reachable = Test-NetConnection -ComputerName '${pHost}' -Port ${pPort} -InformationLevel Quiet -WarningAction SilentlyContinue`);
-          lines.push(`if (-not $Reachable) { Write-Warn "Порт ${pPort} на ${pHost} зараз недоступний, але принтер все одно буде додано." }`);
+          lines.push(`if (-not $Reachable) { Write-Warn 'Порт ${pPort} на ${pHost} зараз недоступний, але принтер все одно буде додано.' }`);
         }
 
         lines.push(`if (-not (Get-PrinterPort -Name '${portName}' -ErrorAction SilentlyContinue)) {`);
@@ -341,25 +364,26 @@ export function generateWindowsPowerShell(
             `  Add-PrinterPort -Name '${portName}' -PrinterHostAddress '${pHost}' -PortNumber ${pPort}`
           );
         }
-        lines.push(`  Write-Ok "Створено порт ${portName}"`);
+        lines.push(`  Write-Ok 'Створено порт ${portName}'`);
         lines.push('}');
 
         lines.push(`$DriverExists = Get-PrinterDriver -Name '${pDriver}' -ErrorAction SilentlyContinue`);
         lines.push(`if (-not $DriverExists) {`);
         if (printer.autoDriverWindowsUpdate !== false) {
-          lines.push(`  Write-Step "Пошук драйвера '${pDriver}' у Windows Update..."`);
+          const driverToken = (printer.driver.split(' ')[0] || 'Printer').replace(/[^a-zA-Z0-9_-]/g, '') || 'Printer';
+          lines.push(`  Write-Step 'Пошук драйвера ${pDriver} у Windows Update...'`);
           lines.push(`  try {`);
           lines.push(`    Set-ItemProperty -Path "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\DriverSearching" -Name "SearchOrderConfig" -Value 1 -ErrorAction SilentlyContinue`);
           lines.push(`    $WuSession = New-Object -ComObject Microsoft.Update.Session`);
           lines.push(`    $WuSearch = $WuSession.CreateUpdateSearcher().Search("IsInstalled=0 and Type='Driver'")`);
-          lines.push(`    $WuMatch = $WuSearch.Updates | Where-Object { $_.Title -match '${psEscape(printer.driver.split(' ')[0] || 'Printer')}|Printer|PCL' } | Select-Object -First 1`);
+          lines.push(`    $WuMatch = $WuSearch.Updates | Where-Object { $_.Title -match '${driverToken}|Printer|PCL' } | Select-Object -First 1`);
           lines.push(`    if ($WuMatch) {`);
-          lines.push(`      Write-Ok "Завантаження драйвера з Windows Update: $($WuMatch.Title)"`);
+          lines.push(`      Write-Ok ("Завантаження драйвера з Windows Update: " + $WuMatch.Title)`);
           lines.push(`      $WuColl = New-Object -ComObject Microsoft.Update.UpdateColl; [void]$WuColl.Add($WuMatch)`);
           lines.push(`      $WuDl = $WuSession.CreateUpdateDownloader(); $WuDl.Updates = $WuColl; $WuDl.Download() | Out-Null`);
           lines.push(`      $WuIns = $WuSession.CreateUpdateInstaller(); $WuIns.Updates = $WuColl; $WuIns.Install() | Out-Null`);
           lines.push(`    }`);
-          lines.push(`  } catch { Write-Warn "Не вдалося отримати драйвер із Windows Update: $($_.Exception.Message)" }`);
+          lines.push(`  } catch { Write-Warn ("Не вдалося отримати драйвер із Windows Update: " + $_.Exception.Message) }`);
         }
         lines.push(`  Add-PrinterDriver -Name '${pDriver}' -ErrorAction SilentlyContinue`);
         lines.push('}');
@@ -367,27 +391,27 @@ export function generateWindowsPowerShell(
 
         lines.push(`if (Get-Printer -Name '${pName}' -ErrorAction SilentlyContinue) {`);
         lines.push(`  Set-Printer -Name '${pName}' -PortName '${portName}' -DriverName $SelectedDriver${pLocation ? ` -Location '${pLocation}'` : ''}`);
-        lines.push(`  Write-Ok "Оновлено принтер: ${pName}"`);
+        lines.push(`  Write-Ok 'Оновлено принтер: ${pName}'`);
         lines.push('} else {');
         lines.push(`  try {`);
         lines.push(`    Add-Printer -Name '${pName}' -PortName '${portName}' -DriverName $SelectedDriver${pLocation ? ` -Location '${pLocation}'` : ''} -ErrorAction Stop`);
-        lines.push(`    Write-Ok "Підключено принтер: ${pName}"`);
+        lines.push(`    Write-Ok 'Підключено принтер: ${pName}'`);
         lines.push(`  } catch {`);
-        lines.push(`    Write-Err "Помилка додавання '${pName}': $($_.Exception.Message)"`);
-        lines.push(`    Write-Warn "Встановіть драйвер '${pDriver}' вручну та повторіть запуск."`);
+        lines.push(`    Write-Err ('Помилка додавання ${pName}: ' + $_.Exception.Message)`);
+        lines.push(`    Write-Warn 'Встановіть драйвер ${pDriver} вручну та повторіть запуск.'`);
         lines.push('  }');
         lines.push('}');
 
         if (printer.isDefault) {
           lines.push(`(New-Object -ComObject WScript.Network).SetDefaultPrinter('${pName}')`);
-          lines.push(`Write-Ok "Принтер за замовчуванням: ${pName}"`);
+          lines.push(`Write-Ok 'Принтер за замовчуванням: ${pName}'`);
         }
 
         if (printer.testPage) {
           lines.push(`try {`);
-          lines.push(`  Get-WmiObject -Query "SELECT * FROM Win32_Printer WHERE Name = '${pName}'" | Invoke-WmiMethod -Name PrintTestPage | Out-Null`);
-          lines.push(`  Write-Ok "Відправлено тестову сторінку на ${pName}"`);
-          lines.push(`} catch { Write-Warn "Не вдалося надрукувати тестову сторінку на ${pName}" }`);
+          lines.push(`  Get-CimInstance -ClassName Win32_Printer | Where-Object { $_.Name -eq '${pName}' } | Invoke-CimMethod -MethodName PrintTestPage | Out-Null`);
+          lines.push(`  Write-Ok 'Відправлено тестову сторінку на ${pName}'`);
+          lines.push(`} catch { Write-Warn 'Не вдалося надрукувати тестову сторінку на ${pName}' }`);
         }
       }
       lines.push('');
@@ -510,19 +534,19 @@ export function generateWindowsBatch(
   if (activePrinters.length > 0) {
     lines.push('echo [*] Підключення принтерів через PowerShell...');
     activePrinters.forEach((p) => {
-      const pName = psEscape(p.name);
-      const pHost = psEscape(p.host.trim());
-      const pDriver = psEscape(p.driver.trim() || 'Microsoft IPP Class Driver');
-      const pPort = p.port || 9100;
+      const pName = psInlineSafe(p.name);
+      const pHost = psInlineSafe(p.host.trim());
+      const pDriver = psInlineSafe(p.driver.trim() || 'Microsoft IPP Class Driver');
+      const pPort = Number.isFinite(p.port) && p.port >= 1 && p.port <= 65535 ? p.port : 9100;
       const portName = `IP_${pHost}_${pPort}`;
       if (p.protocol === 'smb') {
         const sharePath = pHost.startsWith('\\\\')
-          ? pHost
-          : `\\\\${pHost}\\${psEscape(p.queueName.trim() || 'Printer')}`;
+          ? batEscape(pHost)
+          : batEscape(`\\\\${pHost}\\${psInlineSafe(p.queueName.trim() || 'Printer')}`);
         lines.push(`rundll32 printui.dll,PrintUIEntry /in /n "${sharePath}"`);
       } else {
         lines.push(
-          `powershell -NoProfile -ExecutionPolicy Bypass -Command "if (-not (Get-PrinterPort -Name '${portName}' -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name '${portName}' -PrinterHostAddress '${pHost}' -PortNumber ${pPort} }; Add-PrinterDriver -Name '${pDriver}' -ErrorAction SilentlyContinue; Add-Printer -Name '${pName}' -PortName '${portName}' -DriverName '${pDriver}' -ErrorAction SilentlyContinue"`
+          `powershell -NoProfile -ExecutionPolicy Bypass -Command "if (-not (Get-PrinterPort -Name '${pName ? portName : 'IP_Printer'}' -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name '${portName}' -PrinterHostAddress '${pHost}' -PortNumber ${pPort} }; Add-PrinterDriver -Name '${pDriver}' -ErrorAction SilentlyContinue; Add-Printer -Name '${pName}' -PortName '${portName}' -DriverName '${pDriver}' -ErrorAction SilentlyContinue"`
         );
       }
       if (p.isDefault) {
@@ -660,10 +684,10 @@ export function generateLinuxBash(
       const desc = shEscape(printer.name);
       const loc = shEscape(printer.location.trim());
 
-      lines.push(`echo "[*] Додавання принтера: ${desc} (${uri})..."`);
+      lines.push(`echo '[*] Додавання принтера: ${desc} (${uri})...'`);
       if (printer.checkReachability && isValidIPv4(printer.host)) {
         lines.push(
-          `command -v nc >/dev/null 2>&1 && (nc -z -w 2 '${printer.host.trim()}' ${printer.port || 9100} || echo "[!] Порт ${printer.port || 9100} на ${printer.host.trim()} недоступний") || true`
+          `command -v nc >/dev/null 2>&1 && (nc -z -w 2 '${printer.host.trim()}' ${printer.port || 9100} || echo '[!] Порт ${printer.port || 9100} на ${printer.host.trim()} недоступний') || true`
         );
       }
 
@@ -676,9 +700,9 @@ export function generateLinuxBash(
         lines.push(`lpoptions -d '${queueId}'`);
       }
       if (printer.testPage) {
-        lines.push(`echo "Тестова сторінка — ${APP_NAME} v${APP_VERSION}" | lp -d '${queueId}' || true`);
+        lines.push(`echo 'Тестова сторінка — ${APP_NAME} v${APP_VERSION}' | lp -d '${queueId}' || true`);
       }
-      lines.push(`echo "[+] Принтер '${desc}' готовий."`);
+      lines.push(`echo '[+] Принтер ${desc} готовий.'`);
       lines.push('');
     });
   }
@@ -768,7 +792,7 @@ export function generateMacOsBash(
         printer.driver === 'everywhere' || printer.driver === 'raw'
           ? `-m '${printer.driver}'`
           : `-P '${shEscape(printer.driver)}'`;
-      lines.push(`echo "[*] Підключення принтера: ${desc}..."`);
+      lines.push(`echo '[*] Підключення принтера: ${desc}...'`);
       lines.push(
         `lpadmin -p '${queueId}' -E -v '${uri}' ${modelFlag} -D '${desc}'${loc ? ` -L '${loc}'` : ''}`
       );
@@ -776,7 +800,7 @@ export function generateMacOsBash(
         lines.push(`lpoptions -d '${queueId}'`);
       }
       if (printer.testPage) {
-        lines.push(`echo "Тестова сторінка — ${APP_NAME} v${APP_VERSION}" | lp -d '${queueId}' || true`);
+        lines.push(`echo 'Тестова сторінка — ${APP_NAME} v${APP_VERSION}' | lp -d '${queueId}' || true`);
       }
     });
     lines.push('');

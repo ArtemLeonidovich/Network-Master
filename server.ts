@@ -74,13 +74,32 @@ async function createServer() {
     ovpnBase64: string;
   }
 
+  // Safe global response headers (intentionally omit X-Frame-Options for iframe preview compatibility)
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+  });
+
   const ispCache = new Map<string, IspCacheEntry>();
   const ISP_CACHE_TTL_MS = 10 * 60_000;
   let vpnGateCache: { fetchedAt: number; totalAvailable: number; servers: VpnGateServer[] } | null =
     null;
   const VPNGATE_CACHE_TTL_MS = 5 * 60_000;
+  const VPNGATE_REFRESH_COOLDOWN_MS = 15_000;
   const SAFE_IPV4_RE = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
   const SAFE_IPV6_RE = /^[0-9a-fA-F:]{2,45}$/;
+  const DANGEROUS_OVPN_DIRECTIVE_RE =
+    /^\s*(?:script-security|up|down|ipchange|route-up|route-pre-down|client-connect|client-disconnect|learn-address|tls-verify|auth-user-pass-verify|plugin|management|setenv|setenv-safe|http-proxy-option|crl-verify)\b/i;
+
+  function sanitizeOvpnConfig(raw: string): string {
+    const cleaned = raw
+      .replace(/\0/g, '')
+      .split(/\r?\n/)
+      .filter((line) => !DANGEROUS_OVPN_DIRECTIVE_RE.test(line));
+    return cleaned.join('\n');
+  }
 
   function extractClientIp(req: express.Request): string {
     const fwd = req.headers['x-forwarded-for'];
@@ -90,11 +109,18 @@ async function createServer() {
         : Array.isArray(fwd) && fwd.length > 0
           ? String(fwd[0]).split(',')[0].trim()
           : req.socket.remoteAddress || '';
-    return raw.replace(/^::ffff:/i, '');
+    const cleaned = raw.replace(/^::ffff:/i, '').trim();
+    if (SAFE_IPV4_RE.test(cleaned) || SAFE_IPV6_RE.test(cleaned)) {
+      return cleaned;
+    }
+    return '';
   }
 
   function isPrivateIp(ip: string): boolean {
-    return /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.|::1|fc|fd|fe80)/i.test(ip);
+    if (!ip) return true;
+    return /^(0\.|127\.|10\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1?$|fc|fd|fe80)/i.test(
+      ip
+    );
   }
 
   async function lookupIsp(ip: string): Promise<IspCacheEntry> {
@@ -137,8 +163,11 @@ async function createServer() {
   }
 
   async function loadVpnGateServers(force = false) {
-    if (!force && vpnGateCache && Date.now() - vpnGateCache.fetchedAt < VPNGATE_CACHE_TTL_MS) {
-      return vpnGateCache;
+    const now = Date.now();
+    if (vpnGateCache) {
+      const age = now - vpnGateCache.fetchedAt;
+      if (!force && age < VPNGATE_CACHE_TTL_MS) return vpnGateCache;
+      if (force && age < VPNGATE_REFRESH_COOLDOWN_MS) return vpnGateCache;
     }
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 16000);
@@ -257,10 +286,10 @@ async function createServer() {
     }
   });
 
-  // Download decoded .ovpn configuration strictly from our in-memory VPNGate cache
+  // Download decoded .ovpn configuration strictly from our in-memory VPNGate cache (sanitized against script-exec directives)
   app.get('/api/vpn/servers/:ip/ovpn', async (req, res) => {
     const ip = String(req.params.ip || '').trim();
-    if (!SAFE_IPV4_RE.test(ip)) {
+    if (!SAFE_IPV4_RE.test(ip) || isPrivateIp(ip)) {
       res.status(400).send('Invalid server IP');
       return;
     }
@@ -271,7 +300,7 @@ async function createServer() {
         res.status(404).send('Server config not found');
         return;
       }
-      const decoded = Buffer.from(srv.ovpnBase64, 'base64').toString('utf8');
+      const decoded = sanitizeOvpnConfig(Buffer.from(srv.ovpnBase64, 'base64').toString('utf8'));
       const safeFile = `vpngate_${srv.countryCode}_${ip.replace(/\./g, '_')}.ovpn`;
       res.setHeader('Content-Type', 'application/x-openvpn-profile; charset=utf-8');
       res.setHeader('Content-Disposition', `attachment; filename="${safeFile}"`);
@@ -285,16 +314,8 @@ async function createServer() {
 
   // Real caller connection & anonymity audit (inspects actual incoming request only — zero outbound SSRF)
   app.get('/api/vpn/audit', (req, res) => {
-    const fwd = req.headers['x-forwarded-for'];
-    const rawIp =
-      typeof fwd === 'string'
-        ? fwd.split(',')[0].trim()
-        : Array.isArray(fwd) && fwd.length > 0
-          ? String(fwd[0]).split(',')[0].trim()
-          : req.socket.remoteAddress || '';
-    const ip = rawIp.replace(/^::ffff:/i, '') || 'unknown';
-    const isLocal =
-      /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.|::1|fc|fd|fe80)/i.test(ip);
+    const ip = extractClientIp(req) || 'unknown';
+    const isLocal = isPrivateIp(ip);
     const isIpv6 = ip.includes(':');
     const proxyHeaderCandidates = [
       'via',

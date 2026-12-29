@@ -182,11 +182,15 @@ const APP_TEMPLATES: AppTemplate[] = [
 ];
 
 function sanitizePath(p: string): string {
-  return p.trim().replace(/["`\r\n;|&<>]/g, '');
+  return p.trim().replace(/["`$\r\n\0;|&<>]/g, '');
 }
 
 function sanitizeArgs(a: string): string {
-  return a.trim().replace(/[\r\n;|&<>]/g, '');
+  return a.trim().replace(/["`$\r\n\0;|&<>]/g, '');
+}
+
+function sanitizeComment(c: string): string {
+  return c.replace(/[\r\n\0]/g, ' ').trim();
 }
 
 function isChromiumExe(p: string): boolean {
@@ -287,6 +291,7 @@ function buildAppLaunchBlock(
   const httpUrl = `http://127.0.0.1:${httpPort}`;
   const safeExe = sanitizePath(app.exePath);
   const safeArgs = sanitizeArgs(app.args);
+  const safeName = sanitizeComment(app.name);
   const slug = makeSafeId(app.name);
 
   const extraArgs: string[] = [];
@@ -309,13 +314,13 @@ function buildAppLaunchBlock(
     const ffSetup = isFirefoxExe(safeExe)
       ? `$ffDir = "$env:LOCALAPPDATA\\AdvancedNetworkMaster\\ff_${slug}"\n` +
         `New-Item -ItemType Directory -Force -Path $ffDir | Out-Null\n` +
-        `@" \n` +
+        `@'\n` +
         `user_pref("network.proxy.type", 1);\n` +
         (app.proxyMode === 'socks5'
           ? `user_pref("network.proxy.socks", "127.0.0.1");\nuser_pref("network.proxy.socks_port", ${socksPort});\nuser_pref("network.proxy.socks_version", 5);\nuser_pref("network.proxy.socks_remote_dns", true);\n`
           : `user_pref("network.proxy.http", "127.0.0.1");\nuser_pref("network.proxy.http_port", ${httpPort});\nuser_pref("network.proxy.ssl", "127.0.0.1");\nuser_pref("network.proxy.ssl_port", ${httpPort});\n`) +
         `user_pref("media.peerconnection.enabled", false);\n` +
-        `"@ | Set-Content -Path "$ffDir\\prefs.js" -Encoding UTF8\n`
+        `'@ | Set-Content -Path "$ffDir\\prefs.js" -Encoding UTF8\n`
       : '';
     const winArgs = isFirefoxExe(safeExe)
       ? [`-no-remote`, `-profile "$ffDir"`, ...(safeArgs ? [safeArgs] : [])]
@@ -325,7 +330,7 @@ function buildAppLaunchBlock(
         ? ` -ArgumentList @(${winArgs.map((a) => `'${a.replace(/'/g, "''")}'`).join(', ')})`
         : '';
     return (
-      `# ${app.name}\n` +
+      `# ${safeName}\n` +
       `$env:HTTP_PROXY = '${httpUrl}'\n` +
       `$env:HTTPS_PROXY = '${httpUrl}'\n` +
       `$env:ALL_PROXY = '${proxyUrl}'\n` +
@@ -342,9 +347,9 @@ function buildAppLaunchBlock(
 
   const shArgs = isFirefoxExe(safeExe) ? `-no-remote ${safeArgs}` : extraArgs.join(' ');
   return (
-    `# ${app.name}\n` +
+    `# ${safeName}\n` +
     `HTTP_PROXY="${httpUrl}" HTTPS_PROXY="${httpUrl}" ALL_PROXY="${proxyUrl}" NO_PROXY="localhost,127.0.0.1,::1" \\\n` +
-    `  "${safeExe}" ${shArgs} >/dev/null 2>&1 &`.replace(/\s+>/, ' >')
+    `  '${safeExe.replace(/'/g, `'\\''`)}' ${shArgs} >/dev/null 2>&1 &`.replace(/\s+>/, ' >')
   );
 }
 

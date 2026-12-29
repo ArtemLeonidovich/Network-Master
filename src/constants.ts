@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.7';
+export const APP_VERSION = '1.1.8';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,24 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.8',
+    date: '2026-12-29',
+    changes: {
+      uk: [
+        'Виправлено роботу кнопки VPN: при вимкненому VPN кнопка завжди має назву «Ввімкнути VPN», при підключеному — «Вимкнути VPN», і більше не змінюється на «Запустити Tor» після ввімкнення прапорця «Позначити VPN/Tor активним на схемі».',
+        'Усунуто збої запуску Tor та «Максимального захисту» (20/100): виправлено блокування потоків виводу процесу, сумісність із кириличними іменами користувачів Windows, автоматичний підбір вільних локальних портів, м’який вибір вихідної країни (StrictNodes 0) та надійну перевірку вихідного IP і статусу Tor у тесті безпеки.',
+        'Приведено вкладку «Програми через VPN» у Windows-версії до повної відповідності веб-версії: додано налаштування портів HTTP/SOCKS5, попередній перегляд і експорт скриптів (Усі позначені .ps1 / Обрана програма .ps1 / sing-box .json) із кнопками копіювання та завантаження.',
+        'Проведено повне тестування функціоналу та аудит безпеки: додано захисні HTTP-заголовки, очищення сторонніх .ovpn-конфігів від небезпечних директив виконання команд, захист серверних запитів від приватних адрес, а також безпечний запуск PowerShell/скриптів без ризику ін’єкції параметрів.',
+      ],
+      en: [
+        'Fixed the main VPN button behavior: always labeled "Turn on VPN" when disconnected and "Turn off VPN" when connected, and decoupled from the "Mark VPN/Tor active on diagrams" checkbox so it never morphs into "Start Tor".',
+        'Fixed Tor and "Max Security" startup failures (previously scoring 20/100): resolved process stdout/stderr pipe deadlocks, non-ASCII Windows user path issues, automatic free local port selection, non-blocking exit node selection (StrictNodes 0), and reliable Tor/VPN exit IP verification in the Security Test.',
+        'Aligned the Windows desktop "Apps via VPN" tab 1-to-1 with the web version: added HTTP/SOCKS5 port fields and live script preview/export tabs (All checked .ps1 / Selected app .ps1 / sing-box .json) with Copy and Download actions.',
+        'Completed full functional and security testing: added protective HTTP response headers, stripped unsafe command-execution directives from third-party .ovpn files, blocked private/internal IP lookups on the server, and hardened PowerShell and generated script escaping.',
+      ],
+    },
+  },
   {
     version: '1.1.7',
     date: '2026-12-29',

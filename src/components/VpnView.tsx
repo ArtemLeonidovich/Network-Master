@@ -822,7 +822,7 @@ export function VpnView({
       const cc = selectedLocation.code.toLowerCase();
       const hasCountry = /^[a-z]{2}$/.test(cc);
       const exitLines = hasCountry
-        ? `ExitNodes {${cc}}\nStrictNodes 1\n`
+        ? `ExitNodes {${cc}}\nStrictNodes 0\n`
         : `# Automatic fastest exit node\n`;
       const dnsLines = dnsGuard ? `DNSPort 127.0.0.1:9053\nAutomapHostsOnResolve 1\n` : '';
       const torrc =
@@ -932,65 +932,68 @@ export function VpnView({
     }
 
     // Native OS VPN full-tunnel routing commands (auto-create with selected VPNGate server + full rollback)
+    const safeProf = effectiveProfile.replace(/["`$\r\n\0;|&<>]/g, '');
+    const safeIpRe = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
     if (targetOS === 'windows') {
-      const psEsc = effectiveProfile.replace(/'/g, "''");
-      const targetIp = selectedServer?.ip || '';
+      const psEsc = safeProf.replace(/'/g, "''");
+      const targetIp = selectedServer?.ip && safeIpRe.test(selectedServer.ip) ? selectedServer.ip : '';
       const dnsBlock = dnsGuard
-        ? `\nSet-DnsClientServerAddress -InterfaceAlias "${effectiveProfile}" -ServerAddresses ('1.1.1.1','1.0.0.1') -ErrorAction SilentlyContinue`
+        ? `\nSet-DnsClientServerAddress -InterfaceAlias '${psEsc}' -ServerAddresses ('1.1.1.1','1.0.0.1') -ErrorAction SilentlyContinue`
         : '';
       const connect = targetIp
-        ? `# Auto-create & connect native Windows L2TP/IPsec VPN (${selectedServer?.country || ''} · ${targetIp})\n` +
+        ? `# Auto-create & connect native Windows L2TP/IPsec VPN (${(selectedServer?.country || '').replace(/[\r\n]/g, '')} · ${targetIp})\n` +
           `# Source: VPNGate public academic relay (PSK/user/pass: vpn)\n` +
           `if (-not (Get-VpnConnection -Name '${psEsc}' -ErrorAction SilentlyContinue)) {\n` +
           `  Add-VpnConnection -Name '${psEsc}' -ServerAddress '${targetIp}' -TunnelType L2tp -L2tpPsk 'vpn' -AuthenticationMethod Pap,Chap,MSChapv2 -EncryptionLevel Optional -SplitTunneling:$false -RememberCredential:$false -Force\n` +
           `}\n` +
-          `rasdial "${effectiveProfile}" vpn vpn${dnsBlock}`
+          `rasdial '${psEsc}' vpn vpn${dnsBlock}`
         : `# Requires an EXISTING Windows VPN profile in Settings -> Network & Internet -> VPN\n` +
           `$vpn = Get-VpnConnection -Name '${psEsc}' -ErrorAction SilentlyContinue\n` +
           `if (-not $vpn) {\n` +
-          `  Write-Warning "Pick a VPNGate server above to auto-create '${psEsc}', or create it in Windows Settings."\n` +
+          `  Write-Warning 'Pick a VPNGate server above to auto-create the profile, or create it in Windows Settings.'\n` +
           `} else {\n` +
           `  Set-VpnConnection -Name '${psEsc}' -SplitTunneling $false -RememberCredential $false -Force\n` +
-          `  rasdial "${effectiveProfile}"${dnsBlock}\n` +
+          `  rasdial '${psEsc}'${dnsBlock}\n` +
           `}`;
       const disconnect =
         `# Disconnect & roll back auto-created VPN profile\n` +
         `if (Get-VpnConnection -Name '${psEsc}' -ErrorAction SilentlyContinue) {\n` +
-        `  rasdial "${effectiveProfile}" /disconnect\n` +
+        `  rasdial '${psEsc}' /disconnect\n` +
         `  Remove-VpnConnection -Name '${psEsc}' -Force -ErrorAction SilentlyContinue\n` +
         `}`;
       return {
         connect,
         disconnect,
-        filename: `vpn_${effectiveProfile}.ps1`,
+        filename: `vpn_${safeProf || 'profile'}.ps1`,
       };
     }
 
+    const shProf = safeProf.replace(/'/g, `'\\''`);
     if (targetOS === 'linux') {
       const dnsBlock = dnsGuard
-        ? `\nnmcli connection modify "${effectiveProfile}" ipv4.ignore-auto-dns yes ipv4.dns "1.1.1.1 1.0.0.1"`
+        ? `\nnmcli connection modify '${shProf}' ipv4.ignore-auto-dns yes ipv4.dns '1.1.1.1 1.0.0.1'`
         : '';
       const connect =
         `# Full-tunnel VPN via NetworkManager (${selectedLocation.cityEn}, ${selectedLocation.countryEn})\n` +
-        `nmcli connection modify "${effectiveProfile}" ipv4.never-default no ipv6.never-default no` +
+        `nmcli connection modify '${shProf}' ipv4.never-default no ipv6.never-default no` +
         dnsBlock +
-        `\nnmcli connection up "${effectiveProfile}"`;
-      const disconnect = `nmcli connection down "${effectiveProfile}"`;
+        `\nnmcli connection up '${shProf}'`;
+      const disconnect = `nmcli connection down '${shProf}'`;
       return {
         connect,
         disconnect,
-        filename: `vpn_${effectiveProfile}.sh`,
+        filename: `vpn_${safeProf || 'profile'}.sh`,
       };
     }
 
     const connect =
       `# macOS full-tunnel VPN (${selectedLocation.cityEn}, ${selectedLocation.countryEn})\n` +
-      `scutil --nc start "${effectiveProfile}"`;
-    const disconnect = `scutil --nc stop "${effectiveProfile}"`;
+      `scutil --nc start '${shProf}'`;
+    const disconnect = `scutil --nc stop '${shProf}'`;
     return {
       connect,
       disconnect,
-      filename: `vpn_${effectiveProfile}.sh`,
+      filename: `vpn_${safeProf || 'profile'}.sh`,
     };
   }, [
     vpnProtocol,
@@ -1193,11 +1196,11 @@ export function VpnView({
               )}
               {vpnRouteEnabled
                 ? isUk
-                  ? 'Відключити VPN'
-                  : 'Disconnect VPN'
+                  ? 'Вимкнути VPN'
+                  : 'Turn off VPN'
                 : isUk
-                  ? 'Підключити VPN'
-                  : 'Connect VPN'}
+                  ? 'Ввімкнути VPN'
+                  : 'Turn on VPN'}
             </button>
           </div>
         </div>

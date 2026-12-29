@@ -1,4 +1,4 @@
-// Advanced Network Master v1.1.7 — Portable Windows Desktop Application
+// Advanced Network Master v1.1.8 — Portable Windows Desktop Application
 // Developed by Artem Leonidovych
 
 using System;
@@ -25,8 +25,8 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("Artem Leonidovych")]
 [assembly: AssemblyProduct("Advanced Network Master")]
 [assembly: AssemblyCopyright("Developed by Artem Leonidovych")]
-[assembly: AssemblyVersion("1.1.7.0")]
-[assembly: AssemblyFileVersion("1.1.7.0")]
+[assembly: AssemblyVersion("1.1.8.0")]
+[assembly: AssemblyFileVersion("1.1.8.0")]
 
 namespace NetworkMasterPortable
 {
@@ -1123,7 +1123,7 @@ namespace NetworkMasterPortable
     public class MainForm : Form
     {
         private const string AppName = "Advanced Network Master";
-        private const string AppVersion = "1.1.7";
+        private const string AppVersion = "1.1.8";
         private const string AppAuthor = "Developed by Artem Leonidovych";
         private const string UpdateApi = "https://api.github.com/repos/ArtemLeonidovich/Network-Master/releases/latest";
         private const string LogoBase64 = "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";
@@ -1155,7 +1155,7 @@ namespace NetworkMasterPortable
         private string latestVersion = "";
         private string latestPublishedVersion = "";
         private string lastAutoPrefix = "";
-        private string latestExeName = "AdvancedNetworkMaster v" + "1.1.7" + ".exe";
+        private string latestExeName = "AdvancedNetworkMaster v" + "1.1.8" + ".exe";
         private bool routerUnlocked = false;
         private string currentShareRoot = "";
         private string currentBrowsePath = "";
@@ -1313,7 +1313,16 @@ namespace NetworkMasterPortable
         private Process singBoxProcess = null;
         private bool singBoxConnected = false;
         private bool singBoxConnecting = false;
+        private bool osVpnConnected = false;
+        private bool osVpnConnecting = false;
+        private string preVpnExternalIp = "";
+        private string lastTunnelError = "";
         private int activeProxyPort = 9080;
+        private int activeHttpPort = 9080;
+        private int activeSocksPort = 9050;
+        private int splitHttpPort = 9080;
+        private int splitSocksPort = 9050;
+        private string vpnAppsScriptFmt = "bundle";
         private bool torProxyApplied = false;
         private int savedProxyEnable = 0;
         private string savedProxyServer = null;
@@ -1325,8 +1334,11 @@ namespace NetworkMasterPortable
         private List<string[]> vpnSplitApps = new List<string[]>();
         private Panel vpnTabBar, vpnTabHost, pnlVpnMainBody, pnlVpnAppsBody;
         private Button btnVpnTabConn, btnVpnTabApps;
-        private Label lblVpnAppStatus, lblVpnAppHint, lblVpnAppListTitle;
-        private Button btnVpnAppTunnelToggle, btnVpnAppOpenAdd, btnVpnAppToggleAll, btnVpnAppLaunch, btnVpnAppSaveCfg, btnVpnAppBat, btnVpnAppRemove;
+        private Label lblVpnAppTitle, lblVpnAppStatus, lblVpnAppHint, lblVpnAppListTitle, lblVpnAppHttpLbl, lblVpnAppSocksLbl;
+        private NumericUpDown numVpnAppHttpPort, numVpnAppSocksPort;
+        private Button btnVpnAppTunnelToggle, btnVpnAppOpenAdd, btnVpnAppToggleAll, btnVpnAppLaunch, btnVpnAppSaveCfg, btnVpnAppRemove;
+        private Button btnVpnAppFmtBundle, btnVpnAppFmtSingle, btnVpnAppFmtSingBox, btnVpnAppCopyScr, btnVpnAppSaveScr;
+        private TextBox txtVpnAppScript;
         private DataGridView gridVpnApps;
         private Button btnTopoHideId, btnTopoVpn;
         private Label lblVpnIpTitle, lblVpnIpValue, lblVpnState, lblVpnLocTitle, lblVpnCfgTitle, lblVpnHint, lblVpnUri, lblVpnServers;
@@ -2931,6 +2943,8 @@ namespace NetworkMasterPortable
             if (pnlDevices != null) pnlDevices.BackColor = cCanvas;
             if (pnlRouter != null) pnlRouter.BackColor = cCanvas;
             if (pnlVpn != null) pnlVpn.BackColor = cCanvas;
+            if (pnlVpnMainBody != null) pnlVpnMainBody.BackColor = cCanvas;
+            if (pnlVpnAppsBody != null) pnlVpnAppsBody.BackColor = cCanvas;
             if (pnlSpeedTest != null) pnlSpeedTest.BackColor = cCanvas;
             foreach (Panel sp in vSplitters) if (sp != null) sp.Invalidate();
             lstProfiles.BackColor = cInput;
@@ -2976,7 +2990,7 @@ namespace NetworkMasterPortable
             btnCheckUpdates.BackColor = cPrimary; btnCheckUpdates.ForeColor = Color.White;
 
             // Grid themes
-            DataGridView[] grids = new DataGridView[] { gridPrinters, gridDevices, gridFiles };
+            DataGridView[] grids = new DataGridView[] { gridPrinters, gridDevices, gridFiles, gridVpnApps };
             foreach (var g in grids)
             {
                 if (g == null) continue;
@@ -3011,6 +3025,10 @@ namespace NetworkMasterPortable
             txtChangelog.BackColor = cInput; txtChangelog.ForeColor = cText;
             txtNetLog.BackColor = cInput; txtNetLog.ForeColor = cText;
             if (txtVpnScript != null) { txtVpnScript.BackColor = Color.FromArgb(16, 24, 34); txtVpnScript.ForeColor = Color.FromArgb(209, 224, 238); }
+            if (txtVpnAppScript != null) { txtVpnAppScript.BackColor = Color.FromArgb(16, 24, 34); txtVpnAppScript.ForeColor = Color.FromArgb(209, 224, 238); }
+            if (numVpnAppHttpPort != null) { numVpnAppHttpPort.BackColor = cInput; numVpnAppHttpPort.ForeColor = cText; }
+            if (numVpnAppSocksPort != null) { numVpnAppSocksPort.BackColor = cInput; numVpnAppSocksPort.ForeColor = cText; }
+            UpdateVpnAppsScriptTabStyles();
             if (speedGauge != null) { speedGauge.DarkMode = darkMode; speedGauge.Invalidate(); }
             if (gridSpeedHistory != null)
             {
@@ -4550,6 +4568,8 @@ namespace NetworkMasterPortable
                     else if (k == "vpnProtocol") { if (v == "tor" || v == "vless" || v == "hysteria2" || v == "tuic" || v == "os" || v == "wireguard" || v == "openvpn") vpnProtocol = v; }
                     else if (k == "autoRollbackVpn") autoRollbackVpn = v != "0";
                     else if (k == "activeVpnTab") { if (v == "apps" || v == "connection") activeVpnTab = v; }
+                    else if (k == "splitHttpPort") splitHttpPort = ParseIntSafe(v, 9080, 1, 65535);
+                    else if (k == "splitSocksPort") splitSocksPort = ParseIntSafe(v, 9050, 1, 65535);
                     else if (k == "splitApp")
                     {
                         string[] sa = v.Split('|');
@@ -4667,6 +4687,8 @@ namespace NetworkMasterPortable
                 {
                     cmbVpnProto.SelectedIndex = GetVpnProtocolIndex(vpnProtocol);
                 }
+                if (numVpnAppHttpPort != null) numVpnAppHttpPort.Value = Math.Max(1, Math.Min(65535, splitHttpPort));
+                if (numVpnAppSocksPort != null) numVpnAppSocksPort.Value = Math.Max(1, Math.Min(65535, splitSocksPort));
                 RefreshSpeedHistoryGrid();
 
                 int nPct = Math.Max(50, Math.Min(200, (int)Math.Round(netMapZoom * 100)));
@@ -4755,6 +4777,8 @@ namespace NetworkMasterPortable
                 lines.Add("vpnProtocol=" + (vpnProtocol ?? "tor"));
                 lines.Add("autoRollbackVpn=" + (autoRollbackVpn ? "1" : "0"));
                 lines.Add("activeVpnTab=" + (activeVpnTab ?? "connection"));
+                lines.Add("splitHttpPort=" + splitHttpPort);
+                lines.Add("splitSocksPort=" + splitSocksPort);
                 foreach (string[] sa in vpnSplitApps)
                 {
                     if (sa != null && sa.Length >= 5)
@@ -4942,8 +4966,86 @@ namespace NetworkMasterPortable
                 return new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator);
         }
 
+        private static string SanitizePsSingle(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return "";
+            string s = raw.Replace("\r", " ").Replace("\n", " ").Replace("\0", "").Trim();
+            return s.Replace("'", "''");
+        }
+
+        private static string SanitizeNetshAdapter(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return "Ethernet";
+            string s = Regex.Replace(raw.Trim(), "[\"\\x60$\\r\\n\\0;&|<>%]", "");
+            return string.IsNullOrEmpty(s) ? "Ethernet" : s;
+        }
+
+        private static bool IsSafeHttpUrl(string url)
+        {
+            Uri u;
+            return !string.IsNullOrWhiteSpace(url) &&
+                   Uri.TryCreate(url.Trim(), UriKind.Absolute, out u) &&
+                   (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps);
+        }
+
+        private static string SanitizeExplorerPath(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return "";
+            string s = raw.Replace("\"", "").Replace("\r", "").Replace("\n", "").Replace("\0", "").Trim();
+            if (s.StartsWith("\\\\") || (s.Length >= 3 && char.IsLetter(s[0]) && s[1] == ':' && (s[2] == '\\' || s[2] == '/')))
+                return s;
+            return "";
+        }
+
+        private static string EncodePsCommand(string script)
+        {
+            return Convert.ToBase64String(Encoding.Unicode.GetBytes(script ?? ""));
+        }
+
+        private string RunPowerShellEncoded(string script, int timeoutMs, out int exitCode)
+        {
+            exitCode = -1;
+            StringBuilder outBuf = new StringBuilder();
+            StringBuilder errBuf = new StringBuilder();
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -EncodedCommand " + EncodePsCommand(script))
+                {
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    StandardOutputEncoding = Encoding.UTF8,
+                    StandardErrorEncoding = Encoding.UTF8
+                };
+                using (Process p = new Process { StartInfo = psi })
+                {
+                    p.OutputDataReceived += (s, e) => { if (e.Data != null) lock (outBuf) { outBuf.AppendLine(e.Data); } };
+                    p.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (errBuf) { errBuf.AppendLine(e.Data); } };
+                    p.Start();
+                    p.BeginOutputReadLine();
+                    p.BeginErrorReadLine();
+                    if (!p.WaitForExit(timeoutMs > 0 ? timeoutMs : 15000))
+                    {
+                        try { p.Kill(); } catch { }
+                        exitCode = -1;
+                        return "Timeout";
+                    }
+                    p.WaitForExit();
+                    exitCode = p.ExitCode;
+                }
+            }
+            catch (Exception ex)
+            {
+                errBuf.AppendLine(ex.Message);
+            }
+            return (outBuf.ToString() + " " + errBuf.ToString()).Trim();
+        }
+
         private string RunCmd(string file, string args)
         {
+            StringBuilder outBuf = new StringBuilder();
+            StringBuilder errBuf = new StringBuilder();
             var psi = new ProcessStartInfo(file, args)
             {
                 CreateNoWindow = true,
@@ -4953,11 +5055,15 @@ namespace NetworkMasterPortable
                 StandardOutputEncoding = Encoding.UTF8,
                 StandardErrorEncoding = Encoding.UTF8
             };
-            using (var p = Process.Start(psi))
+            using (var p = new Process { StartInfo = psi })
             {
-                string o = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
-                p.WaitForExit();
-                return o.Trim();
+                p.OutputDataReceived += (s, e) => { if (e.Data != null) lock (outBuf) { outBuf.AppendLine(e.Data); } };
+                p.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (errBuf) { errBuf.AppendLine(e.Data); } };
+                p.Start();
+                p.BeginOutputReadLine();
+                p.BeginErrorReadLine();
+                p.WaitForExit(30000);
+                return (outBuf.ToString() + errBuf.ToString()).Trim();
             }
         }
 
@@ -5112,27 +5218,37 @@ namespace NetworkMasterPortable
                 return;
             }
             btnApplyNet.Enabled = false;
-            string adapter = txtAdapter.Text.Trim();
+            string adapter = SanitizeNetshAdapter(txtAdapter.Text);
             string ip = txtIp.Text.Trim();
             string mask = txtMask.Text.Trim();
             string gw = txtGw.Text.Trim();
             string d1 = txtDns1.Text.Trim();
             string d2 = txtDns2.Text.Trim();
             bool doDhcp = ipDhcp, doPerms = chkPrinterPerms.Checked, doFw = chkFirewall.Checked, doFlush = chkFlushDns.Checked;
+            if (!doDhcp && (!SubnetCalc.IsValidIPv4(ip) || !SubnetCalc.IsValidMask(mask)))
+            {
+                btnApplyNet.Enabled = true;
+                MessageBox.Show(isEn ? "Enter a valid IPv4 address and subnet mask first." : "Вкажіть коректну IPv4-адресу та маску підмережі.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            string safeGw = SubnetCalc.IsValidIPv4(gw) ? gw : "";
+            string safeD1 = SubnetCalc.IsValidIPv4(d1) ? d1 : "";
+            string safeD2 = SubnetCalc.IsValidIPv4(d2) ? d2 : "";
             await Task.Run(() =>
             {
                 AppendLog("[*] Applying IPv4 to " + adapter + "...");
                 if (doDhcp) RunCmd("netsh", "interface ipv4 set address name=\"" + adapter + "\" source=dhcp");
-                else RunCmd("netsh", "interface ipv4 set address name=\"" + adapter + "\" static " + ip + " " + mask + (string.IsNullOrEmpty(gw) ? "" : " " + gw));
-                if (!string.IsNullOrEmpty(d1))
+                else RunCmd("netsh", "interface ipv4 set address name=\"" + adapter + "\" static " + ip + " " + mask + (string.IsNullOrEmpty(safeGw) ? "" : " " + safeGw));
+                if (!string.IsNullOrEmpty(safeD1))
                 {
-                    RunCmd("netsh", "interface ipv4 set dnsservers name=\"" + adapter + "\" static " + d1 + " primary");
-                    if (!string.IsNullOrEmpty(d2)) RunCmd("netsh", "interface ipv4 add dnsservers name=\"" + adapter + "\" " + d2 + " index=2");
+                    RunCmd("netsh", "interface ipv4 set dnsservers name=\"" + adapter + "\" static " + safeD1 + " primary");
+                    if (!string.IsNullOrEmpty(safeD2)) RunCmd("netsh", "interface ipv4 add dnsservers name=\"" + adapter + "\" " + safeD2 + " index=2");
                 }
                 if (doPerms || doFw)
                 {
                     AppendLog("[*] Configuring all Windows printer permissions...");
-                    RunCmd("powershell", "-NoProfile -Command \"Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private -ErrorAction SilentlyContinue; foreach ($s in @('Spooler','FDResPub','fdPHost','SSDPSRV','upnphost','LanmanWorkstation','LanmanServer')) { Set-Service -Name $s -StartupType Automatic -ErrorAction SilentlyContinue; Start-Service -Name $s -ErrorAction SilentlyContinue }; New-Item -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint' -Name 'RestrictDriverInstallationToAdministrators' -Value 0 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Print' -Name 'RpcAuthnLevelPrivacyEnabled' -Value 0 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\DriverSearching' -Name 'SearchOrderConfig' -Value 1 -Type DWord -ErrorAction SilentlyContinue\"");
+                    int psExit;
+                    RunPowerShellEncoded("Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private -ErrorAction SilentlyContinue; foreach ($s in @('Spooler','FDResPub','fdPHost','SSDPSRV','upnphost','LanmanWorkstation','LanmanServer')) { Set-Service -Name $s -StartupType Automatic -ErrorAction SilentlyContinue; Start-Service -Name $s -ErrorAction SilentlyContinue }; New-Item -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint' -Name 'RestrictDriverInstallationToAdministrators' -Value 0 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Print' -Name 'RpcAuthnLevelPrivacyEnabled' -Value 0 -Type DWord -ErrorAction SilentlyContinue; Set-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\DriverSearching' -Name 'SearchOrderConfig' -Value 1 -Type DWord -ErrorAction SilentlyContinue", 20000, out psExit);
                     RunCmd("netsh", "advfirewall firewall set rule group=\"File and Printer Sharing\" new enable=Yes");
                     RunCmd("netsh", "advfirewall firewall set rule group=\"Network Discovery\" new enable=Yes");
                     RunCmd("netsh", "advfirewall firewall add rule name=\"NetworkMaster Printer TCP\" dir=out action=allow protocol=TCP remoteport=9100,631,515,445");
@@ -5153,22 +5269,27 @@ namespace NetworkMasterPortable
                 foreach (var pr in printers)
                 {
                     if (!pr.Enabled) continue;
-                    string pName = pr.Name.Replace("'", "''");
-                    string pHost = pr.Host.Replace("'", "''");
-                    string pDrv = pr.Driver.Replace("'", "''");
-                    string portName = "IP_" + pHost + "_" + pr.Port;
+                    string pName = SanitizePsSingle(pr.Name);
+                    string pHost = SanitizePsSingle(pr.Host);
+                    string pDrv = SanitizePsSingle(string.IsNullOrWhiteSpace(pr.Driver) ? "Microsoft IPP Class Driver" : pr.Driver);
+                    string pQueue = SanitizePsSingle(string.IsNullOrWhiteSpace(pr.Queue) ? "Printer" : pr.Queue);
+                    int pPort = (pr.Port >= 1 && pr.Port <= 65535) ? pr.Port : 9100;
+                    string portName = "IP_" + Regex.Replace(pr.Host ?? "", "[^a-zA-Z0-9._-]", "_") + "_" + pPort;
                     string ps;
                     if (pr.Protocol == "smb")
                     {
-                        string share = pHost.StartsWith("\\\\") ? pHost : "\\\\" + pHost + "\\" + (string.IsNullOrEmpty(pr.Queue) ? "Printer" : pr.Queue);
+                        string share = pHost.StartsWith("\\\\") ? pHost : "\\\\" + pHost + "\\" + pQueue;
                         ps = "Add-Printer -ConnectionName '" + share + "' -ErrorAction SilentlyContinue";
                     }
                     else
                     {
-                        string wu = pr.UseWindowsUpdate ? "try { $s = New-Object -ComObject Microsoft.Update.Session; $q = $s.CreateUpdateSearcher().Search(\"IsInstalled=0 and Type='Driver'\"); $d = $q.Updates | Where-Object { $_.Title -match '" + pName.Split(' ')[0] + "|Printer|PCL' } | Select-Object -First 1; if ($d) { $c = New-Object -ComObject Microsoft.Update.UpdateColl; [void]$c.Add($d); $dl = $s.CreateUpdateDownloader(); $dl.Updates = $c; $dl.Download() | Out-Null; $ins = $s.CreateUpdateInstaller(); $ins.Updates = $c; $ins.Install() | Out-Null } } catch {}; " : "";
-                        ps = wu + "if (-not (Get-PrinterPort -Name '" + portName + "' -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name '" + portName + "' -PrinterHostAddress '" + pHost + "' -PortNumber " + pr.Port + " }; Add-PrinterDriver -Name '" + pDrv + "' -ErrorAction SilentlyContinue; $drv = if (Get-PrinterDriver -Name '" + pDrv + "' -ErrorAction SilentlyContinue) { '" + pDrv + "' } else { 'Microsoft IPP Class Driver' }; if (-not (Get-Printer -Name '" + pName + "' -ErrorAction SilentlyContinue)) { Add-Printer -Name '" + pName + "' -PortName '" + portName + "' -DriverName $drv }";
+                        string drvTok = Regex.Replace((pr.Name ?? "").Split(' ')[0], "[^a-zA-Z0-9_-]", "");
+                        if (string.IsNullOrEmpty(drvTok)) drvTok = "Printer";
+                        string wu = pr.UseWindowsUpdate ? "try { $s = New-Object -ComObject Microsoft.Update.Session; $q = $s.CreateUpdateSearcher().Search(\"IsInstalled=0 and Type='Driver'\"); $d = $q.Updates | Where-Object { $_.Title -match '" + drvTok + "|Printer|PCL' } | Select-Object -First 1; if ($d) { $c = New-Object -ComObject Microsoft.Update.UpdateColl; [void]$c.Add($d); $dl = $s.CreateUpdateDownloader(); $dl.Updates = $c; $dl.Download() | Out-Null; $ins = $s.CreateUpdateInstaller(); $ins.Updates = $c; $ins.Install() | Out-Null } } catch {}; " : "";
+                        ps = wu + "if (-not (Get-PrinterPort -Name '" + SanitizePsSingle(portName) + "' -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name '" + SanitizePsSingle(portName) + "' -PrinterHostAddress '" + pHost + "' -PortNumber " + pPort + " }; Add-PrinterDriver -Name '" + pDrv + "' -ErrorAction SilentlyContinue; $drv = if (Get-PrinterDriver -Name '" + pDrv + "' -ErrorAction SilentlyContinue) { '" + pDrv + "' } else { 'Microsoft IPP Class Driver' }; if (-not (Get-Printer -Name '" + pName + "' -ErrorAction SilentlyContinue)) { Add-Printer -Name '" + pName + "' -PortName '" + SanitizePsSingle(portName) + "' -DriverName $drv }";
                     }
-                    RunCmd("powershell", "-NoProfile -Command \"" + ps + "\"");
+                    int exitCode;
+                    RunPowerShellEncoded(ps, 30000, out exitCode);
                     AppendLog("[+] Printer ready: " + pr.Name);
                 }
             });
@@ -5177,7 +5298,7 @@ namespace NetworkMasterPortable
         private async Task RollbackAsync()
         {
             if (!IsAdmin()) { MessageBox.Show(isEn ? "Run as Administrator." : "Запустіть від імені Адміністратора.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-            string adapter = txtAdapter.Text.Trim();
+            string adapter = SanitizeNetshAdapter(txtAdapter.Text);
             await Task.Run(() =>
             {
                 RunCmd("netsh", "interface ipv4 set address name=\"" + adapter + "\" source=dhcp");
@@ -5740,7 +5861,7 @@ namespace NetworkMasterPortable
         private void OpenSelectedFileOrFolder()
         {
             if (gridFiles.SelectedRows.Count == 0) return;
-            string full = gridFiles.SelectedRows[0].Tag as string;
+            string full = SanitizeExplorerPath(gridFiles.SelectedRows[0].Tag as string);
             if (string.IsNullOrEmpty(full)) return;
             if (Directory.Exists(full)) ListUncDirectory(full);
             else if (File.Exists(full)) { try { Process.Start("explorer.exe", "/select,\"" + full + "\""); } catch { } }
@@ -5748,8 +5869,9 @@ namespace NetworkMasterPortable
 
         private void OpenCurrentPathInExplorer()
         {
-            if (string.IsNullOrEmpty(txtCurrentPath.Text)) return;
-            try { Process.Start("explorer.exe", "\"" + txtCurrentPath.Text + "\""); } catch { }
+            string safePath = SanitizeExplorerPath(txtCurrentPath.Text);
+            if (string.IsNullOrEmpty(safePath)) return;
+            try { Process.Start("explorer.exe", "\"" + safePath + "\""); } catch { }
         }
 
         private void AddSelectedDeviceAsPrinter()
@@ -5768,9 +5890,9 @@ namespace NetworkMasterPortable
         {
             if (gridDevices.SelectedRows.Count == 0) return;
             LanDeviceRow r = gridDevices.SelectedRows[0].Tag as LanDeviceRow;
-            if (r == null) return;
+            if (r == null || !SubnetCalc.IsValidIPv4(r.Ip)) return;
             string url = r.Ports.Contains("443") ? "https://" + r.Ip + "/" : "http://" + r.Ip + "/";
-            try { Process.Start(url); } catch { }
+            if (IsSafeHttpUrl(url)) { try { Process.Start(url); } catch { } }
         }
 
         private void UnlockRouterSettings()
@@ -5810,7 +5932,7 @@ namespace NetworkMasterPortable
             int.TryParse(txtRouterPort.Text, out port);
             if (port < 1 || port > 65535) port = proto == "https" ? 443 : 80;
             string url = proto + "://" + host + ":" + port + "/";
-            try { Process.Start(url); } catch { }
+            if (IsSafeHttpUrl(url)) { try { Process.Start(url); } catch { } }
         }
 
         private async Task TestRouterAuthAsync()
@@ -6074,7 +6196,7 @@ namespace NetworkMasterPortable
             chkVpnDnsGuard.CheckedChanged += (s, e) => RefreshVpnScript();
             chkVpnKillSwitch = new CheckBox { Text = "Kill Switch (блок поза тунелем)", Location = new Point(430, 105), AutoSize = true, Checked = false, Font = new Font("Segoe UI", 8.4f) };
             chkVpnKillSwitch.CheckedChanged += (s, e) => RefreshVpnScript();
-            chkVpnRouteFlag = new CheckBox { Text = "Позначити VPN активним", Location = new Point(20, 132), AutoSize = true, Checked = vpnRouteEnabled, Font = new Font("Segoe UI", 8.2f) };
+            chkVpnRouteFlag = new CheckBox { Text = "Позначити VPN/Tor активним на схемі", Location = new Point(20, 132), AutoSize = true, Checked = vpnRouteEnabled, Font = new Font("Segoe UI", 8.2f) };
             chkVpnRouteFlag.CheckedChanged += (s, e) => { vpnRouteEnabled = chkVpnRouteFlag.Checked; UpdatePrivacyAndVpnButtons(); RefreshTopology(); SaveSettings(); };
             chkAutoRollbackVpn = new CheckBox { Text = "Видалити створений VPN при закритті", Location = new Point(228, 132), AutoSize = true, Checked = true, Font = new Font("Segoe UI", 8.2f) };
             chkAutoRollbackVpn.CheckedChanged += (s, e) => { autoRollbackVpn = chkAutoRollbackVpn.Checked; };
@@ -6177,23 +6299,36 @@ namespace NetworkMasterPortable
 
         private void BuildVpnAppsTab()
         {
-            CardPanel stCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 78), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            lblVpnAppStatus = new Label { Location = new Point(20, 16), Size = new Size(440, 46), Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Tag = "title", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            btnVpnAppTunnelToggle = new Button { Location = new Point(474, 21), Size = new Size(216, 36), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            // Card 1: Header, tunnel status, HTTP/SOCKS5 ports, Local tunnel toggle & + Add app
+            CardPanel stCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 112), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblVpnAppTitle = new Label { Text = "Ізольований запуск програм через VPN (Split Tunneling)", Location = new Point(18, 12), Size = new Size(500, 20), Font = new Font("Segoe UI", 9.6f, FontStyle.Bold), Tag = "title", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblVpnAppStatus = new Label { Location = new Point(18, 34), Size = new Size(500, 36), Font = new Font("Segoe UI", 8.1f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+
+            lblVpnAppHttpLbl = new Label { Text = "HTTP", Location = new Point(18, 78), Size = new Size(36, 18), Font = new Font("Consolas", 8.2f, FontStyle.Bold), Tag = "muted" };
+            numVpnAppHttpPort = new NumericUpDown { Location = new Point(56, 75), Size = new Size(72, 24), Minimum = 1, Maximum = 65535, Value = Math.Max(1, Math.Min(65535, splitHttpPort)), Font = new Font("Consolas", 8.6f), BorderStyle = BorderStyle.FixedSingle };
+            numVpnAppHttpPort.ValueChanged += (s, e) => { splitHttpPort = (int)numVpnAppHttpPort.Value; RefreshVpnAppsScript(); };
+
+            lblVpnAppSocksLbl = new Label { Text = "SOCKS5", Location = new Point(140, 78), Size = new Size(52, 18), Font = new Font("Consolas", 8.2f, FontStyle.Bold), Tag = "muted" };
+            numVpnAppSocksPort = new NumericUpDown { Location = new Point(194, 75), Size = new Size(72, 24), Minimum = 1, Maximum = 65535, Value = Math.Max(1, Math.Min(65535, splitSocksPort)), Font = new Font("Consolas", 8.6f), BorderStyle = BorderStyle.FixedSingle };
+            numVpnAppSocksPort.ValueChanged += (s, e) => { splitSocksPort = (int)numVpnAppSocksPort.Value; RefreshVpnAppsScript(); };
+
+            btnVpnAppTunnelToggle = new Button { Location = new Point(504, 68), Size = new Size(204, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnVpnAppTunnelToggle.FlatAppearance.BorderSize = 0;
             btnVpnAppTunnelToggle.Click += async (s, e) => await ToggleSplitTunnelOnlyAsync();
 
-            btnVpnAppOpenAdd = new Button { Text = "+ Додати програму", Location = new Point(698, 21), Size = new Size(166, 36), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnVpnAppOpenAdd = new Button { Text = "+ Додати програму", Location = new Point(716, 68), Size = new Size(150, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.4f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnVpnAppOpenAdd.FlatAppearance.BorderSize = 0;
             btnVpnAppOpenAdd.BackColor = Color.FromArgb(26, 159, 255);
             btnVpnAppOpenAdd.ForeColor = Color.White;
             btnVpnAppOpenAdd.Click += (s, e) => ShowAddSplitAppDialog();
 
-            stCard.Controls.AddRange(new Control[] { lblVpnAppStatus, btnVpnAppTunnelToggle, btnVpnAppOpenAdd });
+            stCard.Controls.AddRange(new Control[] { lblVpnAppTitle, lblVpnAppStatus, lblVpnAppHttpLbl, numVpnAppHttpPort, lblVpnAppSocksLbl, numVpnAppSocksPort, btnVpnAppTunnelToggle, btnVpnAppOpenAdd });
             pnlVpnAppsBody.Controls.Add(stCard);
 
-            lblVpnAppListTitle = new Label { Text = "Список програм для запуску через VPN", Location = new Point(6, 94), Size = new Size(520, 20), Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Tag = "title" };
-            btnVpnAppToggleAll = MakeMiniBtn("Позначити усі", 732, 90, 156);
+            // Card 2: Configured apps list + Check all + Launch / Save / Remove
+            CardPanel listCard = new CardPanel { Location = new Point(4, 126), Size = new Size(884, 272), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblVpnAppListTitle = new Label { Text = "Список програм (0 / 0)", Location = new Point(18, 14), Size = new Size(520, 20), Font = new Font("Segoe UI", 8.9f, FontStyle.Bold), Tag = "title" };
+            btnVpnAppToggleAll = MakeMiniBtn("Позначити усі", 718, 10, 148);
             btnVpnAppToggleAll.Height = 26;
             btnVpnAppToggleAll.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnVpnAppToggleAll.Click += (s, e) =>
@@ -6214,13 +6349,12 @@ namespace NetworkMasterPortable
                 SaveSettings();
                 UpdateVpnAppsStatusLabel();
             };
-            pnlVpnAppsBody.Controls.AddRange(new Control[] { lblVpnAppListTitle, btnVpnAppToggleAll });
 
             gridVpnApps = new DataGridView
             {
-                Location = new Point(4, 122),
-                Size = new Size(884, 362),
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom,
+                Location = new Point(18, 42),
+                Size = new Size(848, 174),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
                 ReadOnly = false,
@@ -6252,39 +6386,36 @@ namespace NetworkMasterPortable
                 if (old.Length >= 6) old[5] = isOn ? "1" : "0";
                 else if (old.Length == 5) vpnSplitApps[e.RowIndex] = new string[] { old[0], old[1], old[2], old[3], old[4], isOn ? "1" : "0" };
                 UpdateVpnAppsListTitle();
+                RefreshVpnAppsScript();
             };
+            gridVpnApps.SelectionChanged += (s, e) => { if (!vpnAppsGridLoading) RefreshVpnAppsScript(); };
             gridVpnApps.CellDoubleClick += async (s, e) =>
             {
                 if (e.RowIndex < 0 || e.ColumnIndex == 0 || e.RowIndex >= vpnSplitApps.Count) return;
                 await LaunchSingleSplitAppAsync(e.RowIndex);
             };
-            pnlVpnAppsBody.Controls.Add(gridVpnApps);
 
-            btnVpnAppLaunch = new Button { Text = "Запустити програми через VPN", Location = new Point(4, 494), Size = new Size(258, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.6f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+            btnVpnAppLaunch = new Button { Text = "Запустити програми через VPN", Location = new Point(18, 226), Size = new Size(268, 34), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnVpnAppLaunch.FlatAppearance.BorderSize = 0;
             btnVpnAppLaunch.BackColor = Color.FromArgb(5, 150, 105);
             btnVpnAppLaunch.ForeColor = Color.White;
             btnVpnAppLaunch.Click += async (s, e) => await LaunchSelectedAppsViaVpnAsync();
 
-            btnVpnAppSaveCfg = MakeMiniBtn("Зберегти налаштування", 270, 494, 184);
-            btnVpnAppSaveCfg.Height = 38;
-            btnVpnAppSaveCfg.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btnVpnAppSaveCfg = MakeMiniBtn("Зберегти налаштування", 294, 226, 184);
+            btnVpnAppSaveCfg.Height = 34;
             btnVpnAppSaveCfg.Click += (s, e) =>
             {
                 SaveSettings();
-                string msg = isEn ? "Settings saved (" + vpnSplitApps.Count + " apps)." : "Налаштування збережено (програм: " + vpnSplitApps.Count + ").";
+                string msg = isEn
+                    ? "Settings saved (" + vpnSplitApps.Count + " apps, HTTP :" + splitHttpPort + ", SOCKS5 :" + splitSocksPort + ")."
+                    : "Налаштування збережено (програм: " + vpnSplitApps.Count + ", HTTP :" + splitHttpPort + ", SOCKS5 :" + splitSocksPort + ").";
                 if (lblVpnState != null) lblVpnState.Text = msg;
                 MessageBox.Show(msg, AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
 
-            btnVpnAppBat = MakeMiniBtn("Зберегти .bat", 462, 494, 128);
-            btnVpnAppBat.Height = 38;
-            btnVpnAppBat.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            btnVpnAppBat.Click += (s, e) => ExportSelectedAppBat();
-
-            btnVpnAppRemove = MakeMiniBtn("Видалити", 598, 494, 114);
-            btnVpnAppRemove.Height = 38;
-            btnVpnAppRemove.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btnVpnAppRemove = MakeMiniBtn("Видалити", 756, 226, 110);
+            btnVpnAppRemove.Height = 34;
+            btnVpnAppRemove.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnVpnAppRemove.Click += (s, e) =>
             {
                 if (gridVpnApps.SelectedRows.Count == 0) return;
@@ -6292,10 +6423,234 @@ namespace NetworkMasterPortable
                 if (idx >= 0 && idx < vpnSplitApps.Count) { vpnSplitApps.RemoveAt(idx); RefreshVpnAppsGrid(); SaveSettings(); }
             };
 
-            lblVpnAppHint = new Label { Location = new Point(4, 540), Size = new Size(884, 34), Font = new Font("Segoe UI", 7.9f), Tag = "muted", Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
-            pnlVpnAppsBody.Controls.AddRange(new Control[] { btnVpnAppLaunch, btnVpnAppSaveCfg, btnVpnAppBat, btnVpnAppRemove, lblVpnAppHint });
+            listCard.Controls.AddRange(new Control[] { lblVpnAppListTitle, btnVpnAppToggleAll, gridVpnApps, btnVpnAppLaunch, btnVpnAppSaveCfg, btnVpnAppRemove });
+            pnlVpnAppsBody.Controls.Add(listCard);
+
+            // Card 3: Generated launcher script / sing-box process_name preview (1-to-1 web parity)
+            CardPanel scrAppCard = new CardPanel { Location = new Point(4, 410), Size = new Size(884, 232), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            btnVpnAppFmtBundle = new Button { Text = "Скрипт для усіх обраних", Location = new Point(18, 12), Size = new Size(188, 28), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnVpnAppFmtBundle.FlatAppearance.BorderSize = 1;
+            btnVpnAppFmtBundle.Click += (s, e) => { vpnAppsScriptFmt = "bundle"; UpdateVpnAppsScriptTabStyles(); RefreshVpnAppsScript(); };
+
+            btnVpnAppFmtSingle = new Button { Text = "Обрана програма", Location = new Point(212, 12), Size = new Size(146, 28), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnVpnAppFmtSingle.FlatAppearance.BorderSize = 1;
+            btnVpnAppFmtSingle.Click += (s, e) => { vpnAppsScriptFmt = "single"; UpdateVpnAppsScriptTabStyles(); RefreshVpnAppsScript(); };
+
+            btnVpnAppFmtSingBox = new Button { Text = "sing-box process_name", Location = new Point(364, 12), Size = new Size(166, 28), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnVpnAppFmtSingBox.FlatAppearance.BorderSize = 1;
+            btnVpnAppFmtSingBox.Click += (s, e) => { vpnAppsScriptFmt = "singbox"; UpdateVpnAppsScriptTabStyles(); RefreshVpnAppsScript(); };
+
+            btnVpnAppCopyScr = MakeMiniBtn("Копія", 652, 12, 96);
+            btnVpnAppCopyScr.Height = 28;
+            btnVpnAppCopyScr.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnVpnAppCopyScr.Click += (s, e) => { if (txtVpnAppScript != null && !string.IsNullOrEmpty(txtVpnAppScript.Text)) Clipboard.SetText(txtVpnAppScript.Text); };
+
+            btnVpnAppSaveScr = new Button { Text = "Завантажити", Location = new Point(754, 12), Size = new Size(112, 28), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(26, 159, 255), ForeColor = Color.White, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnVpnAppSaveScr.FlatAppearance.BorderSize = 0;
+            btnVpnAppSaveScr.Click += (s, e) => SaveVpnAppsScriptFile();
+
+            txtVpnAppScript = new TextBox { Location = new Point(18, 48), Size = new Size(848, 134), Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Font = new Font("Consolas", 8.8f), BorderStyle = BorderStyle.FixedSingle, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblVpnAppHint = new Label { Location = new Point(18, 188), Size = new Size(848, 34), Font = new Font("Segoe UI", 7.9f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+
+            scrAppCard.Controls.AddRange(new Control[] { btnVpnAppFmtBundle, btnVpnAppFmtSingle, btnVpnAppFmtSingBox, btnVpnAppCopyScr, btnVpnAppSaveScr, txtVpnAppScript, lblVpnAppHint });
+            pnlVpnAppsBody.Controls.Add(scrAppCard);
+
+            UpdateVpnAppsScriptTabStyles();
             RefreshVpnAppsGrid();
             UpdateVpnAppsStatusLabel();
+        }
+
+        private void UpdateVpnAppsScriptTabStyles()
+        {
+            Button[] tabs = new Button[] { btnVpnAppFmtBundle, btnVpnAppFmtSingle, btnVpnAppFmtSingBox };
+            string[] ids = new string[] { "bundle", "single", "singbox" };
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                if (tabs[i] == null) continue;
+                bool active = vpnAppsScriptFmt == ids[i];
+                tabs[i].BackColor = active ? cNavActive : cInput;
+                tabs[i].ForeColor = active ? cAccent : cTextMuted;
+                tabs[i].FlatAppearance.BorderColor = active ? cAccent : cCardBorder;
+            }
+        }
+
+        private static string SanitizeSplitPath(string p)
+        {
+            return Regex.Replace((p ?? "").Trim(), "[\"\\x60$\\r\\n\\0;|&<>]", "");
+        }
+
+        private static string SanitizeSplitArgs(string a)
+        {
+            return Regex.Replace((a ?? "").Trim(), "[\"\\x60$\\r\\n\\0;|&<>]", "");
+        }
+
+        private string BuildSplitAppPsBlock(string[] app, int httpP, int socksP)
+        {
+            string safeName = (app[0] ?? "App").Replace("\r", " ").Replace("\n", " ").Trim();
+            string safeExe = SanitizeSplitPath(app[1]);
+            string safeArgs = SanitizeSplitArgs(app.Length > 2 ? app[2] : "");
+            bool useSocks = app.Length <= 3 || app[3] != "http";
+            bool iso = app.Length > 4 && app[4] == "1";
+            int usePort = useSocks ? socksP : httpP;
+            string proxyUrl = (useSocks ? "socks5" : "http") + "://127.0.0.1:" + usePort;
+            string httpUrl = "http://127.0.0.1:" + httpP;
+            string slug = Regex.Replace(safeName.ToLowerInvariant(), "[^a-z0-9]+", "_").Trim('_');
+            if (string.IsNullOrEmpty(slug)) slug = "app";
+            string lower = safeExe.ToLowerInvariant();
+
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine("# " + safeName);
+            sb.AppendLine("$env:HTTP_PROXY = '" + httpUrl + "'");
+            sb.AppendLine("$env:HTTPS_PROXY = '" + httpUrl + "'");
+            sb.AppendLine("$env:ALL_PROXY = '" + proxyUrl + "'");
+            sb.AppendLine("$env:NO_PROXY = 'localhost,127.0.0.1,::1'");
+
+            List<string> winArgs = new List<string>();
+            if (lower.Contains("firefox"))
+            {
+                sb.AppendLine("$ffDir = \"$env:LOCALAPPDATA\\AdvancedNetworkMaster\\ff_" + slug + "\"");
+                sb.AppendLine("New-Item -ItemType Directory -Force -Path $ffDir | Out-Null");
+                sb.AppendLine("@'");
+                sb.AppendLine("user_pref(\"network.proxy.type\", 1);");
+                if (useSocks)
+                {
+                    sb.AppendLine("user_pref(\"network.proxy.socks\", \"127.0.0.1\");");
+                    sb.AppendLine("user_pref(\"network.proxy.socks_port\", " + socksP + ");");
+                    sb.AppendLine("user_pref(\"network.proxy.socks_version\", 5);");
+                    sb.AppendLine("user_pref(\"network.proxy.socks_remote_dns\", true);");
+                }
+                else
+                {
+                    sb.AppendLine("user_pref(\"network.proxy.http\", \"127.0.0.1\");");
+                    sb.AppendLine("user_pref(\"network.proxy.http_port\", " + httpP + ");");
+                    sb.AppendLine("user_pref(\"network.proxy.ssl\", \"127.0.0.1\");");
+                    sb.AppendLine("user_pref(\"network.proxy.ssl_port\", " + httpP + ");");
+                }
+                sb.AppendLine("user_pref(\"media.peerconnection.enabled\", false);");
+                sb.AppendLine("'@ | Set-Content -Path \"$ffDir\\prefs.js\" -Encoding UTF8");
+                winArgs.Add("-no-remote");
+                winArgs.Add("-profile \"$ffDir\"");
+                if (!string.IsNullOrEmpty(safeArgs)) winArgs.Add(safeArgs);
+            }
+            else
+            {
+                if (lower.Contains("chrome.exe") || lower.Contains("msedge.exe") || lower.Contains("brave.exe") || lower.Contains("opera.exe") || lower.Contains("vivaldi.exe"))
+                {
+                    winArgs.Add("--proxy-server=\"" + proxyUrl + "\"");
+                    winArgs.Add("--host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE 127.0.0.1\"");
+                    if (iso) winArgs.Add("--user-data-dir=\"$env:LOCALAPPDATA\\AdvancedNetworkMaster\\profiles\\" + slug + "\"");
+                }
+                else if (lower.Contains("discord") || lower.Contains("code.exe") || lower.Contains("slack") || lower.Contains("spotify"))
+                {
+                    winArgs.Add("--proxy-server=\"" + proxyUrl + "\"");
+                }
+                if (!string.IsNullOrEmpty(safeArgs)) winArgs.Add(safeArgs);
+            }
+
+            string argsPart = "";
+            if (winArgs.Count > 0)
+            {
+                List<string> quoted = new List<string>();
+                foreach (string wa in winArgs) quoted.Add("'" + wa.Replace("'", "''") + "'");
+                argsPart = " -ArgumentList @(" + string.Join(", ", quoted.ToArray()) + ")";
+            }
+            sb.AppendLine("$exe = [Environment]::ExpandEnvironmentVariables('" + safeExe.Replace("'", "''") + "')");
+            sb.AppendLine("if ((Test-Path $exe) -or (Get-Command $exe -ErrorAction SilentlyContinue)) {");
+            sb.AppendLine("  Start-Process -FilePath $exe" + argsPart);
+            sb.AppendLine("} else {");
+            sb.AppendLine("  Write-Warning \"Not found: $exe\"");
+            sb.Append("}");
+            return sb.ToString();
+        }
+
+        private void RefreshVpnAppsScript()
+        {
+            if (txtVpnAppScript == null) return;
+            int httpP = (torConnected || singBoxConnected) ? activeHttpPort : splitHttpPort;
+            int socksP = (torConnected || singBoxConnected) ? activeSocksPort : splitSocksPort;
+            List<string[]> enabled = new List<string[]>();
+            foreach (string[] a in vpnSplitApps)
+            {
+                if (a != null && a.Length >= 5 && (a.Length < 6 || a[5] != "0")) enabled.Add(a);
+            }
+
+            if (vpnAppsScriptFmt == "singbox")
+            {
+                List<string[]> src = enabled.Count > 0 ? enabled : vpnSplitApps;
+                List<string> names = new List<string>();
+                foreach (string[] a in src)
+                {
+                    string fn = Path.GetFileName(SanitizeSplitPath(a[1]));
+                    if (!string.IsNullOrEmpty(fn) && !names.Contains(fn)) names.Add(fn);
+                }
+                if (names.Count == 0) names.Add("chrome.exe");
+                List<string> esc = new List<string>();
+                foreach (string n in names) esc.Add("\"" + JsonEsc(n) + "\"");
+                txtVpnAppScript.Text =
+                    "{\r\n" +
+                    "  \"route\": {\r\n" +
+                    "    \"final\": \"direct\",\r\n" +
+                    "    \"rules\": [\r\n" +
+                    "      { \"ip_is_private\": true, \"outbound\": \"direct\" },\r\n" +
+                    "      { \"process_name\": [" + string.Join(", ", esc.ToArray()) + "], \"outbound\": \"proxy\" }\r\n" +
+                    "    ]\r\n" +
+                    "  }\r\n" +
+                    "}";
+                return;
+            }
+
+            if (vpnAppsScriptFmt == "single")
+            {
+                string[] sel = null;
+                if (gridVpnApps != null && gridVpnApps.SelectedRows.Count > 0)
+                {
+                    int idx = gridVpnApps.SelectedRows[0].Index;
+                    if (idx >= 0 && idx < vpnSplitApps.Count) sel = vpnSplitApps[idx];
+                }
+                if (sel == null && vpnSplitApps.Count > 0) sel = vpnSplitApps[0];
+                if (sel == null)
+                {
+                    txtVpnAppScript.Text = isEn
+                        ? "# Click \"+ Add app\" to generate an isolated per-app VPN launch script."
+                        : "# Додайте програму кнопкою «+ Додати програму», щоб згенерувати скрипт запуску через VPN.";
+                    return;
+                }
+                txtVpnAppScript.Text =
+                    "# Per-app VPN launcher for " + sel[0].Replace("\r", "").Replace("\n", "") + "\r\n" +
+                    "# Global Windows system proxy and all other apps stay UNCHANGED.\r\n" +
+                    BuildSplitAppPsBlock(sel, httpP, socksP).Replace("\n", "\r\n");
+                return;
+            }
+
+            if (enabled.Count == 0)
+            {
+                txtVpnAppScript.Text = isEn
+                    ? "# Check at least one app in the list to build a combined VPN launch script."
+                    : "# Позначте принаймні одну програму у списку, щоб сформувати скрипт запуску через VPN.";
+                return;
+            }
+
+            StringBuilder all = new StringBuilder();
+            all.AppendLine("# Advanced Network Master — Per-app VPN bundle (" + enabled.Count + ")");
+            all.AppendLine("# System proxy and all other Windows apps stay UNCHANGED.");
+            all.AppendLine("$ErrorActionPreference = 'Continue'");
+            all.AppendLine();
+            for (int i = 0; i < enabled.Count; i++)
+            {
+                all.AppendLine(BuildSplitAppPsBlock(enabled[i], httpP, socksP));
+                if (i + 1 < enabled.Count) all.AppendLine();
+            }
+            txtVpnAppScript.Text = all.ToString().Replace("\r\n", "\n").Replace("\n", "\r\n");
+        }
+
+        private void SaveVpnAppsScriptFile()
+        {
+            if (txtVpnAppScript == null) return;
+            string fname = vpnAppsScriptFmt == "singbox" ? "singbox_split_apps.json" : (vpnAppsScriptFmt == "single" ? "vpn_app.ps1" : "vpn_apps_bundle.ps1");
+            string filter = vpnAppsScriptFmt == "singbox" ? "JSON (*.json)|*.json|All files (*.*)|*.*" : "PowerShell (*.ps1)|*.ps1|All files (*.*)|*.*";
+            SaveFileDialog sfd = new SaveFileDialog { FileName = fname, Filter = filter };
+            if (sfd.ShowDialog() == DialogResult.OK)
+                File.WriteAllText(sfd.FileName, txtVpnAppScript.Text, new UTF8Encoding(false));
         }
 
         private void AddSplitAppEntry(string name, string exe, string args, string mode, string iso, string enabled)
@@ -6640,6 +6995,11 @@ namespace NetworkMasterPortable
                 bool anyOff = enabledCount < vpnSplitApps.Count;
                 btnVpnAppToggleAll.Text = anyOff ? (isEn ? "Check all" : "Позначити усі") : (isEn ? "Uncheck all" : "Зняти усі");
             }
+            if (btnVpnAppLaunch != null)
+            {
+                string suffix = enabledCount > 0 ? " (" + enabledCount + ")" : "";
+                btnVpnAppLaunch.Text = (isEn ? "Launch apps via VPN" : "Запустити програми через VPN") + suffix;
+            }
         }
 
         private void RefreshVpnAppsGrid()
@@ -6655,51 +7015,51 @@ namespace NetworkMasterPortable
             }
             vpnAppsGridLoading = false;
             UpdateVpnAppsListTitle();
+            RefreshVpnAppsScript();
         }
 
         private void UpdateVpnAppsStatusLabel()
         {
             bool running = torConnected || singBoxConnected;
-            int httpP = torConnected ? 9080 : 10808;
-            int socksP = torConnected ? 9050 : 10808;
+            int httpP = running ? activeHttpPort : splitHttpPort;
+            int socksP = running ? activeSocksPort : splitSocksPort;
             if (lblVpnAppStatus != null)
             {
                 if (running)
                 {
                     string modeNote = tunnelSplitOnly
-                        ? (isEn ? "Windows system traffic: UNCHANGED (isolated per-app mode)" : "Решта трафіку Windows: БЕЗ ЗМІН (ізольований режим)")
-                        : (isEn ? "Note: global Windows proxy is also ON (full-tunnel mode)" : "Увага: системний проксі Windows зараз теж УВІМК (повний тунель)");
-                    lblVpnAppStatus.Text = (isEn ? "Local tunnel ACTIVE: HTTP 127.0.0.1:" : "Локальний тунель АКТИВНИЙ: HTTP 127.0.0.1:") + httpP + " · SOCKS5 :" + socksP + "\r\n" + modeNote;
+                        ? (isEn ? "Rest of Windows traffic: UNCHANGED (isolated per-app mode)." : "Системний проксі та весь інший трафік Windows: БЕЗ ЗМІН.")
+                        : (isEn ? "Global Windows proxy is also ON (full-tunnel mode)." : "Системний проксі Windows зараз теж УВІМК (повний тунель).");
+                    lblVpnAppStatus.Text = (isEn ? "Local tunnel ACTIVE: HTTP 127.0.0.1:" : "Локальний тунель АКТИВНИЙ: HTTP 127.0.0.1:") + httpP + " · SOCKS5 :" + socksP + " — " + modeNote;
                 }
                 else
                 {
                     lblVpnAppStatus.Text = isEn
-                        ? "Local tunnel: OFF. Click Launch apps via VPN to start it ONLY for checked apps."
-                        : "Локальний тунель: ВИМК. Натисніть «Запустити програми через VPN» — тунель стартує ТІЛЬКИ для обраних програм.";
+                        ? "Only selected apps are routed through the local encrypted tunnel (Tor or sing-box). Your system proxy and all other traffic remain unchanged."
+                        : "Лише обрані програми спрямовуються через локальний шифрований тунель (Tor або sing-box). Системний проксі та весь інший трафік залишаються без змін.";
                 }
             }
             if (btnVpnAppTunnelToggle != null)
             {
-                btnVpnAppTunnelToggle.Text = running ? (isEn ? "Stop local tunnel" : "Зупинити тунель") : (isEn ? "Start tunnel (apps only)" : "Запустити (тільки для програм)");
+                btnVpnAppTunnelToggle.Text = running ? (isEn ? "Stop local tunnel" : "Зупинити тунель") : (isEn ? "Start tunnel (apps only)" : "Тунель (лише для програм)");
                 btnVpnAppTunnelToggle.BackColor = running ? Color.FromArgb(220, 38, 38) : Color.FromArgb(79, 70, 229);
                 btnVpnAppTunnelToggle.ForeColor = Color.White;
             }
             if (lblVpnAppHint != null)
             {
                 lblVpnAppHint.Text = isEn
-                    ? "Browsers (Chrome/Edge/Brave/Opera/Firefox) get isolated profiles + DNS leak protection automatically. Double-click any row to launch just that app. UDP apps ignoring proxy need sing-box process_name."
-                    : "Браузери (Chrome/Edge/Brave/Opera/Firefox) отримують окремий профіль і захист від витоку DNS автоматично. Подвійний клік запускає одну програму. Для UDP-програм використовуйте sing-box process_name.";
+                    ? "Click \"+ Add app\" to scan installed Windows programs or add manually. \"Launch apps via VPN\" starts checked apps in one click without changing Windows system proxy. For UDP apps ignoring proxy, use the sing-box process_name rule above."
+                    : "Натисніть «+ Додати програму» для сканування встановлених програм Windows або ручного додавання. «Запустити програми через VPN» запускає їх в один клік без зміни системного проксі. Для UDP-програм використовуйте правило sing-box process_name вище.";
             }
+            RefreshVpnAppsScript();
         }
 
         private async Task ToggleSplitTunnelOnlyAsync()
         {
-            if (torConnecting || singBoxConnecting) return;
+            if (torConnecting || singBoxConnecting || osVpnConnecting) return;
             if (torConnected || singBoxConnected)
             {
                 StopTorAndRestoreProxy();
-                vpnRouteEnabled = false;
-                if (chkVpnRouteFlag != null) chkVpnRouteFlag.Checked = false;
                 UpdatePrivacyAndVpnButtons();
                 UpdateVpnAppsStatusLabel();
                 RefreshTopology();
@@ -6715,15 +7075,15 @@ namespace NetworkMasterPortable
         private bool StartSplitAppProcess(string[] app, out string errorMsg)
         {
             errorMsg = "";
-            string exePath = Environment.ExpandEnvironmentVariables(app[1]);
+            string exePath = Environment.ExpandEnvironmentVariables(SanitizeSplitPath(app[1]));
             if (!File.Exists(exePath))
             {
                 errorMsg = (isEn ? "File not found: " : "Файл не знайдено: ") + exePath;
                 return false;
             }
 
-            int httpP = torConnected ? 9080 : 10808;
-            int socksP = torConnected ? 9050 : 10808;
+            int httpP = (torConnected || singBoxConnected) ? activeHttpPort : splitHttpPort;
+            int socksP = (torConnected || singBoxConnected) ? activeSocksPort : splitSocksPort;
             bool useSocks = app[3] != "http";
             int usePort = useSocks ? socksP : httpP;
             string proxyScheme = useSocks ? "socks5" : "http";
@@ -6733,12 +7093,12 @@ namespace NetworkMasterPortable
             string slug = Regex.Replace(app[0].ToLowerInvariant(), "[^a-z0-9]+", "_").Trim('_');
             if (string.IsNullOrEmpty(slug)) slug = "app";
 
-            string args = app[2] ?? "";
+            string args = SanitizeSplitArgs(app.Length > 2 ? app[2] : "");
             try
             {
                 if (lower.EndsWith("firefox.exe"))
                 {
-                    string ffDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AdvancedNetworkMaster", "ff_" + slug);
+                    string ffDir = Path.Combine(GetSafeRuntimeRootDir("profiles"), "ff_" + slug);
                     Directory.CreateDirectory(ffDir);
                     StringBuilder prefs = new StringBuilder();
                     prefs.AppendLine("user_pref(\"network.proxy.type\", 1);");
@@ -6765,7 +7125,7 @@ namespace NetworkMasterPortable
                     string extra = "--proxy-server=\"" + proxyUrl + "\" --host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE 127.0.0.1\"";
                     if (app[4] == "1")
                     {
-                        string profDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AdvancedNetworkMaster", "profiles", slug);
+                        string profDir = Path.Combine(GetSafeRuntimeRootDir("profiles"), slug);
                         Directory.CreateDirectory(profDir);
                         extra += " --user-data-dir=\"" + profDir + "\"";
                     }
@@ -6857,30 +7217,6 @@ namespace NetworkMasterPortable
                 MessageBox.Show(summary + "\r\n\r\n" + errs.ToString(), AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
-        private void ExportSelectedAppBat()
-        {
-            if (gridVpnApps == null || gridVpnApps.SelectedRows.Count == 0) return;
-            int idx = gridVpnApps.SelectedRows[0].Index;
-            if (idx < 0 || idx >= vpnSplitApps.Count) return;
-            string[] app = vpnSplitApps[idx];
-            int httpP = torConnected ? 9080 : 10808;
-            int socksP = torConnected ? 9050 : 10808;
-            bool useSocks = app[3] != "http";
-            string proxyUrl = (useSocks ? "socks5" : "http") + "://127.0.0.1:" + (useSocks ? socksP : httpP);
-            string httpUrl = "http://127.0.0.1:" + httpP;
-            string slug = Regex.Replace(app[0].ToLowerInvariant(), "[^a-z0-9]+", "_").Trim('_');
-            if (string.IsNullOrEmpty(slug)) slug = "app";
-            StringBuilder bat = new StringBuilder();
-            bat.AppendLine("@echo off");
-            bat.AppendLine("set HTTP_PROXY=" + httpUrl);
-            bat.AppendLine("set HTTPS_PROXY=" + httpUrl);
-            bat.AppendLine("set ALL_PROXY=" + proxyUrl);
-            bat.AppendLine("set NO_PROXY=localhost,127.0.0.1,::1");
-            bat.AppendLine("start \"\" \"" + app[1].Replace("\"", "") + "\" " + (app[2] ?? ""));
-            SaveFileDialog sfd = new SaveFileDialog { FileName = "vpn_" + slug + ".bat", Filter = "Batch script (*.bat)|*.bat|All files (*.*)|*.*" };
-            if (sfd.ShowDialog() == DialogResult.OK) File.WriteAllText(sfd.FileName, bat.ToString(), new UTF8Encoding(false));
-        }
-
         private int GetVpnProtocolIndex(string proto)
         {
             if (proto == "vless") return 1;
@@ -6938,14 +7274,15 @@ namespace NetworkMasterPortable
             {
                 string uriTxt = txtVpnUri != null ? txtVpnUri.Text.Trim() : "";
                 string errMsg;
-                string cfgJson = BuildSingBoxConfigFromUri(vpnProtocol, uriTxt, dnsG, out errMsg);
+                int sbPort = singBoxConnected ? activeProxyPort : 10808;
+                string cfgJson = BuildSingBoxConfigFromUri(vpnProtocol, uriTxt, dnsG, out errMsg, sbPort);
                 if (!string.IsNullOrEmpty(cfgJson))
                 {
                     sb.Append(cfgJson);
                 }
                 else
                 {
-                    sb.AppendLine("# " + vpnProtocol.ToUpperInvariant() + " (sing-box local mixed proxy 127.0.0.1:10808)");
+                    sb.AppendLine("# " + vpnProtocol.ToUpperInvariant() + " (sing-box local mixed proxy 127.0.0.1:" + sbPort + ")");
                     if (vpnProtocol == "vless")
                         sb.AppendLine("# Paste URI above: vless://<uuid>@host:443?security=reality&sni=www.microsoft.com&pbk=<KEY>&sid=<SID>&fp=chrome#tag");
                     else if (vpnProtocol == "hysteria2")
@@ -6960,17 +7297,19 @@ namespace NetworkMasterPortable
             {
                 string cc = loc[1].ToLowerInvariant();
                 bool hasCountry = Regex.IsMatch(cc, "^[a-z]{2}$");
+                int sp = torConnected ? activeSocksPort : 9050;
+                int hp = torConnected ? activeHttpPort : 9080;
                 sb.AppendLine("# Tor configuration (" + loc[3] + ")");
                 sb.AppendLine("# Encryption: AES-256-CTR + Curve25519 (ntor) multi-hop onion routing");
-                sb.AppendLine("SocksPort 127.0.0.1:9050");
-                sb.AppendLine("HTTPTunnelPort 127.0.0.1:9080");
-                if (hasCountry) { sb.AppendLine("ExitNodes {" + cc + "}"); sb.AppendLine("StrictNodes 1"); }
+                sb.AppendLine("SocksPort 127.0.0.1:" + sp);
+                sb.AppendLine("HTTPTunnelPort 127.0.0.1:" + hp);
+                if (hasCountry) { sb.AppendLine("ExitNodes {" + cc + "}"); sb.AppendLine("StrictNodes 0"); }
                 if (dnsG) { sb.AppendLine("DNSPort 127.0.0.1:9053"); sb.AppendLine("AutomapHostsOnResolve 1"); }
                 sb.AppendLine("ClientUseIPv6 0");
                 sb.AppendLine("SafeLogging 1");
                 sb.AppendLine("AvoidDiskWrites 1");
                 sb.AppendLine();
-                sb.AppendLine("# Click 'Connect Tor' or 'Max Security' above for one-click encrypted startup & system proxy.");
+                sb.AppendLine("# Click 'Turn on VPN' or 'Max Security' above for one-click encrypted startup & system proxy.");
             }
             else if (vpnProtocol == "wireguard")
             {
@@ -7006,8 +7345,8 @@ namespace NetworkMasterPortable
             }
             else if (targetOS == "windows")
             {
-                string psEsc = prof.Replace("'", "''");
-                string srvIp = !string.IsNullOrEmpty(selectedVpnGateIp) ? selectedVpnGateIp : "<VPNGATE_SERVER_IP>";
+                string psEsc = SanitizePsSingle(prof);
+                string srvIp = SubnetCalc.IsValidIPv4(selectedVpnGateIp) ? selectedVpnGateIp : "<VPNGATE_SERVER_IP>";
                 string srvCountry = !string.IsNullOrEmpty(selectedVpnGateCountry) ? selectedVpnGateCountry : loc[3];
                 sb.AppendLine("# Auto-create & connect Windows L2TP/IPsec VPN (" + srvCountry + ")");
                 sb.AppendLine("# Public VPNGate credentials: PSK='vpn', user='vpn', pass='vpn'");
@@ -7018,25 +7357,25 @@ namespace NetworkMasterPortable
                 sb.AppendLine("} else {");
                 sb.AppendLine("  Set-VpnConnection -Name '" + psEsc + "' -SplitTunneling $false -RememberCredential $false -Force");
                 sb.AppendLine("}");
-                sb.AppendLine("rasdial \"" + prof + "\" vpn vpn");
-                if (dnsG) sb.AppendLine("Set-DnsClientServerAddress -InterfaceAlias \"" + prof + "\" -ServerAddresses ('1.1.1.1','1.0.0.1') -ErrorAction SilentlyContinue");
-                if (ks) sb.AppendLine("Get-NetConnectionProfile | Where-Object InterfaceAlias -ne \"" + prof + "\"");
+                sb.AppendLine("& rasdial '" + psEsc + "' vpn vpn");
+                if (dnsG) sb.AppendLine("Set-DnsClientServerAddress -InterfaceAlias '" + psEsc + "' -ServerAddresses ('1.1.1.1','1.0.0.1') -ErrorAction SilentlyContinue");
+                if (ks) sb.AppendLine("Get-NetConnectionProfile | Where-Object InterfaceAlias -ne '" + psEsc + "'");
                 sb.AppendLine();
                 sb.AppendLine("# Disconnect & rollback (remove auto-created VPN profile):");
-                sb.AppendLine("rasdial \"" + prof + "\" /disconnect");
+                sb.AppendLine("& rasdial '" + psEsc + "' /disconnect");
                 sb.AppendLine("if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) {");
                 sb.AppendLine("  Remove-VpnConnection -Name '" + psEsc + "' -Force");
                 sb.AppendLine("}");
             }
             else if (targetOS == "linux")
             {
-                sb.AppendLine("nmcli connection modify \"" + prof + "\" ipv4.never-default no ipv6.never-default no");
-                if (dnsG) sb.AppendLine("nmcli connection modify \"" + prof + "\" ipv4.ignore-auto-dns yes ipv4.dns \"1.1.1.1 1.0.0.1\"");
-                sb.AppendLine("nmcli connection up \"" + prof + "\"");
+                sb.AppendLine("nmcli connection modify '" + prof.Replace("'", "") + "' ipv4.never-default no ipv6.never-default no");
+                if (dnsG) sb.AppendLine("nmcli connection modify '" + prof.Replace("'", "") + "' ipv4.ignore-auto-dns yes ipv4.dns '1.1.1.1 1.0.0.1'");
+                sb.AppendLine("nmcli connection up '" + prof.Replace("'", "") + "'");
             }
             else
             {
-                sb.AppendLine("scutil --nc start \"" + prof + "\"");
+                sb.AppendLine("scutil --nc start '" + prof.Replace("'", "") + "'");
             }
             txtVpnScript.Text = sb.ToString();
         }
@@ -7048,21 +7387,12 @@ namespace NetworkMasterPortable
             {
                 try
                 {
-                    ProcessStartInfo psi = new ProcessStartInfo("powershell", "-NoProfile -Command \"Get-VpnConnection -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name\"")
+                    int ec;
+                    string output = RunPowerShellEncoded("Get-VpnConnection -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name", 8000, out ec);
+                    foreach (string line in (output ?? "").Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                     {
-                        CreateNoWindow = true,
-                        UseShellExecute = false,
-                        RedirectStandardOutput = true
-                    };
-                    using (Process p = Process.Start(psi))
-                    {
-                        string output = p.StandardOutput.ReadToEnd();
-                        p.WaitForExit(5000);
-                        foreach (string line in output.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
-                        {
-                            string t = line.Trim();
-                            if (!string.IsNullOrEmpty(t) && !found.Contains(t)) found.Add(t);
-                        }
+                        string t = line.Trim();
+                        if (!string.IsNullOrEmpty(t) && !found.Contains(t)) found.Add(t);
                     }
                 }
                 catch { }
@@ -7074,19 +7404,58 @@ namespace NetworkMasterPortable
             else MessageBox.Show(isEn ? "No Windows VPN profiles found. Use the free Tor mode above or add a VPN profile in Windows Settings -> Network & Internet -> VPN." : "Системні VPN-профілі Windows не знайдено. Оберіть безкоштовний режим Tor вище або додайте профіль у Параметрах Windows -> Мережа й Інтернет -> VPN.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
-        private string GetTorRootDir()
+        private static bool IsAsciiPath(string p)
+        {
+            if (string.IsNullOrEmpty(p)) return false;
+            for (int i = 0; i < p.Length; i++)
+            {
+                if (p[i] > 127) return false;
+            }
+            return true;
+        }
+
+        private string GetSafeRuntimeRootDir(string sub)
         {
             string lad = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            return Path.Combine(lad, "AdvancedNetworkMaster", "tor");
+            if (IsAsciiPath(lad)) return Path.Combine(lad, "AdvancedNetworkMaster", sub);
+            string cad = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+            if (IsAsciiPath(cad)) return Path.Combine(cad, "AdvancedNetworkMaster", sub);
+            return Path.Combine(@"C:\Users\Public\AdvancedNetworkMaster", sub);
+        }
+
+        private int FindAvailableTcpPort(int preferred)
+        {
+            int start = preferred > 1024 && preferred < 65000 ? preferred : 9080;
+            for (int offset = 0; offset < 30; offset++)
+            {
+                int candidate = start + offset;
+                try
+                {
+                    TcpListener tl = new TcpListener(IPAddress.Loopback, candidate);
+                    tl.Start();
+                    tl.Stop();
+                    return candidate;
+                }
+                catch { }
+            }
+            return start;
+        }
+
+        private string GetTorRootDir()
+        {
+            return GetSafeRuntimeRootDir("tor");
         }
 
         private string FindTorExecutable()
         {
             string root = GetTorRootDir();
+            string ladTor = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AdvancedNetworkMaster", "tor");
             string[] candidates = new string[]
             {
                 Path.Combine(root, "tor", "tor.exe"),
                 Path.Combine(root, "tor.exe"),
+                Path.Combine(ladTor, "tor", "tor.exe"),
+                Path.Combine(ladTor, "tor.exe"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Tor Browser", "Browser", "TorBrowser", "Tor", "tor.exe"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tor Browser", "Browser", "TorBrowser", "Tor", "tor.exe"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Tor Browser", "Browser", "TorBrowser", "Tor", "tor.exe")
@@ -7241,7 +7610,7 @@ namespace NetworkMasterPortable
             catch { }
         }
 
-        private string WriteTorrc(string torExePath)
+        private string WriteTorrc(string torExePath, int socksPort, int httpPort)
         {
             string root = GetTorRootDir();
             string dataDir = Path.Combine(root, "data");
@@ -7256,15 +7625,15 @@ namespace NetworkMasterPortable
             string[] loc = GetSelectedVpnLocation();
             string cc = loc[1].ToLowerInvariant();
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine("SocksPort 127.0.0.1:9050");
-            sb.AppendLine("HTTPTunnelPort 127.0.0.1:9080");
+            sb.AppendLine("SocksPort 127.0.0.1:" + socksPort);
+            sb.AppendLine("HTTPTunnelPort 127.0.0.1:" + httpPort);
             sb.AppendLine("DataDirectory \"" + dataDir + "\"");
             if (File.Exists(geo4)) sb.AppendLine("GeoIPFile \"" + geo4 + "\"");
             if (File.Exists(geo6)) sb.AppendLine("GeoIPv6File \"" + geo6 + "\"");
             if (Regex.IsMatch(cc, "^[a-z]{2}$"))
             {
                 sb.AppendLine("ExitNodes {" + cc + "}");
-                sb.AppendLine("StrictNodes 1");
+                sb.AppendLine("StrictNodes 0");
             }
             if (chkVpnDnsGuard == null || chkVpnDnsGuard.Checked)
             {
@@ -7323,24 +7692,28 @@ namespace NetworkMasterPortable
 
         private string GetSingBoxRootDir()
         {
-            string lad = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            return Path.Combine(lad, "AdvancedNetworkMaster", "sing-box");
+            return GetSafeRuntimeRootDir("sing-box");
         }
 
         private string FindSingBoxExecutable()
         {
             string root = GetSingBoxRootDir();
-            try
+            string ladSb = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AdvancedNetworkMaster", "sing-box");
+            string[] roots = new string[] { root, ladSb };
+            for (int i = 0; i < roots.Length; i++)
             {
-                if (Directory.Exists(root))
+                try
                 {
-                    string direct = Path.Combine(root, "sing-box.exe");
-                    if (File.Exists(direct)) return direct;
-                    string[] sub = Directory.GetFiles(root, "sing-box.exe", SearchOption.AllDirectories);
-                    if (sub != null && sub.Length > 0) return sub[0];
+                    if (Directory.Exists(roots[i]))
+                    {
+                        string direct = Path.Combine(roots[i], "sing-box.exe");
+                        if (File.Exists(direct)) return direct;
+                        string[] sub = Directory.GetFiles(roots[i], "sing-box.exe", SearchOption.AllDirectories);
+                        if (sub != null && sub.Length > 0) return sub[0];
+                    }
                 }
+                catch { }
             }
-            catch { }
             try
             {
                 string pathEnv = Environment.GetEnvironmentVariable("PATH") ?? "";
@@ -7454,7 +7827,7 @@ namespace NetworkMasterPortable
             return foundExe;
         }
 
-        private string BuildSingBoxConfigFromUri(string proto, string rawUri, bool dnsGuard, out string error)
+        private string BuildSingBoxConfigFromUri(string proto, string rawUri, bool dnsGuard, out string error, int listenPort = 10808)
         {
             error = "";
             string t = (rawUri ?? "").Trim();
@@ -7583,11 +7956,12 @@ namespace NetworkMasterPortable
             string dnsBlock = dnsGuard
                 ? "  \"dns\": { \"servers\": [ { \"tag\": \"remote-cf\", \"address\": \"https://1.1.1.1/dns-query\", \"detour\": \"proxy\" }, { \"tag\": \"remote-q9\", \"address\": \"https://9.9.9.9/dns-query\", \"detour\": \"proxy\" } ], \"strategy\": \"prefer_ipv4\", \"final\": \"remote-cf\" },\n"
                 : "";
+            int lp = listenPort > 1024 && listenPort < 65536 ? listenPort : 10808;
             return
                 "{\n" +
                 "  \"log\": { \"level\": \"warn\" },\n" +
                 dnsBlock +
-                "  \"inbounds\": [ { \"type\": \"mixed\", \"tag\": \"mixed-in\", \"listen\": \"127.0.0.1\", \"listen_port\": 10808, \"sniff\": true } ],\n" +
+                "  \"inbounds\": [ { \"type\": \"mixed\", \"tag\": \"mixed-in\", \"listen\": \"127.0.0.1\", \"listen_port\": " + lp + ", \"sniff\": true } ],\n" +
                 "  \"outbounds\": [\n" +
                 "    " + outboundJson + ",\n" +
                 "    { \"type\": \"direct\", \"tag\": \"direct\" }\n" +
@@ -7686,17 +8060,19 @@ namespace NetworkMasterPortable
             tunnelSplitOnly = false;
             singBoxConnected = false;
             singBoxConnecting = false;
-            activeProxyPort = 9080;
+            activeHttpPort = splitHttpPort > 0 ? splitHttpPort : 9080;
+            activeSocksPort = splitSocksPort > 0 ? splitSocksPort : 9050;
+            activeProxyPort = activeHttpPort;
         }
 
         private bool IsAnyVpnActive()
         {
-            return torConnected || singBoxConnected || vpnRouteEnabled;
+            return torConnected || singBoxConnected || osVpnConnected;
         }
 
         private async Task ToggleVpnOrTorAsync()
         {
-            if (torConnecting || singBoxConnecting) return;
+            if (torConnecting || singBoxConnecting || osVpnConnecting) return;
             if (IsAnyVpnActive()) await DisconnectVpnOrTorAsync();
             else await ConnectVpnOrTorAsync();
         }
@@ -7710,7 +8086,8 @@ namespace NetworkMasterPortable
 
         private async Task EnableMaxSecurityAsync()
         {
-            if (torConnecting || singBoxConnecting) return;
+            if (torConnecting || singBoxConnecting || osVpnConnecting) return;
+            lastTunnelError = "";
             if (chkVpnDnsGuard != null) chkVpnDnsGuard.Checked = true;
             if (chkVpnKillSwitch != null) chkVpnKillSwitch.Checked = true;
             autoRollbackVpn = true;
@@ -7747,16 +8124,35 @@ namespace NetworkMasterPortable
             if (btnVpnMaxSec != null) btnVpnMaxSec.Enabled = false;
             try
             {
-                if (hasValidUri) await ConnectSingBoxAsync();
-                else await ConnectTorAsync();
+                if (hasValidUri) await ConnectSingBoxAsync(true);
+                else await ConnectTorAsync(true);
             }
             finally
             {
                 if (!IsDisposed && btnVpnMaxSec != null) btnVpnMaxSec.Enabled = true;
             }
-            if (!IsDisposed && (torConnected || singBoxConnected))
+            if (IsDisposed || !IsHandleCreated) return;
+
+            if (torConnected || singBoxConnected)
             {
-                await RunVpnSecurityAuditAsync();
+                await RunVpnSecurityAuditAsync(false);
+            }
+            else
+            {
+                string reason = string.IsNullOrEmpty(lastTunnelError)
+                    ? (isEn ? "Tunnel did not complete startup (check firewall/antivirus or internet connection)." : "Тунель не зміг завершити запуск (перевірте брандмауер/антивірус або підключення до інтернету).")
+                    : lastTunnelError;
+                MessageBox.Show(
+                    (isEn
+                        ? "Max Security enabled DNS Guard, Kill Switch and Hide IP, but the encrypted tunnel failed to start:\r\n\r\n"
+                        : "Максимальний захист увімкнув захист DNS, Kill Switch і приховування IP, але шифрований тунель не вдалося запустити:\r\n\r\n") +
+                    reason +
+                    (isEn
+                        ? "\r\n\r\nTip: ensure Windows Firewall / antivirus allows tor.exe or switch exit country to Auto and try again."
+                        : "\r\n\r\nПорада: переконайтеся, що брандмауер/антивірус не блокує tor.exe, або оберіть країну «Авто (Auto)» і повторіть спробу."),
+                    AppName + " — " + (isEn ? "Max Security" : "Макс. захист"),
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
             }
         }
 
@@ -7764,19 +8160,23 @@ namespace NetworkMasterPortable
         {
             string uriTxt = txtVpnUri != null ? txtVpnUri.Text.Trim() : "";
             bool dnsG = chkVpnDnsGuard == null || chkVpnDnsGuard.Checked;
+            int listenPort = FindAvailableTcpPort(10808);
             string errMsg;
-            string cfgJson = BuildSingBoxConfigFromUri(vpnProtocol, uriTxt, dnsG, out errMsg);
+            string cfgJson = BuildSingBoxConfigFromUri(vpnProtocol, uriTxt, dnsG, out errMsg, listenPort);
             if (string.IsNullOrEmpty(cfgJson))
             {
+                lastTunnelError = errMsg;
                 MessageBox.Show(errMsg, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             StopTorAndRestoreProxy();
+            lastTunnelError = "";
             singBoxConnecting = true;
             torCts = new CancellationTokenSource();
             CancellationToken ct = torCts.Token;
             btnVpnConnect.Enabled = false;
+            ApplyVpnConnectLabels();
             if (prgVpnTor != null) { prgVpnTor.Value = 4; prgVpnTor.Visible = true; }
 
             try
@@ -7795,40 +8195,66 @@ namespace NetworkMasterPortable
 
                 SetTorStatus((isEn ? "Starting sing-box (" : "Запуск sing-box (") + vpnProtocol.ToUpperInvariant() + ")...", 78);
                 bool ready = false;
-                string lastErr = "";
+                StringBuilder errBuf = new StringBuilder();
+                object errLock = new object();
                 await Task.Run(() =>
                 {
                     ProcessStartInfo psi = new ProcessStartInfo(sbExe, "run -c \"" + cfgPath + "\"")
                     {
                         CreateNoWindow = true,
                         UseShellExecute = false,
+                        RedirectStandardOutput = true,
                         RedirectStandardError = true,
                         WorkingDirectory = Path.GetDirectoryName(sbExe) ?? root
                     };
-                    singBoxProcess = Process.Start(psi);
-                    DateTime deadline = DateTime.UtcNow.AddSeconds(12);
-                    while (!ct.IsCancellationRequested && DateTime.UtcNow < deadline && singBoxProcess != null && !singBoxProcess.HasExited)
+                    Process proc = new Process();
+                    proc.StartInfo = psi;
+                    proc.OutputDataReceived += (s, ev) =>
                     {
-                        if (IsLocalTcpPortOpen(10808, 350)) { ready = true; break; }
-                        Thread.Sleep(250);
-                    }
-                    if (!ready && singBoxProcess != null && singBoxProcess.HasExited)
+                        if (string.IsNullOrEmpty(ev.Data)) return;
+                        if (ev.Data.IndexOf("FATAL", StringComparison.OrdinalIgnoreCase) >= 0 || ev.Data.IndexOf("ERROR", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            lock (errLock) { if (errBuf.Length < 1200) errBuf.AppendLine(ev.Data); }
+                        }
+                    };
+                    proc.ErrorDataReceived += (s, ev) =>
                     {
-                        try { lastErr = singBoxProcess.StandardError.ReadToEnd(); } catch { }
+                        if (string.IsNullOrEmpty(ev.Data)) return;
+                        lock (errLock) { if (errBuf.Length < 1200) errBuf.AppendLine(ev.Data); }
+                    };
+                    proc.Start();
+                    singBoxProcess = proc;
+                    proc.BeginOutputReadLine();
+                    proc.BeginErrorReadLine();
+
+                    DateTime deadline = DateTime.UtcNow.AddSeconds(15);
+                    while (!ct.IsCancellationRequested && DateTime.UtcNow < deadline && !proc.HasExited)
+                    {
+                        if (IsLocalTcpPortOpen(listenPort, 350)) { ready = true; break; }
+                        Thread.Sleep(220);
                     }
                 });
 
+                string lastErr = "";
+                lock (errLock) { lastErr = errBuf.ToString().Trim(); }
                 if (ct.IsCancellationRequested || IsDisposed) { StopTorAndRestoreProxy(); return; }
                 if (!ready)
                 {
                     StopTorAndRestoreProxy();
-                    SetTorStatus((isEn ? "sing-box failed: " : "Помилка запуску sing-box: ") + (string.IsNullOrEmpty(lastErr) ? "port 10808 not ready" : lastErr), 0);
+                    lastTunnelError = string.IsNullOrEmpty(lastErr) ? ("port " + listenPort + " not ready") : lastErr;
+                    SetTorStatus((isEn ? "sing-box failed: " : "Помилка запуску sing-box: ") + lastTunnelError, 0);
                     return;
                 }
 
-                activeProxyPort = 10808;
+                activeHttpPort = listenPort;
+                activeSocksPort = listenPort;
+                activeProxyPort = listenPort;
+                splitHttpPort = listenPort;
+                splitSocksPort = listenPort;
+                if (numVpnAppHttpPort != null) numVpnAppHttpPort.Value = Math.Max(1, Math.Min(65535, listenPort));
+                if (numVpnAppSocksPort != null) numVpnAppSocksPort.Value = Math.Max(1, Math.Min(65535, listenPort));
                 tunnelSplitOnly = !applySystemProxy;
-                if (applySystemProxy) ApplyWindowsSystemProxy(true, "127.0.0.1:10808");
+                if (applySystemProxy) ApplyWindowsSystemProxy(true, "127.0.0.1:" + listenPort);
                 singBoxConnected = true;
                 singBoxConnecting = false;
                 vpnRouteEnabled = applySystemProxy;
@@ -7836,35 +8262,68 @@ namespace NetworkMasterPortable
                 if (prgVpnTor != null) prgVpnTor.Visible = false;
                 UpdatePrivacyAndVpnButtons();
                 UpdateVpnAppsStatusLabel();
+                RefreshVpnScript();
+                RefreshVpnAppsScript();
                 RefreshTopology();
                 if (lblVpnState != null)
                     lblVpnState.Text = vpnProtocol.ToUpperInvariant() + (applySystemProxy
-                        ? (isEn ? " connected (127.0.0.1:10808)" : " підключено (127.0.0.1:10808)")
-                        : (isEn ? " ready for selected apps only (127.0.0.1:10808)" : " готовий тільки для обраних програм (127.0.0.1:10808)"));
+                        ? ((isEn ? " connected (127.0.0.1:" : " підключено (127.0.0.1:") + listenPort + ")")
+                        : ((isEn ? " ready for selected apps only (127.0.0.1:" : " готовий тільки для обраних програм (127.0.0.1:") + listenPort + ")"));
                 if (applySystemProxy) await CheckExternalIpAsync();
             }
             catch (Exception ex)
             {
                 StopTorAndRestoreProxy();
+                lastTunnelError = ex.Message;
                 if (!IsDisposed) SetTorStatus((isEn ? "sing-box error: " : "Помилка sing-box: ") + ex.Message, 0);
             }
             finally
             {
                 singBoxConnecting = false;
-                if (!IsDisposed && btnVpnConnect != null) btnVpnConnect.Enabled = true;
+                if (!IsDisposed)
+                {
+                    if (btnVpnConnect != null) btnVpnConnect.Enabled = true;
+                    ApplyVpnConnectLabels();
+                }
             }
         }
 
-        private async Task RunVpnSecurityAuditAsync()
+        private string FetchPlainIp(int proxyPort, int timeoutMs)
+        {
+            string[] endpoints = new string[] { "https://api.ipify.org", "https://icanhazip.com" };
+            for (int i = 0; i < endpoints.Length; i++)
+            {
+                try
+                {
+                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create(endpoints[i]);
+                    req.Proxy = proxyPort > 0 ? new WebProxy("127.0.0.1", proxyPort) : null;
+                    req.Timeout = timeoutMs;
+                    req.ReadWriteTimeout = timeoutMs;
+                    req.UserAgent = "AdvancedNetworkMaster/" + AppVersion;
+                    using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                    using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    {
+                        string ip = (sr.ReadToEnd() ?? "").Trim();
+                        if (!string.IsNullOrEmpty(ip) && ip.Length <= 45) return ip;
+                    }
+                }
+                catch { }
+            }
+            return "";
+        }
+
+        private async Task RunVpnSecurityAuditAsync(bool offerMaxSecPrompt = true)
         {
             if (btnVpnTest != null) btnVpnTest.Enabled = false;
             if (lblVpnState != null) lblVpnState.Text = isEn ? "Running security & anonymity test..." : "Виконується тест безпеки та анонімності...";
-            bool tunnelActive = torConnected || singBoxConnected;
+            bool localTunnelActive = torConnected || singBoxConnected;
+            bool osVpnNow = osVpnConnected;
             int pPort = activeProxyPort;
             bool isTorNow = torConnected;
             bool dnsChecked = chkVpnDnsGuard != null && chkVpnDnsGuard.Checked;
             bool ksChecked = chkVpnKillSwitch != null && chkVpnKillSwitch.Checked;
             bool hideOn = hideLocalIdentity;
+            string beforeIpSnapshot = preVpnExternalIp ?? "";
 
             StringBuilder report = new StringBuilder();
             int score = 0;
@@ -7876,56 +8335,58 @@ namespace NetworkMasterPortable
                 string tunnelIp = "";
                 bool torApiConfirmed = false;
                 bool localPortOpen = false;
+                bool osAdapterUp = false;
                 int regProxyEnable = 0;
                 string regProxyServer = "";
 
-                try
-                {
-                    HttpWebRequest r1 = (HttpWebRequest)WebRequest.Create("https://api.ipify.org");
-                    r1.Proxy = null;
-                    r1.Timeout = 5000;
-                    r1.ReadWriteTimeout = 5000;
-                    r1.UserAgent = "AdvancedNetworkMaster/" + AppVersion;
-                    using (HttpWebResponse resp = (HttpWebResponse)r1.GetResponse())
-                    using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
-                        directIp = (sr.ReadToEnd() ?? "").Trim();
-                }
-                catch { directIp = ""; }
+                directIp = FetchPlainIp(0, 6000);
 
-                if (tunnelActive)
+                if (localTunnelActive)
                 {
-                    localPortOpen = IsLocalTcpPortOpen(pPort, 600);
-                    try
-                    {
-                        HttpWebRequest r2 = (HttpWebRequest)WebRequest.Create("https://api.ipify.org");
-                        r2.Proxy = new WebProxy("127.0.0.1", pPort);
-                        r2.Timeout = 10000;
-                        r2.ReadWriteTimeout = 10000;
-                        r2.UserAgent = "AdvancedNetworkMaster/" + AppVersion;
-                        using (HttpWebResponse resp = (HttpWebResponse)r2.GetResponse())
-                        using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
-                            tunnelIp = (sr.ReadToEnd() ?? "").Trim();
-                    }
-                    catch { tunnelIp = ""; }
-
+                    localPortOpen = IsLocalTcpPortOpen(pPort, 800);
                     if (isTorNow)
                     {
                         try
                         {
                             HttpWebRequest rt = (HttpWebRequest)WebRequest.Create("https://check.torproject.org/api/ip");
                             rt.Proxy = new WebProxy("127.0.0.1", pPort);
-                            rt.Timeout = 10000;
-                            rt.ReadWriteTimeout = 10000;
+                            rt.Timeout = 14000;
+                            rt.ReadWriteTimeout = 14000;
                             rt.UserAgent = "AdvancedNetworkMaster/" + AppVersion;
                             using (HttpWebResponse resp = (HttpWebResponse)rt.GetResponse())
                             using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
                             {
                                 string body = sr.ReadToEnd() ?? "";
                                 torApiConfirmed = body.IndexOf("\"IsTor\":true", StringComparison.OrdinalIgnoreCase) >= 0;
+                                string parsedIp = JsonGetString(body, "IP");
+                                if (!string.IsNullOrEmpty(parsedIp)) tunnelIp = parsedIp.Trim();
                             }
                         }
                         catch { torApiConfirmed = false; }
                     }
+
+                    if (string.IsNullOrEmpty(tunnelIp))
+                    {
+                        tunnelIp = FetchPlainIp(pPort, 12000);
+                    }
+                }
+                else if (osVpnNow)
+                {
+                    try
+                    {
+                        foreach (NetworkInterface ni in NetworkInterface.GetAllNetworkInterfaces())
+                        {
+                            if (ni.OperationalStatus == OperationalStatus.Up &&
+                                (ni.NetworkInterfaceType == NetworkInterfaceType.Ppp ||
+                                 ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel ||
+                                 ni.Name.IndexOf("VPN", StringComparison.OrdinalIgnoreCase) >= 0))
+                            {
+                                osAdapterUp = true;
+                                break;
+                            }
+                        }
+                    }
+                    catch { }
                 }
 
                 try
@@ -7947,33 +8408,50 @@ namespace NetworkMasterPortable
 
                 report.AppendLine(isEn ? "Security & Anonymity Audit" : "Аудит безпеки та анонімності");
                 report.AppendLine("----------------------------------");
-                if (tunnelActive && !string.IsNullOrEmpty(tunnelIp) && !string.Equals(directIp, tunnelIp, StringComparison.OrdinalIgnoreCase))
+                if (localTunnelActive && !string.IsNullOrEmpty(tunnelIp) && (string.IsNullOrEmpty(directIp) || !string.Equals(directIp, tunnelIp, StringComparison.OrdinalIgnoreCase)))
                 {
                     score += 35;
-                    report.AppendLine((isEn ? "[PASS] IP masked: " : "[ОК] IP приховано тунелем: ") + dispDirect + " -> " + dispTunnel);
+                    report.AppendLine((isEn ? "[PASS] IP masked by tunnel: " : "[ОК] IP приховано тунелем: ") + dispDirect + " -> " + dispTunnel);
                 }
-                else if (tunnelActive)
+                else if (osVpnNow && osAdapterUp)
+                {
+                    bool ipChanged = !string.IsNullOrEmpty(beforeIpSnapshot) && beforeIpSnapshot != "—" && !string.IsNullOrEmpty(directIp) && !string.Equals(beforeIpSnapshot, directIp, StringComparison.OrdinalIgnoreCase);
+                    score += ipChanged ? 35 : 25;
+                    report.AppendLine(isEn ? "[PASS] System Windows VPN tunnel is active." : "[ОК] Системний VPN-тунель Windows активний.");
+                }
+                else if (localTunnelActive)
                 {
                     report.AppendLine((isEn ? "[FAIL] IP unchanged or unreachable (" : "[ПОМИЛКА] IP не змінився або недоступний (") + dispDirect + " / " + dispTunnel + ")");
                 }
                 else
                 {
-                    report.AppendLine((isEn ? "[WARN] No local tunnel active. Direct IP: " : "[УВАГА] Локальний тунель не активний. Прямий IP: ") + dispDirect);
+                    report.AppendLine((isEn ? "[WARN] No VPN/Tor tunnel active. Direct IP: " : "[УВАГА] VPN/Tor-тунель не активний. Прямий IP: ") + dispDirect);
                 }
 
-                if (tunnelActive && localPortOpen) { score += 15; report.AppendLine((isEn ? "[PASS] Local encrypted proxy 127.0.0.1:" : "[ОК] Локальний шифрований проксі 127.0.0.1:") + pPort + (isEn ? " is listening." : " активний.")); }
-                else if (tunnelActive) report.AppendLine((isEn ? "[FAIL] Local proxy port 127.0.0.1:" : "[ПОМИЛКА] Локальний порт проксі 127.0.0.1:") + pPort + (isEn ? " is closed." : " закритий."));
+                if (localTunnelActive && localPortOpen) { score += 15; report.AppendLine((isEn ? "[PASS] Local encrypted proxy 127.0.0.1:" : "[ОК] Локальний шифрований проксі 127.0.0.1:") + pPort + (isEn ? " is listening." : " активний.")); }
+                else if (osVpnNow && osAdapterUp) { score += 15; report.AppendLine(isEn ? "[PASS] OS VPN network adapter is up." : "[ОК] Мережевий адаптер системного VPN активний."); }
+                else if (localTunnelActive) report.AppendLine((isEn ? "[FAIL] Local proxy port 127.0.0.1:" : "[ПОМИЛКА] Локальний порт проксі 127.0.0.1:") + pPort + (isEn ? " is closed." : " закритий."));
                 else report.AppendLine(isEn ? "[INFO] Local tunnel port check skipped (disconnected)." : "[ІНФО] Перевірку локального порту пропущено (не підключено).");
 
                 if (isTorNow)
                 {
                     if (torApiConfirmed) { score += 20; report.AppendLine(isEn ? "[PASS] Tor multi-hop active (AES-256-CTR + Curve25519/ntor, IsTor=true)." : "[ОК] Багатошаровий Tor активний (AES-256-CTR + Curve25519/ntor, IsTor=true)."); }
+                    else if (!string.IsNullOrEmpty(tunnelIp) && !string.Equals(directIp, tunnelIp, StringComparison.OrdinalIgnoreCase))
+                    {
+                        score += 15;
+                        report.AppendLine(isEn ? "[PASS] Tor encrypted exit active (IP verified through Tor proxy)." : "[ОК] Шифрований вихід Tor активний (IP підтверджено через проксі).");
+                    }
                     else report.AppendLine(isEn ? "[WARN] check.torproject.org could not confirm Tor exit." : "[УВАГА] check.torproject.org не підтвердив вихід через Tor.");
                 }
-                else if (tunnelActive)
+                else if (localTunnelActive)
                 {
                     score += 20;
                     report.AppendLine((isEn ? "[PASS] Anti-DPI protocol active (TLS 1.3): " : "[ОК] Протокол анти-DPI активний (TLS 1.3): ") + vpnProtocol.ToUpperInvariant());
+                }
+                else if (osVpnNow && osAdapterUp)
+                {
+                    score += 20;
+                    report.AppendLine(isEn ? "[PASS] Full-tunnel OS VPN encryption active." : "[ОК] Шифрування повного системного VPN активне.");
                 }
                 else
                 {
@@ -7981,6 +8459,7 @@ namespace NetworkMasterPortable
                 }
 
                 if (regProxyEnable == 1 && !string.IsNullOrEmpty(regProxyServer)) { score += 10; report.AppendLine((isEn ? "[PASS] Windows system proxy: ON (" : "[ОК] Системний проксі Windows: УВІМК (") + regProxyServer + ")"); }
+                else if (osVpnNow && osAdapterUp) { score += 10; report.AppendLine(isEn ? "[PASS] System full-tunnel routing: ON (OS VPN)" : "[ОК] Системна маршрутизація всього трафіку: УВІМК (OS VPN)"); }
                 else report.AppendLine(isEn ? "[INFO] Windows system proxy: OFF" : "[ІНФО] Системний проксі Windows: ВИМК");
 
                 if (dnsChecked) { score += 10; report.AppendLine(isEn ? "[PASS] DNS leak protection enabled (DoH 1.1.1.1 / 9.9.9.9)." : "[ОК] Захист від витоку DNS увімкнено (DoH 1.1.1.1 / 9.9.9.9)."); }
@@ -7992,6 +8471,7 @@ namespace NetworkMasterPortable
                 if (hideOn) { score += 5; report.AppendLine(isEn ? "[PASS] Hide IP / hostname enabled." : "[ОК] Приховування IP / імені пристрою увімкнено."); }
                 else report.AppendLine(isEn ? "[INFO] Hide IP / hostname disabled." : "[ІНФО] Приховування IP / імені пристрою вимкнено.");
 
+                if (score > 100) score = 100;
                 report.AppendLine();
                 report.AppendLine((isEn ? "Score: " : "Оцінка: ") + score + " / 100");
             });
@@ -7999,7 +8479,7 @@ namespace NetworkMasterPortable
             if (IsDisposed || !IsHandleCreated) return;
             if (btnVpnTest != null) btnVpnTest.Enabled = true;
             if (lblVpnState != null) lblVpnState.Text = (isEn ? "Security score: " : "Оцінка безпеки: ") + score + "/100";
-            if (score < 85)
+            if (score < 85 && offerMaxSecPrompt)
             {
                 report.AppendLine();
                 report.AppendLine(isEn
@@ -8010,28 +8490,31 @@ namespace NetworkMasterPortable
             }
             else
             {
-                MessageBox.Show(report.ToString(), AppName + " — " + (isEn ? "Security Test" : "Тест безпеки"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(report.ToString(), AppName + " — " + (isEn ? "Security Test" : "Тест безпеки"), MessageBoxButtons.OK, score >= 85 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
             }
         }
 
         private async Task DisconnectVpnOrTorAsync()
         {
-            if (torConnected || torConnecting || singBoxConnected || singBoxConnecting || vpnProtocol == "tor" || IsSingBoxProto(vpnProtocol))
+            bool hadLocal = torConnected || torConnecting || singBoxConnected || singBoxConnecting;
+            bool hadOs = osVpnConnected || osVpnConnecting;
+            if (hadLocal)
             {
-                bool wasSingBox = singBoxConnected || IsSingBoxProto(vpnProtocol);
+                bool wasSingBox = singBoxConnected || singBoxConnecting;
                 StopTorAndRestoreProxy();
                 vpnRouteEnabled = false;
                 if (chkVpnRouteFlag != null) chkVpnRouteFlag.Checked = false;
                 if (prgVpnTor != null) prgVpnTor.Visible = false;
                 if (btnVpnNewIp != null) btnVpnNewIp.Enabled = false;
                 if (lblVpnState != null) lblVpnState.Text = wasSingBox
-                    ? (isEn ? "sing-box stopped — direct connection restored" : "sing-box зупинено — відновлено пряме з'єднання")
-                    : (isEn ? "Tor stopped — direct connection restored" : "Tor зупинено — відновлено пряме з'єднання");
+                    ? (isEn ? "VPN tunnel stopped — direct connection restored" : "VPN-тунель зупинено — відновлено пряме з'єднання")
+                    : (isEn ? "VPN (Tor) stopped — direct connection restored" : "VPN (Tor) зупинено — відновлено пряме з'єднання");
                 UpdatePrivacyAndVpnButtons();
+                UpdateVpnAppsStatusLabel();
                 RefreshTopology();
-                await CheckExternalIpAsync();
+                if (!hadOs) await CheckExternalIpAsync();
             }
-            else
+            if (hadOs || !hadLocal)
             {
                 await DisconnectVpnAsync();
             }
@@ -8040,10 +8523,12 @@ namespace NetworkMasterPortable
         private async Task ConnectTorAsync(bool applySystemProxy = true)
         {
             StopTorAndRestoreProxy();
+            lastTunnelError = "";
             torConnecting = true;
             torCts = new CancellationTokenSource();
             CancellationToken ct = torCts.Token;
             btnVpnConnect.Enabled = false;
+            ApplyVpnConnectLabels();
             if (btnVpnNewIp != null) btnVpnNewIp.Enabled = false;
             if (prgVpnTor != null) { prgVpnTor.Value = 4; prgVpnTor.Visible = true; }
 
@@ -8056,12 +8541,16 @@ namespace NetworkMasterPortable
                 }
                 if (ct.IsCancellationRequested || IsDisposed || string.IsNullOrEmpty(torExe)) return;
 
-                string torrcPath = WriteTorrc(torExe);
+                int socksPort = FindAvailableTcpPort(9050);
+                int httpPort = FindAvailableTcpPort(socksPort == 9080 ? 9081 : 9080);
+                string torrcPath = WriteTorrc(torExe, socksPort, httpPort);
                 string[] loc = GetSelectedVpnLocation();
                 SetTorStatus((isEn ? "Starting Tor (" : "Запуск Tor (") + loc[1] + ")...", 60);
 
                 bool ready = false;
-                string lastErr = "";
+                int bootstrapPct = 0;
+                StringBuilder errBuf = new StringBuilder();
+                object errLock = new object();
                 await Task.Run(() =>
                 {
                     ProcessStartInfo psi = new ProcessStartInfo(torExe, "-f \"" + torrcPath + "\"")
@@ -8072,39 +8561,67 @@ namespace NetworkMasterPortable
                         RedirectStandardError = true,
                         WorkingDirectory = Path.GetDirectoryName(torExe) ?? GetTorRootDir()
                     };
-                    torProcess = Process.Start(psi);
-                    DateTime deadline = DateTime.UtcNow.AddSeconds(75);
-                    while (!ct.IsCancellationRequested && DateTime.UtcNow < deadline && torProcess != null && !torProcess.HasExited)
+                    Process proc = new Process();
+                    proc.StartInfo = psi;
+                    proc.OutputDataReceived += (s, ev) =>
                     {
-                        string line = torProcess.StandardOutput.ReadLine();
-                        if (line == null) break;
+                        if (string.IsNullOrEmpty(ev.Data)) return;
+                        string line = ev.Data;
                         Match bm = Regex.Match(line, @"Bootstrapped\s+(\d+)%");
                         if (bm.Success)
                         {
                             int bp = ParseIntSafe(bm.Groups[1].Value, 0, 0, 100);
+                            if (bp > bootstrapPct) bootstrapPct = bp;
                             int uiPct = 60 + (bp * 38) / 100;
-                            SetTorStatus((isEn ? "Connecting Tor: " : "Підключення Tor: ") + bp + "%", uiPct);
-                            if (bp >= 100) { ready = true; break; }
+                            SetTorStatus((isEn ? "Connecting VPN (Tor): " : "Підключення VPN (Tor): ") + bp + "%", uiPct);
+                            if (bp >= 100) ready = true;
                         }
-                        if (line.IndexOf("[err]", StringComparison.OrdinalIgnoreCase) >= 0) lastErr = line;
-                    }
-                    if (!ready && torProcess != null && torProcess.HasExited)
+                        if (line.IndexOf("[err]", StringComparison.OrdinalIgnoreCase) >= 0 || line.IndexOf("[warn]", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            lock (errLock) { if (errBuf.Length < 1200) errBuf.AppendLine(line); }
+                        }
+                    };
+                    proc.ErrorDataReceived += (s, ev) =>
                     {
-                        try { lastErr = torProcess.StandardError.ReadToEnd(); } catch { }
+                        if (string.IsNullOrEmpty(ev.Data)) return;
+                        lock (errLock) { if (errBuf.Length < 1200) errBuf.AppendLine(ev.Data); }
+                    };
+                    proc.Start();
+                    torProcess = proc;
+                    proc.BeginOutputReadLine();
+                    proc.BeginErrorReadLine();
+
+                    DateTime deadline = DateTime.UtcNow.AddSeconds(75);
+                    while (!ct.IsCancellationRequested && DateTime.UtcNow < deadline && !proc.HasExited)
+                    {
+                        if (ready) break;
+                        if (bootstrapPct >= 95 && IsLocalTcpPortOpen(httpPort, 200)) { ready = true; break; }
+                        Thread.Sleep(250);
                     }
                 });
 
+                string lastErr = "";
+                lock (errLock) { lastErr = errBuf.ToString().Trim(); }
                 if (ct.IsCancellationRequested || IsDisposed) { StopTorAndRestoreProxy(); return; }
                 if (!ready)
                 {
                     StopTorAndRestoreProxy();
-                    SetTorStatus((isEn ? "Tor failed to connect: " : "Не вдалося підключити Tor: ") + (string.IsNullOrEmpty(lastErr) ? "timeout" : lastErr), 0);
+                    lastTunnelError = string.IsNullOrEmpty(lastErr)
+                        ? (isEn ? "Tor bootstrap timeout (" + bootstrapPct + "%)" : "Таймаут підключення Tor (" + bootstrapPct + "%)")
+                        : lastErr;
+                    SetTorStatus((isEn ? "VPN (Tor) failed: " : "Не вдалося ввімкнути VPN (Tor): ") + lastTunnelError, 0);
                     return;
                 }
 
-                activeProxyPort = 9080;
+                activeHttpPort = httpPort;
+                activeSocksPort = socksPort;
+                activeProxyPort = httpPort;
+                splitHttpPort = httpPort;
+                splitSocksPort = socksPort;
+                if (numVpnAppHttpPort != null) numVpnAppHttpPort.Value = Math.Max(1, Math.Min(65535, httpPort));
+                if (numVpnAppSocksPort != null) numVpnAppSocksPort.Value = Math.Max(1, Math.Min(65535, socksPort));
                 tunnelSplitOnly = !applySystemProxy;
-                if (applySystemProxy) ApplyWindowsSystemProxy(true, "127.0.0.1:9080");
+                if (applySystemProxy) ApplyWindowsSystemProxy(true, "127.0.0.1:" + httpPort);
                 torConnected = true;
                 torConnecting = false;
                 vpnRouteEnabled = applySystemProxy;
@@ -8113,22 +8630,29 @@ namespace NetworkMasterPortable
                 if (btnVpnNewIp != null) btnVpnNewIp.Enabled = true;
                 UpdatePrivacyAndVpnButtons();
                 UpdateVpnAppsStatusLabel();
+                RefreshVpnScript();
+                RefreshVpnAppsScript();
                 RefreshTopology();
                 if (lblVpnState != null)
                     lblVpnState.Text = applySystemProxy
-                        ? ((isEn ? "Tor connected (" : "Tor підключено (") + loc[1] + " · 127.0.0.1:9080 / SOCKS5 :9050)")
-                        : ((isEn ? "Tor ready for selected apps only (" : "Tor готовий тільки для обраних програм (") + loc[1] + " · 127.0.0.1:9080 / :9050)");
+                        ? ((isEn ? "VPN (Tor) connected (" : "VPN (Tor) підключено (") + loc[1] + " · 127.0.0.1:" + httpPort + " / SOCKS5 :" + socksPort + ")")
+                        : ((isEn ? "Tor ready for selected apps only (" : "Tor готовий тільки для обраних програм (") + loc[1] + " · 127.0.0.1:" + httpPort + " / :" + socksPort + ")");
                 if (applySystemProxy) await CheckExternalIpAsync();
             }
             catch (Exception ex)
             {
                 StopTorAndRestoreProxy();
+                lastTunnelError = ex.Message;
                 if (!IsDisposed) SetTorStatus((isEn ? "Tor error: " : "Помилка Tor: ") + ex.Message, 0);
             }
             finally
             {
                 torConnecting = false;
-                if (!IsDisposed && btnVpnConnect != null) btnVpnConnect.Enabled = true;
+                if (!IsDisposed)
+                {
+                    if (btnVpnConnect != null) btnVpnConnect.Enabled = true;
+                    ApplyVpnConnectLabels();
+                }
             }
         }
 
@@ -8231,14 +8755,9 @@ namespace NetworkMasterPortable
                 if (string.IsNullOrEmpty(safe)) continue;
                 try
                 {
-                    string psEsc = safe.Replace("'", "''");
-                    string psCmd = "if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) { rasdial \"" + safe + "\" /disconnect; Remove-VpnConnection -Name '" + psEsc + "' -Force -ErrorAction SilentlyContinue }";
-                    ProcessStartInfo psi = new ProcessStartInfo("powershell", "-NoProfile -Command \"" + psCmd.Replace("\"", "\\\"") + "\"")
-                    {
-                        CreateNoWindow = true,
-                        UseShellExecute = false
-                    };
-                    using (Process p = Process.Start(psi)) { p.WaitForExit(8000); }
+                    string psEsc = SanitizePsSingle(safe);
+                    int ec;
+                    RunPowerShellEncoded("if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) { & rasdial '" + psEsc + "' /disconnect; Remove-VpnConnection -Name '" + psEsc + "' -Force -ErrorAction SilentlyContinue }", 10000, out ec);
                 }
                 catch { }
             }
@@ -8247,7 +8766,10 @@ namespace NetworkMasterPortable
         private async Task ConnectFullTunnelVpnAsync()
         {
             string prof = SanitizeVpnName(vpnProfileName);
-            btnVpnConnect.Enabled = false;
+            osVpnConnecting = true;
+            preVpnExternalIp = lastExternalIp ?? "";
+            if (btnVpnConnect != null) btnVpnConnect.Enabled = false;
+            ApplyVpnConnectLabels();
             lblVpnState.Text = (isEn ? "Checking Windows VPN profile: " : "Перевірка VPN-профілю Windows: ") + prof + "...";
             string resultMsg = "";
             bool exists = false;
@@ -8261,20 +8783,10 @@ namespace NetworkMasterPortable
             {
                 try
                 {
-                    string psEsc = prof.Replace("'", "''");
-                    string checkCmd = "if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) { 'EXISTS' } else { 'MISSING' }";
-                    ProcessStartInfo cPsi = new ProcessStartInfo("powershell", "-NoProfile -Command \"" + checkCmd.Replace("\"", "\\\"") + "\"")
-                    {
-                        CreateNoWindow = true,
-                        UseShellExecute = false,
-                        RedirectStandardOutput = true
-                    };
-                    using (Process cp = Process.Start(cPsi))
-                    {
-                        string outTxt = cp.StandardOutput.ReadToEnd();
-                        cp.WaitForExit(8000);
-                        profileFoundFirst = outTxt.IndexOf("EXISTS", StringComparison.OrdinalIgnoreCase) >= 0;
-                    }
+                    string psEsc = SanitizePsSingle(prof);
+                    int ec;
+                    string outTxt = RunPowerShellEncoded("if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) { 'EXISTS' } else { 'MISSING' }", 8000, out ec);
+                    profileFoundFirst = (outTxt ?? "").IndexOf("EXISTS", StringComparison.OrdinalIgnoreCase) >= 0;
                 }
                 catch { }
             });
@@ -8300,7 +8812,7 @@ namespace NetworkMasterPortable
                     }
                 }
                 string[] picked = PickBestVpnGateServer(loc[1]);
-                if (picked != null)
+                if (picked != null && SubnetCalc.IsValidIPv4(picked[1]))
                 {
                     serverIp = picked[1];
                     usedServerInfo = picked[2] + " (" + picked[1] + ")";
@@ -8309,7 +8821,9 @@ namespace NetworkMasterPortable
 
             if (!exists && string.IsNullOrEmpty(serverIp))
             {
-                btnVpnConnect.Enabled = true;
+                osVpnConnecting = false;
+                if (btnVpnConnect != null) btnVpnConnect.Enabled = true;
+                ApplyVpnConnectLabels();
                 lblVpnState.Text = isEn
                     ? "No Windows VPN profile found and VPNGate is unreachable. Switch to Tor (free)."
                     : "Профіль не знайдено й сервери VPNGate недоступні. Оберіть режим Tor (безкоштовно).";
@@ -8326,57 +8840,38 @@ namespace NetworkMasterPortable
             {
                 try
                 {
-                    string psEsc = prof.Replace("'", "''");
+                    string psEsc = SanitizePsSingle(prof);
                     if (!exists)
                     {
+                        if (!SubnetCalc.IsValidIPv4(serverIp)) { resultMsg = "Invalid server IP"; return; }
                         string addCmd = "Add-VpnConnection -Name '" + psEsc + "' -ServerAddress '" + serverIp + "' -TunnelType L2tp -L2tpPsk 'vpn' -AuthenticationMethod Pap,Chap,MSChapv2 -EncryptionLevel Optional -SplitTunneling:$false -RememberCredential:$false -Force";
-                        ProcessStartInfo aPsi = new ProcessStartInfo("powershell", "-NoProfile -Command \"" + addCmd.Replace("\"", "\\\"") + "\"")
+                        int aEc;
+                        string aOut = RunPowerShellEncoded(addCmd, 15000, out aEc);
+                        if (aEc != 0)
                         {
-                            CreateNoWindow = true,
-                            UseShellExecute = false,
-                            RedirectStandardOutput = true,
-                            RedirectStandardError = true
-                        };
-                        using (Process ap = Process.Start(aPsi))
-                        {
-                            string aOut = ap.StandardOutput.ReadToEnd();
-                            string aErr = ap.StandardError.ReadToEnd();
-                            ap.WaitForExit(15000);
-                            if (ap.ExitCode != 0)
-                            {
-                                resultMsg = (aOut + " " + aErr).Trim();
-                                return;
-                            }
-                            createdNow = true;
-                            exists = true;
+                            resultMsg = (aOut ?? "").Trim();
+                            return;
                         }
+                        createdNow = true;
+                        exists = true;
                     }
 
                     string dialCmd = createdNow
-                        ? "rasdial \"" + prof + "\" vpn vpn"
-                        : "Set-VpnConnection -Name '" + psEsc + "' -SplitTunneling $false -RememberCredential $false -Force -ErrorAction SilentlyContinue; rasdial \"" + prof + "\"";
-                    ProcessStartInfo psi = new ProcessStartInfo("powershell", "-NoProfile -Command \"" + dialCmd.Replace("\"", "\\\"") + "\"")
-                    {
-                        CreateNoWindow = true,
-                        UseShellExecute = false,
-                        RedirectStandardOutput = true,
-                        RedirectStandardError = true
-                    };
-                    using (Process p = Process.Start(psi))
-                    {
-                        string stdout = p.StandardOutput.ReadToEnd();
-                        string stderr = p.StandardError.ReadToEnd();
-                        p.WaitForExit(20000);
-                        ok = p.ExitCode == 0;
-                        resultMsg = (stdout + " " + stderr).Trim();
-                    }
+                        ? "& rasdial '" + psEsc + "' vpn vpn"
+                        : "Set-VpnConnection -Name '" + psEsc + "' -SplitTunneling $false -RememberCredential $false -Force -ErrorAction SilentlyContinue; & rasdial '" + psEsc + "'";
+                    int dEc;
+                    string dOut = RunPowerShellEncoded(dialCmd, 25000, out dEc);
+                    ok = dEc == 0;
+                    resultMsg = (dOut ?? "").Trim();
                 }
                 catch (Exception ex) { resultMsg = ex.Message; }
             });
 
             if (createdNow && !createdVpnProfiles.Contains(prof)) createdVpnProfiles.Add(prof);
+            osVpnConnecting = false;
+            osVpnConnected = ok;
             if (this.IsDisposed || !this.IsHandleCreated) return;
-            btnVpnConnect.Enabled = true;
+            if (btnVpnConnect != null) btnVpnConnect.Enabled = true;
 
             vpnRouteEnabled = ok;
             if (chkVpnRouteFlag != null) chkVpnRouteFlag.Checked = ok;
@@ -8414,20 +8909,18 @@ namespace NetworkMasterPortable
                 try
                 {
                     bool removeIt = autoRollbackVpn && createdVpnProfiles.Contains(prof);
-                    string psEsc = prof.Replace("'", "''");
+                    string psEsc = SanitizePsSingle(prof);
                     string psCmd = removeIt
-                        ? "if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) { rasdial \"" + prof + "\" /disconnect; Remove-VpnConnection -Name '" + psEsc + "' -Force -ErrorAction SilentlyContinue }"
-                        : "if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) { rasdial \"" + prof + "\" /disconnect; Set-VpnConnection -Name '" + psEsc + "' -SplitTunneling $true -Force -ErrorAction SilentlyContinue }";
-                    ProcessStartInfo psi = new ProcessStartInfo("powershell", "-NoProfile -Command \"" + psCmd.Replace("\"", "\\\"") + "\"")
-                    {
-                        CreateNoWindow = true,
-                        UseShellExecute = false
-                    };
-                    using (Process p = Process.Start(psi)) { p.WaitForExit(10000); }
+                        ? "if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) { & rasdial '" + psEsc + "' /disconnect; Remove-VpnConnection -Name '" + psEsc + "' -Force -ErrorAction SilentlyContinue }"
+                        : "if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) { & rasdial '" + psEsc + "' /disconnect; Set-VpnConnection -Name '" + psEsc + "' -SplitTunneling $true -Force -ErrorAction SilentlyContinue }";
+                    int ec;
+                    RunPowerShellEncoded(psCmd, 12000, out ec);
                     if (removeIt) createdVpnProfiles.Remove(prof);
                 }
                 catch { }
             });
+            osVpnConnected = false;
+            osVpnConnecting = false;
             if (this.IsDisposed || !this.IsHandleCreated) return;
             if (btnVpnConnect != null) btnVpnConnect.Enabled = true;
             vpnRouteEnabled = false;
@@ -8535,23 +9028,23 @@ namespace NetworkMasterPortable
         private void ApplyVpnConnectLabels()
         {
             bool isSb = IsSingBoxProto(vpnProtocol);
+            bool busy = torConnecting || singBoxConnecting || osVpnConnecting;
             bool active = IsAnyVpnActive();
             if (btnVpnConnect != null)
             {
-                if (active)
+                if (busy)
                 {
-                    btnVpnConnect.Text = vpnProtocol == "tor" || torConnected
-                        ? (isEn ? "Stop Tor" : "Зупинити Tor")
-                        : (isSb || singBoxConnected ? (isEn ? "Stop tunnel" : "Зупинити тунель") : (isEn ? "Disconnect VPN" : "Відключити VPN"));
+                    btnVpnConnect.Text = isEn ? "Connecting VPN..." : "Підключення VPN...";
+                    btnVpnConnect.BackColor = Color.FromArgb(217, 119, 6);
+                }
+                else if (active)
+                {
+                    btnVpnConnect.Text = isEn ? "Turn off VPN" : "Вимкнути VPN";
                     btnVpnConnect.BackColor = Color.FromArgb(220, 38, 38);
                 }
                 else
                 {
-                    btnVpnConnect.Text = vpnProtocol == "tor"
-                        ? (isEn ? "Connect Tor (free)" : "Підключити Tor")
-                        : (isSb
-                            ? (isEn ? "Connect " + vpnProtocol.ToUpperInvariant() : "Підкл. " + vpnProtocol.ToUpperInvariant())
-                            : (isEn ? "Connect VPN" : "Підключити VPN"));
+                    btnVpnConnect.Text = isEn ? "Turn on VPN" : "Ввімкнути VPN";
                     btnVpnConnect.BackColor = Color.FromArgb(5, 150, 105);
                 }
                 btnVpnConnect.ForeColor = Color.White;
@@ -8592,10 +9085,10 @@ namespace NetworkMasterPortable
             if (lblVpnHint != null)
             {
                 lblVpnHint.Text = vpnProtocol == "tor"
-                    ? (isEn ? "Tor requires no account: downloads official Tor Expert Bundle, enables proxy 127.0.0.1:9080, restores on close." : "Tor працює без акаунта: завантажує Tor Expert Bundle, вмикає проксі 127.0.0.1:9080 і повертає все при закритті.")
+                    ? (isEn ? "Tor requires no account: downloads official Tor Expert Bundle, enables local proxy, restores on close." : "Tor працює без акаунта: завантажує Tor Expert Bundle, вмикає локальний проксі і повертає все при закритті.")
                     : (isSb
-                        ? (isEn ? "Paste your vless://, hysteria2://, hy2:// or tuic:// URI above. Runs via sing-box on 127.0.0.1:10808 with automatic restore." : "Вставте vless://, hysteria2://, hy2:// або tuic:// вище. Працює через sing-box (127.0.0.1:10808) з відновленням при виході.")
-                        : (isEn ? "OS VPN requires an existing profile in Windows Settings -> VPN (use Tor mode if you have no server)." : "Системний VPN потребує створеного профілю в Параметрах Windows -> VPN (або використайте режим Tor без акаунта)."));
+                        ? (isEn ? "Paste your vless://, hysteria2://, hy2:// or tuic:// URI above. Runs via sing-box with automatic restore." : "Вставте vless://, hysteria2://, hy2:// або tuic:// вище. Працює через sing-box з відновленням при виході.")
+                        : (isEn ? "OS VPN auto-creates a VPNGate profile or uses an existing one in Windows Settings -> VPN (or switch to Tor)." : "Системний VPN автоматично створює профіль VPNGate або використовує наявний у Параметрах Windows -> VPN (або оберіть Tor)."));
             }
         }
 
@@ -8612,10 +9105,11 @@ namespace NetworkMasterPortable
 
             if (btnTopoVpn != null)
             {
-                btnTopoVpn.Text = torConnected ? "TOR: ON" : (singBoxConnected ? vpnProtocol.ToUpperInvariant() + ": ON" : (vpnRouteEnabled ? "VPN: ON" : (isEn ? "Via VPN / Tor" : "VPN / Tor")));
-                btnTopoVpn.BackColor = (vpnRouteEnabled || torConnected || singBoxConnected) ? Color.FromArgb(5, 150, 105) : cInput;
-                btnTopoVpn.ForeColor = (vpnRouteEnabled || torConnected || singBoxConnected) ? Color.White : cAccent;
-                btnTopoVpn.FlatAppearance.BorderColor = (vpnRouteEnabled || torConnected || singBoxConnected) ? Color.FromArgb(16, 185, 129) : cCardBorder;
+                bool anyVpnOrFlag = torConnected || singBoxConnected || osVpnConnected || vpnRouteEnabled;
+                btnTopoVpn.Text = torConnected ? "TOR: ON" : (singBoxConnected ? vpnProtocol.ToUpperInvariant() + ": ON" : (anyVpnOrFlag ? "VPN: ON" : (isEn ? "Via VPN / Tor" : "VPN / Tor")));
+                btnTopoVpn.BackColor = anyVpnOrFlag ? Color.FromArgb(5, 150, 105) : cInput;
+                btnTopoVpn.ForeColor = anyVpnOrFlag ? Color.White : cAccent;
+                btnTopoVpn.FlatAppearance.BorderColor = anyVpnOrFlag ? Color.FromArgb(16, 185, 129) : cCardBorder;
             }
             ApplyVpnConnectLabels();
             if (btnVpnNewIp != null) { btnVpnNewIp.BackColor = cCard; btnVpnNewIp.ForeColor = cAccent; btnVpnNewIp.FlatAppearance.BorderColor = cCardBorder; }
@@ -8710,11 +9204,15 @@ namespace NetworkMasterPortable
             if (chkVpnRouteFlag != null) chkVpnRouteFlag.Text = isEn ? "Mark VPN/Tor active on diagrams" : "Позначити VPN/Tor активним на схемі";
             if (btnVpnTabConn != null) btnVpnTabConn.Text = isEn ? "Connection & Security" : "Підключення і безпека";
             if (btnVpnTabApps != null) btnVpnTabApps.Text = isEn ? "Apps via VPN" : "Програми через VPN";
+            if (lblVpnAppTitle != null) lblVpnAppTitle.Text = isEn ? "Isolated app launch via VPN (Split Tunneling)" : "Ізольований запуск програм через VPN (Split Tunneling)";
             if (btnVpnAppOpenAdd != null) btnVpnAppOpenAdd.Text = isEn ? "+ Add app" : "+ Додати програму";
-            if (btnVpnAppLaunch != null) btnVpnAppLaunch.Text = isEn ? "Launch apps via VPN" : "Запустити програми через VPN";
             if (btnVpnAppSaveCfg != null) btnVpnAppSaveCfg.Text = isEn ? "Save settings" : "Зберегти налаштування";
-            if (btnVpnAppBat != null) btnVpnAppBat.Text = isEn ? "Save .bat" : "Зберегти .bat";
             if (btnVpnAppRemove != null) btnVpnAppRemove.Text = isEn ? "Remove" : "Видалити";
+            if (btnVpnAppFmtBundle != null) btnVpnAppFmtBundle.Text = isEn ? "All checked (.ps1)" : "Усі позначені (.ps1)";
+            if (btnVpnAppFmtSingle != null) btnVpnAppFmtSingle.Text = isEn ? "Selected app (.ps1)" : "Обрана програма (.ps1)";
+            if (btnVpnAppFmtSingBox != null) btnVpnAppFmtSingBox.Text = isEn ? "sing-box rules (.json)" : "sing-box правила (.json)";
+            if (btnVpnAppCopyScr != null) btnVpnAppCopyScr.Text = isEn ? "Copy" : "Копія";
+            if (btnVpnAppSaveScr != null) btnVpnAppSaveScr.Text = isEn ? "Download" : "Завантажити";
             if (gridVpnApps != null && gridVpnApps.Columns.Count >= 6)
             {
                 gridVpnApps.Columns["Name"].HeaderText = isEn ? "Name" : "Назва";
@@ -8724,11 +9222,13 @@ namespace NetworkMasterPortable
                 gridVpnApps.Columns["Iso"].HeaderText = isEn ? "Profile" : "Профіль";
             }
             UpdateVpnTabStyles();
+            UpdateVpnAppsScriptTabStyles();
             UpdateVpnAppsStatusLabel();
             RefreshVpnAppsGrid();
+            RefreshVpnAppsScript();
             ApplyVpnConnectLabels();
             if (lblVpnState != null && string.IsNullOrEmpty(lblVpnState.Text))
-                lblVpnState.Text = torConnected ? (isEn ? "Tor connected" : "Tor підключено") : (vpnRouteEnabled ? (isEn ? "Full-tunnel VPN marked active" : "Повний тунель VPN активний") : (isEn ? "Direct connection" : "Пряме підключення"));
+                lblVpnState.Text = IsAnyVpnActive() ? (isEn ? "VPN connected" : "VPN підключено") : (isEn ? "Direct connection" : "Пряме підключення");
 
             if (cmbVpnLocation != null)
             {
