@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.8';
+export const APP_VERSION = '1.1.9';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,26 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.9',
+    date: '2026-12-29',
+    changes: {
+      uk: [
+        'Додано живу TCP-перевірку публічних VPN-серверів (VPNGate): усі неробочі або заблоковані сервери автоматично виключаються зі списку, відображається реальний TCP-пінг та статус SSTP/OpenVPN, а у Windows-версії додано автоматичний перебір живих серверів (SSTP TCP/443 + L2TP), надійний HTTP HEAD-пошук Tor Expert Bundle та автоповтор підключення Tor через найшвидший авто-вузол.',
+        'Виправлено відображення кнопки «+ Додати програму» на вкладці «Програми через VPN» у Windows-версії (усунено обрізання елементів на правому краї контейнера), тепер можна будь-коли обрати програму зі списку встановлених або додати .exe вручну.',
+        'Усі галочки в інтерфейсі веб- та Windows-версії замінено на сучасні перемикачі (Toggle Switches), включно з таблицею програм через VPN.',
+        'Додано новий розділ «Налаштування» з перемикачами запуску при старті Windows, створення ярлика на робочому столі та додавання пункту «Додати програму для запуску через VPN» у контекстне меню файлових менеджерів (.exe і .lnk) із нативною обробкою аргументу --add-vpn-app.',
+        'Оновлено інтерфейс відповідно до сучасних стандартів десктопних застосунків (індикатор активного розділу, збалансовані картки та перемикачі) без зміни фірмової кольорової схеми.',
+      ],
+      en: [
+        'Added live TCP reachability probing for public VPNGate servers: unresponsive or dead servers are automatically removed, real TCP ping and SSTP/OpenVPN status are displayed, and Windows desktop now tries verified live servers with SSTP TCP/443 + L2TP fallback, HEAD-verified Tor Expert Bundle downloads, and automatic Tor exit-node retry.',
+        'Fixed the missing "+ Add app" button in the Windows "Apps via VPN" tab (resolved panel layout clipping) so installed system apps and manual .exe files can always be added.',
+        'Replaced every checkbox across both web and Windows desktop interfaces with modern toggle switches, including inside the Apps via VPN grid.',
+        'Added a new "Settings" section with toggle switches for launch on Windows startup, Desktop shortcut creation, and adding "Add app to launch via VPN" to the file-manager context menu (.exe and .lnk) with native --add-vpn-app CLI handling.',
+        'Modernized desktop and web UI polish (active sidebar accent bars, refined spacing and switch controls) while keeping the exact Steam Dark/Light color palette.',
+      ],
+    },
+  },
   {
     version: '1.1.8',
     date: '2026-12-29',

@@ -19,6 +19,7 @@ import {
   getSafeRouterAdminUrl,
   sanitizeHostToken,
 } from '../utils/networkTools';
+import { ToggleSwitch } from './ToggleSwitch';
 
 interface RouterViewProps {
   lang: Lang;
@@ -388,16 +389,19 @@ export function RouterView({ lang, network, onDownload }: RouterViewProps) {
                 <option value="11">11</option>
               </select>
             </div>
-            <label className="flex items-center gap-2 text-xs text-[#4F6070] dark:text-[#C7D5E0] pt-5 cursor-pointer">
-              <input
-                type="checkbox"
+            <div className="pt-5">
+              <ToggleSwitch
+                size="sm"
                 disabled={!unlocked}
                 checked={config.hideSsid}
-                onChange={(e) => update('hideSsid', e.target.checked)}
-                className="w-4 h-4 rounded"
+                onChange={(checked) => update('hideSsid', checked)}
+                label={
+                  <span className="text-xs">
+                    {isEn ? 'Hide SSID broadcast' : 'Приховати назву мережі (SSID)'}
+                  </span>
+                }
               />
-              {isEn ? 'Hide SSID broadcast' : 'Приховати назву мережі (SSID)'}
-            </label>
+            </div>
           </div>
         </section>
 
@@ -485,23 +489,35 @@ export function RouterView({ lang, network, onDownload }: RouterViewProps) {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-6 pt-2 text-xs text-[#4F6070] dark:text-[#C7D5E0]">
-            <label className="inline-flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" disabled={!unlocked} checked={config.dhcpEnabled} onChange={(e) => update('dhcpEnabled', e.target.checked)} className="w-4 h-4 rounded" />
-              {isEn ? 'Enable DHCP server' : 'Увімкнути DHCP-сервер'}
-            </label>
-            <label className="inline-flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" disabled={!unlocked} checked={config.upnpEnabled} onChange={(e) => update('upnpEnabled', e.target.checked)} className="w-4 h-4 rounded" />
-              {isEn ? 'Enable UPnP' : 'Увімкнути UPnP'}
-            </label>
-            <label className="inline-flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" disabled={!unlocked} checked={config.remoteAdminEnabled} onChange={(e) => update('remoteAdminEnabled', e.target.checked)} className="w-4 h-4 rounded" />
-              {isEn ? 'Allow remote web admin' : 'Дозволити віддалене керування'}
-            </label>
-            <label className="inline-flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" disabled={!unlocked} checked={config.rebootAfterApply} onChange={(e) => update('rebootAfterApply', e.target.checked)} className="w-4 h-4 rounded" />
-              {isEn ? 'Reboot router after apply' : 'Перезавантажити роутер після змін'}
-            </label>
+          <div className="flex flex-wrap gap-x-6 gap-y-3 pt-2">
+            <ToggleSwitch
+              size="sm"
+              disabled={!unlocked}
+              checked={config.dhcpEnabled}
+              onChange={(checked) => update('dhcpEnabled', checked)}
+              label={<span className="text-xs">{isEn ? 'Enable DHCP server' : 'Увімкнути DHCP-сервер'}</span>}
+            />
+            <ToggleSwitch
+              size="sm"
+              disabled={!unlocked}
+              checked={config.upnpEnabled}
+              onChange={(checked) => update('upnpEnabled', checked)}
+              label={<span className="text-xs">{isEn ? 'Enable UPnP' : 'Увімкнути UPnP'}</span>}
+            />
+            <ToggleSwitch
+              size="sm"
+              disabled={!unlocked}
+              checked={config.remoteAdminEnabled}
+              onChange={(checked) => update('remoteAdminEnabled', checked)}
+              label={<span className="text-xs">{isEn ? 'Allow remote web admin' : 'Дозволити віддалене керування'}</span>}
+            />
+            <ToggleSwitch
+              size="sm"
+              disabled={!unlocked}
+              checked={config.rebootAfterApply}
+              onChange={(checked) => update('rebootAfterApply', checked)}
+              label={<span className="text-xs">{isEn ? 'Reboot router after apply' : 'Перезавантажити роутер після змін'}</span>}
+            />
           </div>
         </section>
 
@@ -512,16 +528,19 @@ export function RouterView({ lang, network, onDownload }: RouterViewProps) {
               <h3 className="text-sm font-semibold text-[#171A21] dark:text-white">
                 {previewScript.filename}
               </h3>
-              <label className="inline-flex items-center gap-2 text-xs text-[#4F6070] dark:text-[#B8C7D4] cursor-pointer">
-                <input
-                  type="checkbox"
-                  disabled={!unlocked}
-                  checked={includeSecretInDownload}
-                  onChange={(e) => setIncludeSecretInDownload(e.target.checked)}
-                  className="w-3.5 h-3.5 rounded"
-                />
-                {isEn ? 'Include passwords when copying/downloading' : 'Включити паролі при копіюванні/завантаженні'}
-              </label>
+              <ToggleSwitch
+                size="sm"
+                disabled={!unlocked}
+                checked={includeSecretInDownload}
+                onChange={setIncludeSecretInDownload}
+                label={
+                  <span className="text-xs">
+                    {isEn
+                      ? 'Include passwords when copying/downloading'
+                      : 'Включити паролі при копіюванні/завантаженні'}
+                  </span>
+                }
+              />
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <button

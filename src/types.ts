@@ -16,6 +16,7 @@ export type NavSection =
   | 'script'
   | 'topology'
   | 'guide'
+  | 'settings'
   | 'updates';
 
 export interface HostEntry {

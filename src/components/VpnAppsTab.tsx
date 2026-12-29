@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Lang } from '../i18n';
 import { TargetOS } from '../types';
+import { ToggleSwitch } from './ToggleSwitch';
 import { VpnProtocol } from './VpnView';
 
 interface SplitAppEntry {
@@ -743,12 +744,20 @@ export function VpnAppsTab({ lang, targetOS, vpnProtocol, onDownload }: VpnAppsT
         </div>
 
         {apps.length === 0 ? (
-          <div className="py-6 text-center space-y-2.5">
+          <div className="py-8 text-center space-y-3">
             <p className="text-xs text-[#5B6E7F] dark:text-[#8F98A0]">
               {isUk
-                ? 'Список порожній. Натисніть «Додати програму», щоб обрати програму зі списку або додати вручну.'
-                : 'No apps added yet. Click "Add app" to choose from the list or add one manually.'}
+                ? 'Список порожній. Оберіть встановлену програму або додайте власну вручну.'
+                : 'No apps added yet. Choose an installed program or add one manually.'}
             </p>
+            <button
+              type="button"
+              onClick={openAddModal}
+              className="steam-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              {isUk ? 'Додати програму' : 'Add app'}
+            </button>
           </div>
         ) : (
           <div className="divide-y divide-[#D7E2EC] dark:divide-[#3A5A75]/55">
@@ -764,18 +773,14 @@ export function VpnAppsTab({ lang, targetOS, vpnProtocol, onDownload }: VpnAppsT
                       : 'hover:bg-[#F4F7FA] dark:hover:bg-[#1B2838]/50'
                   }`}
                 >
-                  <label
-                    className="flex items-center shrink-0 cursor-pointer"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <input
-                      type="checkbox"
+                  <div className="flex items-center shrink-0" onClick={(e) => e.stopPropagation()}>
+                    <ToggleSwitch
+                      size="sm"
                       checked={app.enabled}
                       onChange={() => toggleAppEnabled(app.id)}
-                      className="w-4 h-4 rounded accent-[#1A9FFF] cursor-pointer"
-                      aria-label={isUk ? `Увімкнути ${app.name}` : `Enable ${app.name}`}
+                      ariaLabel={isUk ? `Увімкнути ${app.name}` : `Enable ${app.name}`}
                     />
-                  </label>
+                  </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-semibold text-[#171A21] dark:text-white flex flex-wrap items-center gap-2">
                       <span>{app.name}</span>
@@ -994,20 +999,23 @@ export function VpnAppsTab({ lang, targetOS, vpnProtocol, onDownload }: VpnAppsT
                     const alreadyAdded = existingExeSet.has(tplPath.toLowerCase());
                     const isChecked = checkedTemplates.includes(tpl.name);
                     return (
-                      <label
+                      <div
                         key={tpl.name}
+                        onClick={() => {
+                          if (!alreadyAdded) toggleTemplateCheck(tpl.name);
+                        }}
                         className={`flex items-center gap-3 px-3.5 py-2.5 text-xs ${
                           alreadyAdded
                             ? 'opacity-55 cursor-not-allowed'
                             : 'hover:bg-[#DCE8F2]/60 dark:hover:bg-[#2A475E]/60 cursor-pointer'
                         }`}
                       >
-                        <input
-                          type="checkbox"
+                        <ToggleSwitch
+                          size="sm"
                           disabled={alreadyAdded}
                           checked={alreadyAdded || isChecked}
                           onChange={() => toggleTemplateCheck(tpl.name)}
-                          className="w-4 h-4 rounded accent-[#1A9FFF]"
+                          ariaLabel={tpl.name}
                         />
                         <div className="min-w-0 flex-1">
                           <div className="font-semibold text-[#171A21] dark:text-white flex items-center gap-2">
@@ -1025,7 +1033,7 @@ export function VpnAppsTab({ lang, targetOS, vpnProtocol, onDownload }: VpnAppsT
                         <span className="font-mono text-[10px] uppercase text-[#1A75B8] dark:text-[#66C0F4] shrink-0">
                           {tpl.proxyMode}
                         </span>
-                      </label>
+                      </div>
                     );
                   })}
                   {filteredTemplates.length === 0 && (
@@ -1133,17 +1141,20 @@ export function VpnAppsTab({ lang, targetOS, vpnProtocol, onDownload }: VpnAppsT
                     </select>
                   </div>
                 </div>
-                <label className="inline-flex items-center gap-2 text-xs text-[#4F6070] dark:text-[#9CB0C2] cursor-pointer pt-1">
-                  <input
-                    type="checkbox"
+                <div className="pt-1">
+                  <ToggleSwitch
+                    size="sm"
                     checked={customIso}
-                    onChange={(e) => setCustomIso(e.target.checked)}
-                    className="w-4 h-4 rounded accent-[#1A9FFF]"
+                    onChange={setCustomIso}
+                    label={
+                      <span className="text-xs">
+                        {isUk
+                          ? 'Ізольований профіль для браузера (не впливає на вже відкриті вікна)'
+                          : 'Isolated browser profile (keeps existing windows untouched)'}
+                      </span>
+                    }
                   />
-                  {isUk
-                    ? 'Ізольований профіль для браузера (не впливає на вже відкриті вікна)'
-                    : 'Isolated browser profile (keeps existing windows untouched)'}
-                </label>
+                </div>
                 <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#D7E2EC] dark:border-[#3A5A75]/60">
                   <button
                     type="button"

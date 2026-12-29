@@ -12,6 +12,7 @@ import {
   Printer,
   Radar,
   Router,
+  Settings,
   Shield,
   Trash2,
   Upload,
@@ -46,6 +47,7 @@ const NAV_ICONS: Array<{ id: NavSection; icon: typeof Network }> = [
   { id: 'vpn', icon: Shield },
   { id: 'speedtest', icon: Gauge },
   { id: 'script', icon: FileCode2 },
+  { id: 'settings', icon: Settings },
   { id: 'updates', icon: Info },
 ];
 
@@ -99,6 +101,9 @@ export function Sidebar({
       ? 'Візуальна схема мережі та калькулятор підмережі'
       : 'Visual network diagram and subnet calculator',
     guide: isUk ? 'Інструкція із запуску' : 'Execution guide',
+    settings: isUk
+      ? 'Автозапуск при старті Windows, ярлик на робочому столі та контекстне меню для VPN'
+      : 'Windows startup, Desktop shortcut, and file-manager context menu for VPN',
     updates: isUk
       ? 'Опис функціоналу, інструкція, перевірка оновлень та історія версій'
       : 'Feature overview, guide, update checker, and changelog',
@@ -170,9 +175,9 @@ export function Sidebar({
                 onSelectSection(id);
                 onCloseMobile();
               }}
-              className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+              className={`relative w-full flex items-center justify-between gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                 active
-                  ? 'bg-[#DCE8F2] dark:bg-[#2A475E] text-[#0F4E80] dark:text-[#66C0F4]'
+                  ? 'bg-[#DCE8F2] dark:bg-[#2A475E] text-[#0F4E80] dark:text-[#66C0F4] before:content-[""] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-r before:bg-[#1A9FFF]'
                   : 'text-[#4F6070] dark:text-[#B8C7D4] hover:bg-[#E6EEF5] dark:hover:bg-[#1B2838] hover:text-[#171A21] dark:hover:text-white'
               }`}
             >

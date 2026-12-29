@@ -18,6 +18,7 @@ import { NetworkConfig, NetworkPrinter, PrinterProtocol, TargetOS } from '../typ
 import { checkPrinterSubnetWarning, isValidHostname, isValidIPv4 } from '../utils/network';
 import { DRIVER_PRESETS, PROTOCOL_DEFAULTS } from '../utils/presets';
 import { generatePrinterDiscoveryScript } from '../utils/scriptGenerators_bridge';
+import { ToggleSwitch } from './ToggleSwitch';
 
 interface PrintersViewProps {
   lang: Lang;
@@ -433,57 +434,43 @@ export function PrintersView({
                 <span className="block text-xs font-medium text-[#354656] dark:text-[#C7D5E0] mb-1.5">
                   {t.scanPorts}
                 </span>
-                <div className="flex flex-wrap gap-3 pt-1.5">
+                <div className="flex flex-wrap gap-4 pt-1.5">
                   {[
                     { port: 9100, label: '9100 (Raw)' },
                     { port: 631, label: '631 (IPP)' },
                     { port: 515, label: '515 (LPR)' },
                   ].map((item) => (
-                    <label
+                    <ToggleSwitch
                       key={item.port}
-                      className="inline-flex items-center gap-1.5 text-xs font-mono text-[#354656] dark:text-[#C7D5E0] cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={scanPorts.includes(item.port)}
-                        onChange={() => toggleScanPort(item.port)}
-                        className="w-4 h-4 rounded border-[#B4C4D4] text-[#1A9FFF]"
-                      />
-                      {item.label}
-                    </label>
+                      size="sm"
+                      checked={scanPorts.includes(item.port)}
+                      onChange={() => toggleScanPort(item.port)}
+                      label={<span className="text-xs font-mono">{item.label}</span>}
+                    />
                   ))}
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-x-6 gap-y-2.5">
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-[#354656] dark:text-[#C7D5E0] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={wuDrivers}
-                  onChange={(e) => setWuDrivers(e.target.checked)}
-                  className="w-4 h-4 rounded border-[#B4C4D4] text-[#1A9FFF]"
-                />
-                {t.wuDriversCheck}
-              </label>
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-[#354656] dark:text-[#C7D5E0] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={includeWsd}
-                  onChange={(e) => setIncludeWsd(e.target.checked)}
-                  className="w-4 h-4 rounded border-[#B4C4D4] text-[#1A9FFF]"
-                />
-                {t.wsdCheck}
-              </label>
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-[#354656] dark:text-[#C7D5E0] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={autoInstall}
-                  onChange={(e) => setAutoInstall(e.target.checked)}
-                  className="w-4 h-4 rounded border-[#B4C4D4] text-[#1A9FFF]"
-                />
-                {t.autoInstallCheck}
-              </label>
+            <div className="flex flex-wrap gap-x-6 gap-y-3">
+              <ToggleSwitch
+                size="sm"
+                checked={wuDrivers}
+                onChange={setWuDrivers}
+                label={<span className="text-xs">{t.wuDriversCheck}</span>}
+              />
+              <ToggleSwitch
+                size="sm"
+                checked={includeWsd}
+                onChange={setIncludeWsd}
+                label={<span className="text-xs">{t.wsdCheck}</span>}
+              />
+              <ToggleSwitch
+                size="sm"
+                checked={autoInstall}
+                onChange={setAutoInstall}
+                label={<span className="text-xs">{t.autoInstallCheck}</span>}
+              />
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -690,44 +677,30 @@ export function PrintersView({
           </div>
 
           <div className="flex flex-wrap gap-x-6 gap-y-3 pt-2">
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-[#354656] dark:text-[#C7D5E0] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.autoDriverWindowsUpdate !== false}
-                onChange={(e) =>
-                  setForm({ ...form, autoDriverWindowsUpdate: e.target.checked })
-                }
-                className="w-4 h-4 rounded border-[#B4C4D4] text-[#1A9FFF] focus:ring-[#1A9FFF]"
-              />
-              {t.wuDriversCheck}
-            </label>
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-[#354656] dark:text-[#C7D5E0] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.isDefault}
-                onChange={(e) => setForm({ ...form, isDefault: e.target.checked })}
-                className="w-4 h-4 rounded border-[#B4C4D4] text-[#1A9FFF] focus:ring-[#1A9FFF]"
-              />
-              {t.setDefault}
-            </label>
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-[#354656] dark:text-[#C7D5E0] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.checkReachability}
-                onChange={(e) => setForm({ ...form, checkReachability: e.target.checked })}
-                className="w-4 h-4 rounded border-[#B4C4D4] text-[#1A9FFF] focus:ring-[#1A9FFF]"
-              />
-              {t.checkPort}
-            </label>
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-[#354656] dark:text-[#C7D5E0] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.testPage}
-                onChange={(e) => setForm({ ...form, testPage: e.target.checked })}
-                className="w-4 h-4 rounded border-[#B4C4D4] text-[#1A9FFF] focus:ring-[#1A9FFF]"
-              />
-              {t.testPage}
-            </label>
+            <ToggleSwitch
+              size="sm"
+              checked={form.autoDriverWindowsUpdate !== false}
+              onChange={(checked) => setForm({ ...form, autoDriverWindowsUpdate: checked })}
+              label={<span className="text-xs">{t.wuDriversCheck}</span>}
+            />
+            <ToggleSwitch
+              size="sm"
+              checked={form.isDefault}
+              onChange={(checked) => setForm({ ...form, isDefault: checked })}
+              label={<span className="text-xs">{t.setDefault}</span>}
+            />
+            <ToggleSwitch
+              size="sm"
+              checked={form.checkReachability}
+              onChange={(checked) => setForm({ ...form, checkReachability: checked })}
+              label={<span className="text-xs">{t.checkPort}</span>}
+            />
+            <ToggleSwitch
+              size="sm"
+              checked={form.testPage}
+              onChange={(checked) => setForm({ ...form, testPage: checked })}
+              label={<span className="text-xs">{t.testPage}</span>}
+            />
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#C5D2DF] dark:border-[#3A5A75]/70">
@@ -804,16 +777,15 @@ export function PrintersView({
                       }`}
                     >
                       <td className="py-3.5 pl-5 pr-3 align-top">
-                        <input
-                          type="checkbox"
+                        <ToggleSwitch
+                          size="sm"
                           checked={printer.enabled}
                           onChange={() => toggleEnabled(printer.id)}
-                          aria-label={
+                          ariaLabel={
                             lang === 'en'
                               ? `Include printer ${printer.name} in script`
                               : `Включити принтер ${printer.name} у скрипт`
                           }
-                          className="mt-0.5 w-4 h-4 rounded border-[#B4C4D4] dark:border-slate-600 text-[#1A9FFF] focus:ring-[#1A9FFF]"
                         />
                       </td>
                       <td className="py-3.5 px-3 align-top">

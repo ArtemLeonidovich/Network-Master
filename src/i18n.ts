@@ -13,6 +13,7 @@ export const UI_TEXT = {
       script: 'Готовий скрипт',
       topology: 'Топологія і підмережа',
       guide: 'Інструкція',
+      settings: 'Налаштування',
       updates: 'Про програму',
     },
     savedProfiles: 'Збережені профілі',
@@ -82,6 +83,10 @@ export const UI_TEXT = {
       guide: {
         title: 'Інструкція із запуску',
         subtitle: 'Покроковий порядок дій для Windows, Linux і macOS та відповіді на типові запитання',
+      },
+      settings: {
+        title: 'Налаштування програми',
+        subtitle: 'Автозапуск Windows, ярлик на робочому столі та контекстне меню файлових менеджерів для VPN',
       },
       updates: {
         title: 'Про програму',
@@ -276,6 +281,7 @@ export const UI_TEXT = {
       script: 'Generated Script',
       topology: 'Topology & Subnet',
       guide: 'Guide',
+      settings: 'Settings',
       updates: 'About',
     },
     savedProfiles: 'Saved profiles',
@@ -343,6 +349,10 @@ export const UI_TEXT = {
       guide: {
         title: 'Execution Guide',
         subtitle: 'Step-by-step instructions for Windows, Linux, and macOS plus troubleshooting FAQ',
+      },
+      settings: {
+        title: 'App Settings',
+        subtitle: 'Windows startup launch, Desktop shortcut, and file manager context menu integration for VPN',
       },
       updates: {
         title: 'About',

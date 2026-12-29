@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import express from 'express';
+import net from 'net';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { APP_NAME, APP_VERSION, UPDATE_CHECK_ENDPOINT } from './src/constants';
@@ -72,6 +73,12 @@ async function createServer() {
     score: number;
     operator: string;
     ovpnBase64: string;
+    ovpnProto: 'tcp' | 'udp';
+    ovpnPort: number;
+    verified: boolean;
+    verifiedPort: number;
+    verifiedLatencyMs: number;
+    supportsSstp: boolean;
   }
 
   // Safe global response headers (intentionally omit X-Frame-Options for iframe preview compatibility)
@@ -84,8 +91,12 @@ async function createServer() {
 
   const ispCache = new Map<string, IspCacheEntry>();
   const ISP_CACHE_TTL_MS = 10 * 60_000;
-  let vpnGateCache: { fetchedAt: number; totalAvailable: number; servers: VpnGateServer[] } | null =
-    null;
+  let vpnGateCache: {
+    fetchedAt: number;
+    totalAvailable: number;
+    testedCount: number;
+    servers: VpnGateServer[];
+  } | null = null;
   const VPNGATE_CACHE_TTL_MS = 5 * 60_000;
   const VPNGATE_REFRESH_COOLDOWN_MS = 15_000;
   const SAFE_IPV4_RE = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
@@ -99,6 +110,111 @@ async function createServer() {
       .split(/\r?\n/)
       .filter((line) => !DANGEROUS_OVPN_DIRECTIVE_RE.test(line));
     return cleaned.join('\n');
+  }
+
+  function extractOvpnEndpoint(ovpnBase64: string): { proto: 'tcp' | 'udp'; port: number } {
+    if (!ovpnBase64) return { proto: 'tcp', port: 443 };
+    try {
+      const text = Buffer.from(ovpnBase64, 'base64').toString('utf8');
+      let proto: 'tcp' | 'udp' = 'tcp';
+      let port = 443;
+      const lines = text.split(/\r?\n/);
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith('#') || line.startsWith(';')) continue;
+        const pm = /^proto\s+(tcp|udp)/i.exec(line);
+        if (pm) {
+          proto = pm[1].toLowerCase() === 'udp' ? 'udp' : 'tcp';
+          continue;
+        }
+        const rm = /^remote\s+\S+\s+(\d{1,5})\b/i.exec(line);
+        if (rm) {
+          const parsed = parseInt(rm[1], 10);
+          if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 65535) {
+            port = parsed;
+          }
+        }
+      }
+      return { proto, port };
+    } catch {
+      return { proto: 'tcp', port: 443 };
+    }
+  }
+
+  function probeTcpEndpoint(
+    ip: string,
+    port: number,
+    timeoutMs = 1500
+  ): Promise<{ ok: boolean; latencyMs: number }> {
+    return new Promise((resolve) => {
+      if (!SAFE_IPV4_RE.test(ip) || isPrivateIp(ip) || port < 1 || port > 65535) {
+        resolve({ ok: false, latencyMs: 0 });
+        return;
+      }
+      const started = Date.now();
+      let settled = false;
+      const socket = net.createConnection({ host: ip, port });
+      const finish = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        const latencyMs = ok ? Math.max(1, Date.now() - started) : 0;
+        try {
+          socket.destroy();
+        } catch {
+          // ignore
+        }
+        resolve({ ok, latencyMs });
+      };
+      socket.setTimeout(timeoutMs);
+      socket.once('connect', () => finish(true));
+      socket.once('timeout', () => finish(false));
+      socket.once('error', () => finish(false));
+    });
+  }
+
+  async function verifyVpnGateServer(srv: VpnGateServer): Promise<VpnGateServer | null> {
+    const portsToTry: number[] = [];
+    if (srv.ovpnProto === 'tcp' && srv.ovpnPort > 0) {
+      portsToTry.push(srv.ovpnPort);
+    }
+    if (!portsToTry.includes(443)) {
+      portsToTry.push(443);
+    }
+    if (srv.ovpnProto === 'udp' && !portsToTry.includes(995)) {
+      portsToTry.push(995);
+    }
+
+    let verifiedPort = 0;
+    let verifiedLatencyMs = 0;
+    let supportsSstp = false;
+
+    for (const p of portsToTry) {
+      const res = await probeTcpEndpoint(srv.ip, p, 1450);
+      if (res.ok) {
+        verifiedPort = p;
+        verifiedLatencyMs = res.latencyMs;
+        if (p === 443) supportsSstp = true;
+        break;
+      }
+    }
+
+    if (verifiedPort === 0) return null;
+
+    if (!supportsSstp) {
+      const sstpProbe = await probeTcpEndpoint(srv.ip, 443, 900);
+      if (sstpProbe.ok) {
+        supportsSstp = true;
+      }
+    }
+
+    return {
+      ...srv,
+      verified: true,
+      verifiedPort,
+      verifiedLatencyMs,
+      pingMs: verifiedLatencyMs,
+      supportsSstp,
+    };
   }
 
   function extractClientIp(req: express.Request): string {
@@ -182,18 +298,23 @@ async function createServer() {
     const text = await resp.text();
     const lines = text.split(/\r?\n/);
     const all: VpnGateServer[] = [];
+    const seenIp = new Set<string>();
     for (const line of lines) {
       if (!line || line.startsWith('*') || line.startsWith('#')) continue;
       const parts = line.split(',');
       if (parts.length < 15) continue;
       const ip = (parts[1] || '').trim();
-      if (!SAFE_IPV4_RE.test(ip) || isPrivateIp(ip)) continue;
+      if (!SAFE_IPV4_RE.test(ip) || isPrivateIp(ip) || seenIp.has(ip)) continue;
       const cc = (parts[6] || '').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
       if (!cc) continue;
+      const ovpnBase64 = (parts[14] || '').trim();
+      if (!ovpnBase64) continue;
+      seenIp.add(ip);
       const score = parseInt(parts[2] || '0', 10) || 0;
       const pingRaw = parseInt(parts[3] || '0', 10);
       const speedBps = parseInt(parts[4] || '0', 10) || 0;
       const sessions = parseInt(parts[7] || '0', 10) || 0;
+      const ep = extractOvpnEndpoint(ovpnBase64);
       all.push({
         host: String(parts[0] || '').trim().slice(0, 64),
         ip,
@@ -204,35 +325,68 @@ async function createServer() {
         sessions,
         score,
         operator: String(parts[12] || '').trim().slice(0, 64),
-        ovpnBase64: (parts[14] || '').trim(),
+        ovpnBase64,
+        ovpnProto: ep.proto,
+        ovpnPort: ep.port,
+        verified: false,
+        verifiedPort: 0,
+        verifiedLatencyMs: 0,
+        supportsSstp: false,
       });
     }
 
-    // Sort by score descending and pick diverse countries first, capped at 40 entries
-    all.sort((a, b) => b.score - a.score);
-    const selected: VpnGateServer[] = [];
+    // Prioritize high-score TCP servers across diverse countries for live TCP probing
+    all.sort((a, b) => {
+      const tcpDiff = (b.ovpnProto === 'tcp' ? 1 : 0) - (a.ovpnProto === 'tcp' ? 1 : 0);
+      if (tcpDiff !== 0) return tcpDiff;
+      return b.score - a.score;
+    });
+
+    const candidates: VpnGateServer[] = [];
     const seenCountry = new Map<string, number>();
     for (const srv of all) {
       const cnt = seenCountry.get(srv.countryCode) || 0;
-      if (cnt < 6) {
-        selected.push(srv);
+      if (cnt < 8) {
+        candidates.push(srv);
         seenCountry.set(srv.countryCode, cnt + 1);
       }
-      if (selected.length >= 40) break;
+      if (candidates.length >= 48) break;
     }
-    if (selected.length < 25) {
-      const used = new Set(selected.map((s) => s.ip));
+    if (candidates.length < 36) {
+      const picked = new Set(candidates.map((s) => s.ip));
       for (const srv of all) {
-        if (used.has(srv.ip)) continue;
-        selected.push(srv);
-        if (selected.length >= 40) break;
+        if (picked.has(srv.ip)) continue;
+        candidates.push(srv);
+        if (candidates.length >= 48) break;
       }
     }
+
+    // Live TCP reachability verification in parallel batches (concurrency 16)
+    const verified: VpnGateServer[] = [];
+    const batchSize = 16;
+    let testedCount = 0;
+    for (let i = 0; i < candidates.length && verified.length < 28; i += batchSize) {
+      const batch = candidates.slice(i, i + batchSize);
+      testedCount += batch.length;
+      const results = await Promise.all(batch.map((c) => verifyVpnGateServer(c)));
+      for (const item of results) {
+        if (item) verified.push(item);
+      }
+    }
+
+    // Sort verified live servers by measured latency (fastest & SSTP-ready first)
+    verified.sort((a, b) => {
+      if (a.verifiedLatencyMs !== b.verifiedLatencyMs) {
+        return a.verifiedLatencyMs - b.verifiedLatencyMs;
+      }
+      return b.score - a.score;
+    });
 
     vpnGateCache = {
       fetchedAt: Date.now(),
       totalAvailable: all.length,
-      servers: selected,
+      testedCount,
+      servers: verified.slice(0, 28),
     };
     return vpnGateCache;
   }
@@ -254,7 +408,7 @@ async function createServer() {
     });
   });
 
-  // Real free public VPN servers from VPNGate (University of Tsukuba academic project)
+  // Real free public VPN servers from VPNGate — ONLY 100% live TCP-verified reachable servers
   app.get('/api/vpn/servers', async (req, res) => {
     const force = req.query.refresh === '1';
     res.setHeader('Cache-Control', 'no-store');
@@ -262,27 +416,64 @@ async function createServer() {
     try {
       const data = await loadVpnGateServers(force);
       res.status(200).json({
-        source: 'VPNGate (University of Tsukuba)',
+        source: 'VPNGate (University of Tsukuba · Live TCP Verified)',
         fetchedAt: data.fetchedAt,
         totalAvailable: data.totalAvailable,
+        testedCount: data.testedCount,
+        verifiedCount: data.servers.length,
         servers: data.servers.map((s) => ({
           host: s.host,
           ip: s.ip,
           country: s.country,
           countryCode: s.countryCode,
-          pingMs: s.pingMs,
+          pingMs: s.verifiedLatencyMs || s.pingMs,
           speedMbps: s.speedMbps,
           sessions: s.sessions,
           score: s.score,
           operator: s.operator,
           hasOvpn: Boolean(s.ovpnBase64),
+          ovpnProto: s.ovpnProto,
+          ovpnPort: s.ovpnPort,
+          verified: s.verified,
+          verifiedPort: s.verifiedPort,
+          verifiedLatencyMs: s.verifiedLatencyMs,
+          supportsSstp: s.supportsSstp,
         })),
       });
     } catch {
       res.status(502).json({
-        error: 'Unable to fetch public VPN servers list right now.',
+        error: 'Unable to fetch and verify public VPN servers right now.',
         servers: [],
       });
+    }
+  });
+
+  // Live re-probe for a single server already in our verified VPNGate cache (zero SSRF)
+  app.get('/api/vpn/servers/:ip/probe', async (req, res) => {
+    const ip = String(req.params.ip || '').trim();
+    if (!SAFE_IPV4_RE.test(ip) || isPrivateIp(ip)) {
+      res.status(400).json({ ok: false, error: 'Invalid IP' });
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    try {
+      const data = await loadVpnGateServers(false);
+      const srv = data.servers.find((s) => s.ip === ip);
+      if (!srv) {
+        res.status(404).json({ ok: false, error: 'Server not in verified list' });
+        return;
+      }
+      const probe = await probeTcpEndpoint(srv.ip, srv.verifiedPort || srv.ovpnPort || 443, 1800);
+      res.status(200).json({
+        ok: probe.ok,
+        ip: srv.ip,
+        port: srv.verifiedPort || srv.ovpnPort || 443,
+        latencyMs: probe.latencyMs,
+        supportsSstp: srv.supportsSstp,
+      });
+    } catch {
+      res.status(502).json({ ok: false, error: 'Probe failed' });
     }
   });
 

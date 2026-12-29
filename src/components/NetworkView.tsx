@@ -11,6 +11,7 @@ import {
 } from '../utils/network';
 import { LanDevice } from '../utils/networkTools';
 import { NetworkDeviceMap } from './NetworkDeviceMap';
+import { ToggleSwitch } from './ToggleSwitch';
 
 interface NetworkViewProps {
   lang: Lang;
@@ -561,39 +562,34 @@ export function NetworkView({
           {optionsList
             .filter((item) => item.os.includes(targetOS))
             .map((item) => (
-              <label key={item.key} className="flex items-start gap-4 px-6 py-4 cursor-pointer hover:bg-[#F4F7FA] dark:hover:bg-[#171A21]/40 transition-colors">
-                <input
-                  type="checkbox"
+              <div
+                key={item.key}
+                className="px-6 py-4 hover:bg-[#F4F7FA] dark:hover:bg-[#171A21]/40 transition-colors"
+              >
+                <ToggleSwitch
                   checked={
                     item.key === 'autoDetectNetwork' || item.key === 'configurePrinterPermissions'
                       ? config.options[item.key] !== false
                       : Boolean(config.options[item.key])
                   }
-                  onChange={(e) => updateOption(item.key, e.target.checked)}
-                  className="mt-0.5 w-4 h-4 rounded border-[#B4C4D4] dark:border-slate-600 text-[#1A9FFF] focus:ring-[#1A9FFF]"
+                  onChange={(checked) => updateOption(item.key, checked)}
+                  label={item.title}
+                  description={item.desc}
+                  labelPosition="left"
                 />
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium text-[#171A21] dark:text-white">{item.title}</span>
-                  <span className="block text-xs text-[#5B6E7F] dark:text-[#8F98A0] mt-0.5">{item.desc}</span>
-                </span>
-              </label>
+              </div>
             ))}
         </div>
 
         {targetOS === 'windows' && (
           <div className="px-6 py-5 border-t border-[#C5D2DF] dark:border-[#3A5A75]/70 space-y-4">
-            <label className="flex items-start gap-4 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={config.options.enableWifi}
-                onChange={(e) => updateOption('enableWifi', e.target.checked)}
-                className="mt-0.5 w-4 h-4 rounded border-[#B4C4D4] dark:border-slate-600 text-[#1A9FFF] focus:ring-[#1A9FFF]"
-              />
-              <span>
-                <span className="block text-sm font-medium text-[#171A21] dark:text-white">{t.addWifi}</span>
-                <span className="block text-xs text-[#5B6E7F] dark:text-[#8F98A0] mt-0.5">{t.wifiWarn}</span>
-              </span>
-            </label>
+            <ToggleSwitch
+              checked={config.options.enableWifi}
+              onChange={(checked) => updateOption('enableWifi', checked)}
+              label={t.addWifi}
+              description={t.wifiWarn}
+              labelPosition="left"
+            />
 
             {config.options.enableWifi && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pl-8">

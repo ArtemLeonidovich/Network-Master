@@ -24,6 +24,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { ToggleSwitch } from './ToggleSwitch';
 import { Lang, UI_TEXT } from '../i18n';
 import { NetworkConfig, NetworkPrinter, TargetOS } from '../types';
 import {
@@ -2119,15 +2120,16 @@ export function TopologyView({
               </div>
 
               <div className="flex items-center justify-between gap-3">
-                <label className="flex items-center gap-2 text-xs font-medium text-[#171A21] dark:text-white cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={vpnRouteEnabled}
-                    onChange={(e) => setVpnRouteEnabled(e.target.checked)}
-                    className="w-4 h-4 rounded accent-emerald-600"
-                  />
-                  {isUk ? 'Позначити VPN-режим активним на схемі' : 'Mark VPN routing active on diagram'}
-                </label>
+                <ToggleSwitch
+                  size="sm"
+                  checked={vpnRouteEnabled}
+                  onChange={setVpnRouteEnabled}
+                  label={
+                    <span className="text-xs">
+                      {isUk ? 'Позначити VPN-режим активним на схемі' : 'Mark VPN routing active on diagram'}
+                    </span>
+                  }
+                />
               </div>
 
               <div>

@@ -19,6 +19,7 @@ import {
 import { Lang, UI_TEXT } from '../i18n';
 import { TargetOS } from '../types';
 import { GuideView } from './GuideView';
+import { ToggleSwitch } from './ToggleSwitch';
 
 interface UpdatesAndExeViewProps {
   lang: Lang;
@@ -421,22 +422,17 @@ export function UpdatesAndExeView({
                   <span>{t.versionRule}</span>
                 </div>
 
-                <label
+                <ToggleSwitch
+                  size="sm"
+                  checked={autoCheck}
+                  onChange={setAutoCheck}
                   title={
                     isUk
                       ? 'Автоматично перевіряти оновлення при відкритті розділу «Про програму»'
                       : 'Automatically check for updates when opening About'
                   }
-                  className="inline-flex items-center gap-2 text-xs text-[#4F6070] dark:text-[#C7D5E0] cursor-pointer whitespace-nowrap"
-                >
-                  <input
-                    type="checkbox"
-                    checked={autoCheck}
-                    onChange={(e) => setAutoCheck(e.target.checked)}
-                    className="w-4 h-4 rounded border-[#C5D2DF] dark:border-[#3A5A75] text-[#1A9FFF] focus:ring-[#1A9FFF]"
-                  />
-                  {t.autoCheckLabel}
-                </label>
+                  label={<span className="text-xs whitespace-nowrap">{t.autoCheckLabel}</span>}
+                />
               </div>
 
               {updateState.status === 'idle' && (

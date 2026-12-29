@@ -40,6 +40,7 @@ import { SpeedTestView } from './components/SpeedTestView';
 import { ScriptView } from './components/ScriptView';
 import { TopologyView } from './components/TopologyView';
 import { UpdatesAndExeView } from './components/UpdatesAndExeView';
+import { SettingsView } from './components/SettingsView';
 import { FlagGB, FlagUA } from './components/LanguageFlags';
 import { LanDevice, NetworkShare, ShareFileEntry } from './utils/networkTools';
 
@@ -81,6 +82,7 @@ const VALID_SECTIONS: NavSection[] = [
   'script',
   'topology',
   'guide',
+  'settings',
   'updates',
 ];
 
@@ -940,6 +942,10 @@ export default function App() {
 
           {section === 'guide' && (
             <UpdatesAndExeView lang={lang} targetOS={targetOS} initialTab="guide" />
+          )}
+
+          {section === 'settings' && (
+            <SettingsView lang={lang} onDownload={downloadFile} />
           )}
 
           {section === 'updates' && <UpdatesAndExeView lang={lang} targetOS={targetOS} />}

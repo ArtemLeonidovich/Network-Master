@@ -37,6 +37,7 @@ import {
   parseTuicUri,
   parseVlessUri,
 } from '../utils/vpnConfigBuilder';
+import { ToggleSwitch } from './ToggleSwitch';
 import { VpnAppsTab } from './VpnAppsTab';
 
 export type VpnProtocol =
@@ -344,7 +345,7 @@ export function VpnView({
     }
   }, [activeVpnTab]);
 
-  // Real public VPNGate servers directory
+  // Real public VPNGate servers directory (live TCP-verified by backend)
   interface PublicVpnServer {
     host: string;
     ip: string;
@@ -356,12 +357,22 @@ export function VpnView({
     score: number;
     operator: string;
     hasOvpn: boolean;
+    ovpnProto?: 'tcp' | 'udp';
+    ovpnPort?: number;
+    verified?: boolean;
+    verifiedPort?: number;
+    verifiedLatencyMs?: number;
+    supportsSstp?: boolean;
   }
   const [pubServers, setPubServers] = useState<PublicVpnServer[]>([]);
   const [pubLoading, setPubLoading] = useState(false);
   const [pubError, setPubError] = useState('');
   const [pubTotal, setPubTotal] = useState(0);
+  const [pubTested, setPubTested] = useState(0);
   const [selectedServer, setSelectedServer] = useState<PublicVpnServer | null>(null);
+  const [probeState, setProbeState] = useState<
+    Record<string, { testing: boolean; ok?: boolean; latencyMs?: number }>
+  >({});
 
   // Anti-DPI protocol states (empty credentials by default — zero hardcoded secrets)
   const [uriInput, setUriInput] = useState('');
@@ -427,24 +438,42 @@ export function VpnView({
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = (await res.json()) as {
         totalAvailable?: number;
+        testedCount?: number;
         servers?: PublicVpnServer[];
         error?: string;
       };
       if (data.error) throw new Error(data.error);
-      const list = Array.isArray(data.servers) ? data.servers : [];
+      const list = Array.isArray(data.servers) ? data.servers.filter((s) => s.verified !== false) : [];
       setPubServers(list);
       setPubTotal(data.totalAvailable || list.length);
-      if (list.length > 0 && !selectedServer) {
+      setPubTested(data.testedCount || list.length);
+      if (list.length > 0 && (!selectedServer || !list.some((s) => s.ip === selectedServer.ip))) {
         setSelectedServer(list[0]);
       }
     } catch {
       setPubError(
         isUk
-          ? 'Не вдалося завантажити список публічних серверів VPNGate.'
-          : 'Unable to load public VPNGate server list.'
+          ? 'Не вдалося перевірити список публічних серверів VPNGate.'
+          : 'Unable to verify public VPNGate server list.'
       );
     } finally {
       setPubLoading(false);
+    }
+  };
+
+  const probeSingleServer = async (srv: PublicVpnServer) => {
+    setProbeState((prev) => ({ ...prev, [srv.ip]: { testing: true } }));
+    try {
+      const res = await fetch(`/api/vpn/servers/${encodeURIComponent(srv.ip)}/probe`, {
+        cache: 'no-store',
+      });
+      const data = (await res.json()) as { ok?: boolean; latencyMs?: number };
+      setProbeState((prev) => ({
+        ...prev,
+        [srv.ip]: { testing: false, ok: Boolean(data.ok), latencyMs: data.latencyMs },
+      }));
+    } catch {
+      setProbeState((prev) => ({ ...prev, [srv.ip]: { testing: false, ok: false } }));
     }
   };
 
@@ -1339,20 +1368,20 @@ export function VpnView({
         )}
       </section>
 
-      {/* Real Free Public VPN Servers (VPNGate) */}
+      {/* Real Free Public VPN Servers (VPNGate — Live TCP Verified) */}
       <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 p-5 space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-[#171A21] dark:text-white flex items-center gap-2">
               <Globe className="w-4 h-4 text-[#1A75B8] dark:text-[#66C0F4]" />
               {isUk
-                ? 'Знайдені безкоштовні VPN-сервери (VPNGate)'
-                : 'Live Free Public VPN Servers (VPNGate)'}
+                ? 'Перевірені відкриті VPN-сервери (VPNGate · 100% онлайн)'
+                : 'Verified Live Public VPN Servers (VPNGate · 100% Online)'}
             </h2>
             <p className="mt-0.5 text-xs text-[#4F6070] dark:text-[#8F98A0]">
               {isUk
-                ? `Академічний проєкт University of Tsukuba (L2TP/IPsec для Windows · OpenVPN .ovpn · PSK/логін/пароль: vpn). Активних у каталозі: ${pubTotal || pubServers.length}.`
-                : `University of Tsukuba academic relay directory (native Windows L2TP/IPsec & OpenVPN .ovpn · PSK/user/pass: vpn). Active relays: ${pubTotal || pubServers.length}.`}
+                ? `Усі сервери у списку пройшли реальну TCP-перевірку порту (неробочі автоматично відсіяні). Онлайн: ${pubServers.length} із ${pubTested || pubServers.length} перевірених (всього в каталозі: ${pubTotal || pubServers.length}).`
+                : `Every server below passed live TCP port verification (dead relays are automatically removed). Verified live: ${pubServers.length} of ${pubTested || pubServers.length} tested (directory total: ${pubTotal || pubServers.length}).`}
             </p>
           </div>
           <button
@@ -1364,11 +1393,11 @@ export function VpnView({
             <RefreshCw className={`w-3.5 h-3.5 ${pubLoading ? 'animate-spin' : ''}`} />
             {pubLoading
               ? isUk
-                ? 'Оновлення…'
-                : 'Refreshing…'
+                ? 'Перевірка серверів…'
+                : 'Verifying servers…'
               : isUk
-                ? 'Оновити сервери'
-                : 'Refresh servers'}
+                ? 'Перевірити і оновити'
+                : 'Verify & refresh'}
           </button>
         </div>
 
@@ -1376,22 +1405,33 @@ export function VpnView({
           <p className="text-xs text-red-600 dark:text-red-400">{pubError}</p>
         )}
 
+        {pubServers.length === 0 && !pubLoading && !pubError && (
+          <p className="text-xs text-[#5B6E7F] dark:text-[#8F98A0]">
+            {isUk
+              ? 'Наразі не знайдено жодного доступного сервера. Натисніть «Перевірити і оновити» або використовуйте Tor.'
+              : 'No responsive servers found right now. Click "Verify & refresh" or use Tor.'}
+          </p>
+        )}
+
         {pubServers.length > 0 && (
-          <div className="max-h-[260px] overflow-y-auto overflow-x-auto rounded-lg border border-[#D7E2EC] dark:border-[#3A5A75]/60">
+          <div className="max-h-[280px] overflow-y-auto overflow-x-auto rounded-lg border border-[#D7E2EC] dark:border-[#3A5A75]/60">
             <table className="w-full text-xs">
               <thead className="sticky top-0 bg-[#F4F7FA] dark:bg-[#101822] text-[#4F6070] dark:text-[#8F98A0]">
                 <tr>
                   <th className="text-left font-semibold px-3 py-2">{isUk ? 'Країна' : 'Country'}</th>
-                  <th className="text-left font-semibold px-3 py-2">IP</th>
-                  <th className="text-right font-semibold px-3 py-2">Ping</th>
+                  <th className="text-left font-semibold px-3 py-2">IP : {isUk ? 'Порт' : 'Port'}</th>
+                  <th className="text-left font-semibold px-3 py-2">{isUk ? 'Статус' : 'Status'}</th>
+                  <th className="text-right font-semibold px-3 py-2">TCP Ping</th>
                   <th className="text-right font-semibold px-3 py-2">{isUk ? 'Швидкість' : 'Speed'}</th>
-                  <th className="text-right font-semibold px-3 py-2">{isUk ? 'Сесій' : 'Sessions'}</th>
                   <th className="text-right font-semibold px-3 py-2">{isUk ? 'Дії' : 'Actions'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E3ECF3] dark:divide-[#3A5A75]/45">
-                {pubServers.slice(0, 20).map((srv) => {
+                {pubServers.slice(0, 24).map((srv) => {
                   const isSel = selectedServer?.ip === srv.ip;
+                  const probe = probeState[srv.ip];
+                  const shownPing = probe?.latencyMs ?? srv.verifiedLatencyMs ?? srv.pingMs;
+                  const liveOk = probe ? probe.ok : srv.verified !== false;
                   return (
                     <tr
                       key={srv.ip}
@@ -1409,17 +1449,40 @@ export function VpnView({
                       </td>
                       <td className="px-3 py-2 font-mono tabular-nums text-[#171A21] dark:text-[#E3ECF3] whitespace-nowrap">
                         {srv.ip}
+                        <span className="text-[#5B6E7F] dark:text-[#8F98A0]">
+                          :{srv.verifiedPort || srv.ovpnPort || 443}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        {probe?.testing ? (
+                          <span className="text-[#1A75B8] dark:text-[#66C0F4]">
+                            {isUk ? 'Тест…' : 'Testing…'}
+                          </span>
+                        ) : liveOk ? (
+                          <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                            {srv.supportsSstp ? 'Online · SSTP/OVPN' : 'Online · OVPN'}
+                          </span>
+                        ) : (
+                          <span className="text-red-500 font-medium">
+                            {isUk ? 'Не відповідає' : 'Offline'}
+                          </span>
+                        )}
                       </td>
                       <td className="px-3 py-2 text-right font-mono tabular-nums text-[#4F6070] dark:text-[#B8C7D4] whitespace-nowrap">
-                        {srv.pingMs ? `${srv.pingMs} ms` : '—'}
+                        {shownPing ? `${shownPing} ms` : '—'}
                       </td>
                       <td className="px-3 py-2 text-right font-mono tabular-nums text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                         {srv.speedMbps > 0 ? `${srv.speedMbps} Mbps` : '—'}
                       </td>
-                      <td className="px-3 py-2 text-right font-mono tabular-nums text-[#5B6E7F] dark:text-[#8F98A0] whitespace-nowrap">
-                        {srv.sessions}
-                      </td>
                       <td className="px-3 py-2 text-right whitespace-nowrap space-x-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void probeSingleServer(srv)}
+                          disabled={probe?.testing}
+                          className="px-2 py-1 text-[11px] font-medium rounded border border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] cursor-pointer"
+                        >
+                          {isUk ? 'Тест' : 'Test'}
+                        </button>
                         <button
                           type="button"
                           onClick={() => {
@@ -2017,41 +2080,43 @@ export function VpnView({
               />
             </div>
 
-            <label className="flex items-start gap-2.5 text-xs text-[#171A21] dark:text-[#E3ECF3] cursor-pointer">
-              <input
-                type="checkbox"
+            <div className="p-3 rounded-lg bg-[#F4F7FA]/80 dark:bg-[#101822]/60 border border-[#D7E2EC] dark:border-[#3A5A75]/55">
+              <ToggleSwitch
+                size="sm"
                 checked={dnsGuard}
-                onChange={(e) => setDnsGuard(e.target.checked)}
-                className="mt-0.5 w-4 h-4 rounded accent-[#1A9FFF]"
+                onChange={setDnsGuard}
+                labelPosition="left"
+                label={
+                  <span className="text-xs font-semibold">
+                    {isUk ? 'Захист від витоку DNS' : 'DNS leak protection'}
+                  </span>
+                }
+                description={
+                  <span className="text-[11px]">
+                    {isUk
+                      ? 'Спрямовувати DNS-запити всередину VPN (DoH 1.1.1.1)'
+                      : 'Force DNS queries inside the tunnel (DoH 1.1.1.1)'}
+                  </span>
+                }
               />
-              <span>
-                <span className="font-semibold block">
-                  {isUk ? 'Захист від витоку DNS' : 'DNS leak protection'}
-                </span>
-                <span className="text-[11px] text-[#5B6E7F] dark:text-[#8F98A0]">
-                  {isUk
-                    ? 'Спрямовувати DNS-запити всередину VPN (DoH 1.1.1.1)'
-                    : 'Force DNS queries inside the tunnel (DoH 1.1.1.1)'}
-                </span>
-              </span>
-            </label>
+            </div>
 
-            <label className="flex items-start gap-2.5 text-xs text-[#171A21] dark:text-[#E3ECF3] cursor-pointer">
-              <input
-                type="checkbox"
+            <div className="p-3 rounded-lg bg-[#F4F7FA]/80 dark:bg-[#101822]/60 border border-[#D7E2EC] dark:border-[#3A5A75]/55">
+              <ToggleSwitch
+                size="sm"
                 checked={killSwitch}
-                onChange={(e) => setKillSwitch(e.target.checked)}
-                className="mt-0.5 w-4 h-4 rounded accent-[#1A9FFF]"
+                onChange={setKillSwitch}
+                labelPosition="left"
+                label={<span className="text-xs font-semibold">Kill Switch</span>}
+                description={
+                  <span className="text-[11px]">
+                    {isUk
+                      ? 'Додати правила блокування виходу поза тунелем'
+                      : 'Include outbound blocking rule outside tunnel'}
+                  </span>
+                }
               />
-              <span>
-                <span className="font-semibold block">Kill Switch</span>
-                <span className="text-[11px] text-[#5B6E7F] dark:text-[#8F98A0]">
-                  {isUk
-                    ? 'Додати правила блокування виходу поза тунелем'
-                    : 'Include outbound blocking rule outside tunnel'}
-                </span>
-              </span>
-            </label>
+            </div>
           </div>
 
           {vpnProtocol === 'os' && (
