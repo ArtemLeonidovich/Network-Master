@@ -70,6 +70,51 @@ async function createServer() {
     res.status(200).json({ ip: cleaned || 'unknown', isLocal: isPrivate });
   });
 
+  // Real caller connection & anonymity audit (inspects actual incoming request only — zero outbound SSRF)
+  app.get('/api/vpn/audit', (req, res) => {
+    const fwd = req.headers['x-forwarded-for'];
+    const rawIp =
+      typeof fwd === 'string'
+        ? fwd.split(',')[0].trim()
+        : Array.isArray(fwd) && fwd.length > 0
+          ? String(fwd[0]).split(',')[0].trim()
+          : req.socket.remoteAddress || '';
+    const ip = rawIp.replace(/^::ffff:/i, '') || 'unknown';
+    const isLocal =
+      /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.|::1|fc|fd|fe80)/i.test(ip);
+    const isIpv6 = ip.includes(':');
+    const proxyHeaderCandidates = [
+      'via',
+      'forwarded',
+      'x-forwarded-for',
+      'x-real-ip',
+      'cf-connecting-ip',
+      'true-client-ip',
+      'client-ip',
+      'proxy-connection',
+    ];
+    const proxyHeaders = proxyHeaderCandidates.filter((h) => Boolean(req.headers[h]));
+    const protoHeader = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    const isHttps = req.secure || protoHeader === 'https';
+    const dnt = req.headers['dnt'] === '1';
+    const secGpc = req.headers['sec-gpc'] === '1';
+    const acceptLanguage = String(req.headers['accept-language'] || '').slice(0, 64);
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.status(200).json({
+      ip,
+      isLocal,
+      isIpv6,
+      isHttps,
+      proxyHeaders,
+      dnt,
+      secGpc,
+      acceptLanguage,
+      timestamp: Date.now(),
+    });
+  });
+
   // Pre-allocated incompressible payload chunk for accurate HTTP download speed testing
   const SPEEDTEST_CHUNK = crypto.randomBytes(64 * 1024);
   const SPEEDTEST_MIN_BYTES = 16 * 1024;

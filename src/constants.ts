@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.1';
+export const APP_VERSION = '1.1.3';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,34 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.3',
+    date: '2026-12-29',
+    changes: {
+      uk: [
+        'Додано протоколи маскування трафіку (anti-DPI) у розділ «VPN»: VLESS + Reality (XTLS-Vision, uTLS), Hysteria 2 (QUIC/HTTP3 + обфускація Salamander) і TUIC v5 (QUIC/BBR). Підтримується швидкий імпорт посилань vless://, hysteria2://, hy2:// та tuic://, експорт конфігів sing-box JSON / Xray JSON / Hysteria YAML, а у Windows-застосунку — нативний запуск через sing-box (127.0.0.1:10808) із автоматичним відновленням проксі при закритті.',
+        'Додано реальний тест безпеки та анонімності з’єднання: у веб-версії (/api/vpn/audit + перевірка витоку WebRTC через STUN + HTTPS/TLS + заголовки проксі + сигнали приватності + звірка часового поясу + стійкість протоколу), а у Windows-версії — прямий IP проти IP через тунель, перевірка локального порту, check.torproject.org, системний проксі Windows, DNS-захист і приховування IP.',
+      ],
+      en: [
+        'Added anti-DPI traffic obfuscation protocols to the VPN section: VLESS + Reality (XTLS-Vision, uTLS), Hysteria 2 (QUIC/HTTP3 + Salamander obfuscation), and TUIC v5 (QUIC/BBR). Includes URI auto-parsing (vless://, hysteria2://, hy2://, tuic://), sing-box JSON / Xray JSON / Hysteria YAML exports, and native Windows sing-box execution (127.0.0.1:10808) with automatic proxy restore on close.',
+        'Added a live connection security and anonymity test: in the web app (/api/vpn/audit, real WebRTC STUN leak probe, HTTPS/TLS, proxy headers, privacy signals, timezone correlation, and protocol strength), and on Windows desktop (direct vs tunnel IP, local proxy port check, check.torproject.org verification, Windows proxy registry, DNS guard, and IP masking).',
+      ],
+    },
+  },
+  {
+    version: '1.1.2',
+    date: '2026-12-29',
+    changes: {
+      uk: [
+        'Додано повноцінний режим «Tor (безкоштовно, без акаунта)» у розділі «VPN» із вибором країни виходу (NL, DE, PL, CH, SE, GB, FR, CZ, US, CA, JP, UA або Auto). У Windows-версії Tor автоматично завантажується з офіційного сервера Tor Project (Expert Bundle), запускається у фоні, перемикає системний проксі 127.0.0.1:9080 (SOCKS5 :9050), перевіряє реальний вихідний IP через тунель, підтримує кнопку «Новий IP» і гарантовано відновлює початковий проксі при відключенні або закритті програми.',
+        'Виправлено помилку Set-VpnConnection / rasdial на неіснуючих профілях на зразок «VPN-Netherlands-Amsterdam»: додано перевірку наявності профілю через Get-VpnConnection перед підключенням та в усіх згенерованих скриптах, а також зрозумілу підказку про перехід на Tor без власного VPN-сервера.',
+      ],
+      en: [
+        'Added a full "Tor (free, no account)" mode in the VPN section with exit country selection (NL, DE, PL, CH, SE, GB, FR, CZ, US, CA, JP, UA, or Auto). On Windows desktop it downloads the official Tor Expert Bundle, launches Tor in the background, switches the system proxy to 127.0.0.1:9080 (SOCKS5 :9050), verifies the real exit IP through the tunnel, supports "New Tor IP", and automatically restores original proxy settings on disconnect or exit.',
+        'Fixed Set-VpnConnection / rasdial errors on placeholder profile names like "VPN-Netherlands-Amsterdam" by checking Get-VpnConnection before connecting and inside generated scripts, with clear guidance to use Tor mode if no VPN server exists.',
+      ],
+    },
+  },
   {
     version: '1.1.1',
     date: '2026-12-29',

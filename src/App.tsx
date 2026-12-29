@@ -171,12 +171,18 @@ export default function App() {
     typeof initialSession.vpnProfileName === 'string' ? initialSession.vpnProfileName : ''
   );
   const [vpnLocationId, setVpnLocationId] = useState<string>(() =>
-    typeof initialSession.vpnLocationId === 'string' ? initialSession.vpnLocationId : 'pl-waw'
+    typeof initialSession.vpnLocationId === 'string' ? initialSession.vpnLocationId : 'nl-ams'
   );
   const [vpnProtocol, setVpnProtocol] = useState<VpnProtocol>(() =>
-    initialSession.vpnProtocol === 'wireguard' || initialSession.vpnProtocol === 'openvpn'
+    initialSession.vpnProtocol === 'os' ||
+    initialSession.vpnProtocol === 'wireguard' ||
+    initialSession.vpnProtocol === 'openvpn' ||
+    initialSession.vpnProtocol === 'tor' ||
+    initialSession.vpnProtocol === 'vless' ||
+    initialSession.vpnProtocol === 'hysteria2' ||
+    initialSession.vpnProtocol === 'tuic'
       ? initialSession.vpnProtocol
-      : 'os'
+      : 'tor'
   );
 
   // Dark theme by default unless user explicitly switched to light

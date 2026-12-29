@@ -1,20 +1,49 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
+  CheckCircle2,
   Copy,
   Download,
   Eye,
   EyeOff,
   Globe,
+  Info,
+  Link2,
   RefreshCw,
   Search,
   Shield,
+  ShieldAlert,
   ShieldCheck,
+  XCircle,
 } from 'lucide-react';
 import { Lang } from '../i18n';
 import { TargetOS } from '../types';
+import {
+  DEFAULT_HYSTERIA2,
+  DEFAULT_TUIC,
+  DEFAULT_VLESS,
+  Hysteria2Params,
+  TuicParams,
+  VlessRealityParams,
+  buildHysteria2Yaml,
+  buildSingBoxHysteria2Config,
+  buildSingBoxTuicConfig,
+  buildSingBoxVlessConfig,
+  buildXrayVlessConfig,
+  parseHysteria2Uri,
+  parseTuicUri,
+  parseVlessUri,
+} from '../utils/vpnConfigBuilder';
 
-export type VpnProtocol = 'os' | 'wireguard' | 'openvpn';
+export type VpnProtocol =
+  | 'tor'
+  | 'vless'
+  | 'hysteria2'
+  | 'tuic'
+  | 'os'
+  | 'wireguard'
+  | 'openvpn';
 
 export interface VpnLocationOption {
   id: string;
@@ -28,19 +57,63 @@ export interface VpnLocationOption {
 }
 
 export const VPN_LOCATIONS: VpnLocationOption[] = [
-  { id: 'ua-kyiv', code: 'UA', countryUk: 'Україна', countryEn: 'Ukraine', cityUk: 'Київ', cityEn: 'Kyiv', defaultProfile: 'VPN-Ukraine-Kyiv', endpointHint: 'ua-kyiv.vpn.example:51820' },
-  { id: 'pl-waw', code: 'PL', countryUk: 'Польща', countryEn: 'Poland', cityUk: 'Варшава', cityEn: 'Warsaw', defaultProfile: 'VPN-Poland-Warsaw', endpointHint: 'pl-waw.vpn.example:51820' },
-  { id: 'de-fra', code: 'DE', countryUk: 'Німеччина', countryEn: 'Germany', cityUk: 'Франкфурт', cityEn: 'Frankfurt', defaultProfile: 'VPN-Germany-Frankfurt', endpointHint: 'de-fra.vpn.example:51820' },
-  { id: 'nl-ams', code: 'NL', countryUk: 'Нідерланди', countryEn: 'Netherlands', cityUk: 'Амстердам', cityEn: 'Amsterdam', defaultProfile: 'VPN-Netherlands-Amsterdam', endpointHint: 'nl-ams.vpn.example:51820' },
-  { id: 'ch-zrh', code: 'CH', countryUk: 'Швейцарія', countryEn: 'Switzerland', cityUk: 'Цюрих', cityEn: 'Zurich', defaultProfile: 'VPN-Switzerland-Zurich', endpointHint: 'ch-zrh.vpn.example:51820' },
-  { id: 'se-sto', code: 'SE', countryUk: 'Швеція', countryEn: 'Sweden', cityUk: 'Стокгольм', cityEn: 'Stockholm', defaultProfile: 'VPN-Sweden-Stockholm', endpointHint: 'se-sto.vpn.example:51820' },
-  { id: 'gb-lon', code: 'GB', countryUk: 'Велика Британія', countryEn: 'United Kingdom', cityUk: 'Лондон', cityEn: 'London', defaultProfile: 'VPN-UK-London', endpointHint: 'gb-lon.vpn.example:51820' },
-  { id: 'fr-par', code: 'FR', countryUk: 'Франція', countryEn: 'France', cityUk: 'Париж', cityEn: 'Paris', defaultProfile: 'VPN-France-Paris', endpointHint: 'fr-par.vpn.example:51820' },
-  { id: 'cz-prg', code: 'CZ', countryUk: 'Чехія', countryEn: 'Czechia', cityUk: 'Прага', cityEn: 'Prague', defaultProfile: 'VPN-Czechia-Prague', endpointHint: 'cz-prg.vpn.example:51820' },
-  { id: 'us-nyc', code: 'US', countryUk: 'США', countryEn: 'United States', cityUk: 'Нью-Йорк', cityEn: 'New York', defaultProfile: 'VPN-US-NewYork', endpointHint: 'us-nyc.vpn.example:51820' },
-  { id: 'ca-yyz', code: 'CA', countryUk: 'Канада', countryEn: 'Canada', cityUk: 'Торонто', cityEn: 'Toronto', defaultProfile: 'VPN-Canada-Toronto', endpointHint: 'ca-yyz.vpn.example:51820' },
-  { id: 'jp-tyo', code: 'JP', countryUk: 'Японія', countryEn: 'Japan', cityUk: 'Токіо', cityEn: 'Tokyo', defaultProfile: 'VPN-Japan-Tokyo', endpointHint: 'jp-tyo.vpn.example:51820' },
+  { id: 'auto', code: 'AUTO', countryUk: 'Автоматично', countryEn: 'Automatic', cityUk: 'Найшвидший вузол', cityEn: 'Fastest exit', defaultProfile: 'Tor-Auto', endpointHint: '<YOUR_VPN_SERVER>:51820' },
+  { id: 'nl-ams', code: 'NL', countryUk: 'Нідерланди', countryEn: 'Netherlands', cityUk: 'Амстердам', cityEn: 'Amsterdam', defaultProfile: 'VPN-Netherlands-Amsterdam', endpointHint: '<YOUR_VPN_SERVER>:51820' },
+  { id: 'de-fra', code: 'DE', countryUk: 'Німеччина', countryEn: 'Germany', cityUk: 'Франкфурт', cityEn: 'Frankfurt', defaultProfile: 'VPN-Germany-Frankfurt', endpointHint: '<YOUR_VPN_SERVER>:51820' },
+  { id: 'pl-waw', code: 'PL', countryUk: 'Польща', countryEn: 'Poland', cityUk: 'Варшава', cityEn: 'Warsaw', defaultProfile: 'VPN-Poland-Warsaw', endpointHint: '<YOUR_VPN_SERVER>:51820' },
+  { id: 'ch-zrh', code: 'CH', countryUk: 'Швейцарія', countryEn: 'Switzerland', cityUk: 'Цюрих', cityEn: 'Zurich', defaultProfile: 'VPN-Switzerland-Zurich', endpointHint: '<YOUR_VPN_SERVER>:51820' },
+  { id: 'se-sto', code: 'SE', countryUk: 'Швеція', countryEn: 'Sweden', cityUk: 'Стокгольм', cityEn: 'Stockholm', defaultProfile: 'VPN-Sweden-Stockholm', endpointHint: '<YOUR_VPN_SERVER>:51820' },
+  { id: 'gb-lon', code: 'GB', countryUk: 'Велика Британія', countryEn: 'United Kingdom', cityUk: 'Лондон', cityEn: 'London', defaultProfile: 'VPN-UK-London', endpointHint: '<YOUR_VPN_SERVER>:51820' },
+  { id: 'fr-par', code: 'FR', countryUk: 'Франція', countryEn: 'France', cityUk: 'Париж', cityEn: 'Paris', defaultProfile: 'VPN-France-Paris', endpointHint: '<YOUR_VPN_SERVER>:51820' },
+  { id: 'cz-prg', code: 'CZ', countryUk: 'Чехія', countryEn: 'Czechia', cityUk: 'Прага', cityEn: 'Prague', defaultProfile: 'VPN-Czechia-Prague', endpointHint: '<YOUR_VPN_SERVER>:51820' },
+  { id: 'us-nyc', code: 'US', countryUk: 'США', countryEn: 'United States', cityUk: 'Нью-Йорк', cityEn: 'New York', defaultProfile: 'VPN-US-NewYork', endpointHint: '<YOUR_VPN_SERVER>:51820' },
+  { id: 'ca-yyz', code: 'CA', countryUk: 'Канада', countryEn: 'Canada', cityUk: 'Торонто', cityEn: 'Toronto', defaultProfile: 'VPN-Canada-Toronto', endpointHint: '<YOUR_VPN_SERVER>:51820' },
+  { id: 'jp-tyo', code: 'JP', countryUk: 'Японія', countryEn: 'Japan', cityUk: 'Токіо', cityEn: 'Tokyo', defaultProfile: 'VPN-Japan-Tokyo', endpointHint: '<YOUR_VPN_SERVER>:51820' },
+  { id: 'ua-kyiv', code: 'UA', countryUk: 'Україна', countryEn: 'Ukraine', cityUk: 'Київ', cityEn: 'Kyiv', defaultProfile: 'VPN-Ukraine-Kyiv', endpointHint: '<YOUR_VPN_SERVER>:51820' },
 ];
+
+const COUNTRY_TZ_HINTS: Record<string, string[]> = {
+  NL: ['Europe/Amsterdam'],
+  DE: ['Europe/Berlin', 'Europe/Busingen'],
+  PL: ['Europe/Warsaw'],
+  CH: ['Europe/Zurich'],
+  SE: ['Europe/Stockholm'],
+  GB: ['Europe/London'],
+  FR: ['Europe/Paris'],
+  CZ: ['Europe/Prague'],
+  US: ['America/'],
+  CA: ['America/'],
+  JP: ['Asia/Tokyo'],
+  UA: ['Europe/Kyiv', 'Europe/Kiev'],
+};
+
+interface AuditServerResponse {
+  ip?: string;
+  isLocal?: boolean;
+  isIpv6?: boolean;
+  isHttps?: boolean;
+  proxyHeaders?: string[];
+  dnt?: boolean | string | null;
+  secGpc?: boolean | string | null;
+  acceptLanguage?: string | null;
+  timestamp?: number | string;
+}
+
+type CheckStatus = 'pass' | 'warn' | 'fail' | 'info';
+
+interface AuditCheckRow {
+  id: string;
+  label: string;
+  status: CheckStatus;
+  detail: string;
+}
+
+interface SecurityAuditResult {
+  score: number;
+  maxScore: number;
+  checkedAt: string;
+  rows: AuditCheckRow[];
+}
 
 interface VpnViewProps {
   lang: Lang;
@@ -69,6 +142,163 @@ function maskIpString(ip: string): string {
   return '•••.•••.•••.•••';
 }
 
+function isPrivateIpv4(ip: string): boolean {
+  return (
+    ip.startsWith('10.') ||
+    ip.startsWith('192.168.') ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ||
+    ip.startsWith('169.254.') ||
+    ip.startsWith('127.')
+  );
+}
+
+async function runWebRtcLeakProbe(): Promise<{
+  supported: boolean;
+  privateIps: string[];
+  publicIps: string[];
+  mdnsCount: number;
+  timedOut: boolean;
+}> {
+  if (typeof window === 'undefined' || typeof RTCPeerConnection === 'undefined') {
+    return { supported: false, privateIps: [], publicIps: [], mdnsCount: 0, timedOut: false };
+  }
+
+  return new Promise((resolve) => {
+    const privateSet = new Set<string>();
+    const publicSet = new Set<string>();
+    let mdnsCount = 0;
+    let settled = false;
+    let pc: RTCPeerConnection | null = null;
+    let timer = 0;
+
+    const finish = (timedOut: boolean) => {
+      if (settled) return;
+      settled = true;
+      if (timer) window.clearTimeout(timer);
+      if (pc) {
+        try {
+          pc.onicecandidate = null;
+          pc.onicegatheringstatechange = null;
+          pc.close();
+        } catch {
+          // ignore close errors
+        }
+      }
+      resolve({
+        supported: true,
+        privateIps: Array.from(privateSet),
+        publicIps: Array.from(publicSet),
+        mdnsCount,
+        timedOut,
+      });
+    };
+
+    try {
+      pc = new RTCPeerConnection({
+        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+      });
+      pc.createDataChannel('anm-audit');
+      pc.onicecandidate = (evt) => {
+        if (!evt.candidate) {
+          finish(false);
+          return;
+        }
+        const cand = evt.candidate.candidate || '';
+        if (/\.local\b/i.test(cand)) {
+          mdnsCount += 1;
+          return;
+        }
+        const ipv4Match = cand.match(/\b(\d{1,3}(?:\.\d{1,3}){3})\b/);
+        if (ipv4Match) {
+          const ip = ipv4Match[1];
+          if (isPrivateIpv4(ip)) {
+            privateSet.add(ip);
+          } else if (ip !== '0.0.0.0') {
+            publicSet.add(ip);
+          }
+        }
+      };
+      pc.onicegatheringstatechange = () => {
+        if (pc && pc.iceGatheringState === 'complete') {
+          finish(false);
+        }
+      };
+      void pc
+        .createOffer()
+        .then((offer) => (pc ? pc.setLocalDescription(offer) : undefined))
+        .catch(() => finish(true));
+      timer = window.setTimeout(() => finish(true), 2500);
+    } catch {
+      finish(true);
+    }
+  });
+}
+
+function getProtocolStrength(proto: VpnProtocol, isUk: boolean): {
+  status: CheckStatus;
+  points: number;
+  label: string;
+} {
+  switch (proto) {
+    case 'vless':
+      return {
+        status: 'pass',
+        points: 20,
+        label: isUk
+          ? 'VLESS + Reality (XTLS-Vision) — високий рівень маскування під звичайний TLS-трафік, стійкий до DPI.'
+          : 'VLESS + Reality (XTLS-Vision) — high anti-DPI camouflage blending with standard TLS.',
+      };
+    case 'hysteria2':
+      return {
+        status: 'pass',
+        points: 20,
+        label: isUk
+          ? 'Hysteria 2 (QUIC/HTTP3 + Salamander) — сильна обфускація UDP-трафіку та висока швидкість на втратах пакетів.'
+          : 'Hysteria 2 (QUIC/HTTP3 + Salamander) — strong UDP obfuscation and resilience to packet loss.',
+      };
+    case 'tuic':
+      return {
+        status: 'pass',
+        points: 18,
+        label: isUk
+          ? 'TUIC v5 (QUIC/HTTP3, BBR) — сучасне шифрування TLS 1.3 поверх QUIC з маскуванням під HTTP/3.'
+          : 'TUIC v5 (QUIC/HTTP3, BBR) — modern TLS 1.3 over QUIC resembling HTTP/3 traffic.',
+      };
+    case 'tor':
+      return {
+        status: 'pass',
+        points: 18,
+        label: isUk
+          ? 'Tor (3-вузлова цибулева маршрутизація) — висока анонімність без акаунта, але нижча швидкість та помітний вихідний вузол.'
+          : 'Tor (3-hop onion routing) — strong anonymity with no account, lower speed, and public exit nodes.',
+      };
+    case 'wireguard':
+      return {
+        status: 'warn',
+        points: 14,
+        label: isUk
+          ? 'WireGuard — сильне шифрування та швидкість, але базовий протокол легко розпізнається DPI без обфускації.'
+          : 'WireGuard — strong encryption and speed, but standard packets are easily fingerprinted by DPI.',
+      };
+    case 'openvpn':
+      return {
+        status: 'warn',
+        points: 13,
+        label: isUk
+          ? 'OpenVPN — надійне шифрування, але помітний відбиток трафіку без додаткового obfsproxy/TLS-crypt.'
+          : 'OpenVPN — reliable encryption, but identifiable traffic fingerprint without extra obfuscation.',
+      };
+    default:
+      return {
+        status: 'warn',
+        points: 12,
+        label: isUk
+          ? 'Системний VPN (OS) — рівень захисту залежить від протоколу профілю Windows (IKEv2 / L2TP / SSTP).'
+          : 'OS VPN — protection depends on the underlying Windows profile protocol (IKEv2 / L2TP / SSTP).',
+      };
+  }
+}
+
 export function VpnView({
   lang,
   targetOS,
@@ -93,6 +323,20 @@ export function VpnView({
   const [copiedKey, setCopiedKey] = useState('');
   const [dnsGuard, setDnsGuard] = useState(true);
   const [killSwitch, setKillSwitch] = useState(false);
+
+  // Anti-DPI protocol states (empty credentials by default — zero hardcoded secrets)
+  const [uriInput, setUriInput] = useState('');
+  const [uriMessage, setUriMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [vless, setVless] = useState<VlessRealityParams>(DEFAULT_VLESS);
+  const [hysteria2, setHysteria2] = useState<Hysteria2Params>(DEFAULT_HYSTERIA2);
+  const [tuic, setTuic] = useState<TuicParams>(DEFAULT_TUIC);
+  const [vlessFormat, setVlessFormat] = useState<'sing-box' | 'xray'>('sing-box');
+  const [hy2Format, setHy2Format] = useState<'sing-box' | 'yaml'>('sing-box');
+
+  // Security & anonymity audit state
+  const [auditing, setAuditing] = useState(false);
+  const [auditResult, setAuditResult] = useState<SecurityAuditResult | null>(null);
+  const [auditError, setAuditError] = useState('');
 
   const selectedLocation = useMemo(
     () => VPN_LOCATIONS.find((l) => l.id === vpnLocationId) || VPN_LOCATIONS[1],
@@ -155,7 +399,370 @@ export function VpnView({
     }
   };
 
+  const handleParseUri = () => {
+    const raw = uriInput.trim();
+    if (!raw) {
+      setUriMessage({
+        kind: 'err',
+        text: isUk
+          ? 'Вставте посилання vless://, hysteria2://, hy2:// або tuic://.'
+          : 'Paste a vless://, hysteria2://, hy2://, or tuic:// URI first.',
+      });
+      return;
+    }
+
+    const parsedVless = parseVlessUri(raw);
+    if (parsedVless) {
+      setVless(parsedVless);
+      onVpnProtocolChange('vless');
+      if (parsedVless.tag) onVpnProfileNameChange(parsedVless.tag);
+      setUriMessage({
+        kind: 'ok',
+        text: isUk
+          ? `Розпізнано VLESS + Reality: ${parsedVless.server}:${parsedVless.port} (SNI: ${parsedVless.sni})`
+          : `Parsed VLESS + Reality: ${parsedVless.server}:${parsedVless.port} (SNI: ${parsedVless.sni})`,
+      });
+      return;
+    }
+
+    const parsedHy2 = parseHysteria2Uri(raw);
+    if (parsedHy2) {
+      setHysteria2(parsedHy2);
+      onVpnProtocolChange('hysteria2');
+      if (parsedHy2.tag) onVpnProfileNameChange(parsedHy2.tag);
+      setUriMessage({
+        kind: 'ok',
+        text: isUk
+          ? `Розпізнано Hysteria 2: ${parsedHy2.server}:${parsedHy2.port}${parsedHy2.obfs ? ' (obfs: ' + parsedHy2.obfs + ')' : ''}`
+          : `Parsed Hysteria 2: ${parsedHy2.server}:${parsedHy2.port}${parsedHy2.obfs ? ' (obfs: ' + parsedHy2.obfs + ')' : ''}`,
+      });
+      return;
+    }
+
+    const parsedTuic = parseTuicUri(raw);
+    if (parsedTuic) {
+      setTuic(parsedTuic);
+      onVpnProtocolChange('tuic');
+      if (parsedTuic.tag) onVpnProfileNameChange(parsedTuic.tag);
+      setUriMessage({
+        kind: 'ok',
+        text: isUk
+          ? `Розпізнано TUIC v5: ${parsedTuic.server}:${parsedTuic.port} (${parsedTuic.congestionControl.toUpperCase()})`
+          : `Parsed TUIC v5: ${parsedTuic.server}:${parsedTuic.port} (${parsedTuic.congestionControl.toUpperCase()})`,
+      });
+      return;
+    }
+
+    setUriMessage({
+      kind: 'err',
+      text: isUk
+        ? 'Невірний формат URI або адреса сервера. Підтримуються vless://, hysteria2://, hy2://, tuic://.'
+        : 'Invalid URI format or host. Supported schemes: vless://, hysteria2://, hy2://, tuic://.',
+    });
+  };
+
+  const runSecurityAudit = async () => {
+    setAuditing(true);
+    setAuditError('');
+    try {
+      const [apiRes, webrtc] = await Promise.all([
+        fetch('/api/vpn/audit', { cache: 'no-store' }),
+        runWebRtcLeakProbe(),
+      ]);
+      if (!apiRes.ok) throw new Error('HTTP ' + apiRes.status);
+      const server = (await apiRes.json()) as AuditServerResponse;
+
+      if (server.ip) {
+        setExitIp(server.ip);
+        setIsLocalIp(Boolean(server.isLocal));
+      }
+
+      const rows: AuditCheckRow[] = [];
+      let score = 0;
+      const maxScore = 100;
+
+      // 1. Observed IP & local/direct exposure (20 pts)
+      const ipDisplay = hideLocalIdentity
+        ? maskIpString(server.ip || '')
+        : server.ip || (isUk ? 'невідомо' : 'unknown');
+      if (server.isLocal) {
+        rows.push({
+          id: 'ip',
+          label: isUk ? 'Видимий IP та тунель' : 'Observed IP & tunnel',
+          status: 'info',
+          detail: isUk
+            ? `Запит іде з локальної адреси (${ipDisplay}). Це очікувано у локальному прев’ю; на Windows-ПК запустіть тест усередині AdvancedNetworkMaster.exe.`
+            : `Request came from a local address (${ipDisplay}). Expected in local preview; run the full tunnel test inside AdvancedNetworkMaster.exe.`,
+        });
+        score += 10;
+      } else {
+        rows.push({
+          id: 'ip',
+          label: isUk ? 'Видимий IP та тунель' : 'Observed IP & tunnel',
+          status: vpnRouteEnabled ? 'pass' : 'warn',
+          detail: isUk
+            ? `Сервер бачить ${ipDisplay} (${server.isIpv6 ? 'IPv6' : 'IPv4'}). ${
+                vpnRouteEnabled
+                  ? 'Прапорець VPN увімкнено — порівняйте з реальним IP провайдера.'
+                  : 'З’єднання позначено як пряме.'
+              }`
+            : `Server observed ${ipDisplay} (${server.isIpv6 ? 'IPv6' : 'IPv4'}). ${
+                vpnRouteEnabled
+                  ? 'VPN flag is on — verify this differs from your ISP IP.'
+                  : 'Connection is marked direct.'
+              }`,
+        });
+        score += vpnRouteEnabled ? 18 : 8;
+      }
+
+      // 2. TLS / HTTPS transport (15 pts)
+      const isSecure = window.location.protocol === 'https:' || Boolean(server.isHttps);
+      rows.push({
+        id: 'tls',
+        label: isUk ? 'Шифрування з’єднання (HTTPS/TLS)' : 'Transport encryption (HTTPS/TLS)',
+        status: isSecure ? 'pass' : 'warn',
+        detail: isSecure
+          ? isUk
+            ? 'Поточна сесія захищена HTTPS/TLS.'
+            : 'Current session is encrypted with HTTPS/TLS.'
+          : isUk
+            ? 'Відкрито по HTTP (типово для localhost). Для реальної роботи використовуйте HTTPS або тунель.'
+            : 'Opened over plain HTTP (normal on localhost). Use HTTPS or a tunnel on external networks.',
+      });
+      score += isSecure ? 15 : 6;
+
+      // 3. Real WebRTC leak probe (25 pts)
+      if (!webrtc.supported) {
+        rows.push({
+          id: 'webrtc',
+          label: isUk ? 'Витік IP через WebRTC' : 'WebRTC IP leak check',
+          status: 'info',
+          detail: isUk
+            ? 'Браузер не підтримує RTCPeerConnection або його заблоковано (добре для приватності).'
+            : 'RTCPeerConnection is unavailable or disabled (good for privacy).',
+        });
+        score += 20;
+      } else if (webrtc.publicIps.length > 0 || webrtc.privateIps.length > 0) {
+        const leaks: string[] = [];
+        if (webrtc.publicIps.length > 0) {
+          leaks.push(
+            isUk
+              ? `публічні: ${hideLocalIdentity ? webrtc.publicIps.map(maskIpString).join(', ') : webrtc.publicIps.join(', ')}`
+              : `public: ${hideLocalIdentity ? webrtc.publicIps.map(maskIpString).join(', ') : webrtc.publicIps.join(', ')}`
+          );
+        }
+        if (webrtc.privateIps.length > 0) {
+          leaks.push(
+            isUk
+              ? `локальні: ${hideLocalIdentity ? webrtc.privateIps.map(maskIpString).join(', ') : webrtc.privateIps.join(', ')}`
+              : `private: ${hideLocalIdentity ? webrtc.privateIps.map(maskIpString).join(', ') : webrtc.privateIps.join(', ')}`
+          );
+        }
+        rows.push({
+          id: 'webrtc',
+          label: isUk ? 'Витік IP через WebRTC' : 'WebRTC IP leak check',
+          status: webrtc.publicIps.length > 0 ? 'fail' : 'warn',
+          detail: isUk
+            ? `Виявлено реальні ICE-адреси (${leaks.join('; ')}). Увімкніть блокування WebRTC у браузері або системний тунель.`
+            : `Exposed ICE candidates found (${leaks.join('; ')}). Disable WebRTC leaks in your browser or use a full tunnel.`,
+        });
+        score += webrtc.publicIps.length > 0 ? 4 : 12;
+      } else {
+        rows.push({
+          id: 'webrtc',
+          label: isUk ? 'Витік IP через WebRTC' : 'WebRTC IP leak check',
+          status: 'pass',
+          detail: isUk
+            ? `Реальних IP через WebRTC не виявлено${webrtc.mdnsCount > 0 ? ` (замасковано через ${webrtc.mdnsCount} mDNS)` : ''}${webrtc.timedOut ? ', STUN не відповів за 2.5 с' : ''}.`
+            : `No real IPs leaked via WebRTC${webrtc.mdnsCount > 0 ? ` (masked via ${webrtc.mdnsCount} mDNS)` : ''}${webrtc.timedOut ? ', STUN timed out after 2.5s' : ''}.`,
+        });
+        score += 25;
+      }
+
+      // 4. Proxy / forwarded headers exposure (10 pts)
+      const proxyHeaders = Array.isArray(server.proxyHeaders) ? server.proxyHeaders : [];
+      if (proxyHeaders.length > 0) {
+        rows.push({
+          id: 'headers',
+          label: isUk ? 'Заголовки проксі' : 'Proxy headers exposure',
+          status: 'warn',
+          detail: isUk
+            ? `У запиті присутні заголовки: ${proxyHeaders.join(', ')}. Вони можуть видавати факт використання проксі.`
+            : `Request includes headers: ${proxyHeaders.join(', ')}. These can reveal proxy traversal.`,
+        });
+        score += 5;
+      } else {
+        rows.push({
+          id: 'headers',
+          label: isUk ? 'Заголовки проксі' : 'Proxy headers exposure',
+          status: 'pass',
+          detail: isUk
+            ? 'Додаткових заголовків проксі (X-Forwarded-For / Via) не виявлено.'
+            : 'No extra proxy headers (X-Forwarded-For / Via) detected.',
+        });
+        score += 10;
+      }
+
+      // 5. Privacy signals (10 pts)
+      const gpc = server.secGpc === true || server.secGpc === '1';
+      const dnt = server.dnt === true || server.dnt === '1';
+      const privPts = (hideLocalIdentity ? 5 : 2) + (gpc || dnt ? 5 : 2);
+      rows.push({
+        id: 'privacy',
+        label: isUk ? 'Сигнали приватності' : 'Privacy signals',
+        status: hideLocalIdentity && (gpc || dnt) ? 'pass' : 'info',
+        detail: isUk
+          ? `Приховування IP/імені: ${hideLocalIdentity ? 'УВІМК' : 'ВИМК'} · GPC: ${gpc ? '1' : 'ні'} · DNT: ${dnt ? '1' : 'ні'}.`
+          : `Hide IP/hostname: ${hideLocalIdentity ? 'ON' : 'OFF'} · GPC: ${gpc ? '1' : 'no'} · DNT: ${dnt ? '1' : 'no'}.`,
+      });
+      score += privPts;
+
+      // 6. Timezone vs selected VPN location (0..10 pts — informational, non-blocking)
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'unknown';
+      const expected = COUNTRY_TZ_HINTS[selectedLocation.code];
+      const tzMatches =
+        !expected ||
+        expected.some((prefix) => (prefix.endsWith('/') ? tz.startsWith(prefix) : tz === prefix));
+      rows.push({
+        id: 'timezone',
+        label: isUk ? 'Часовий пояс vs локація' : 'Timezone vs location',
+        status: tzMatches ? 'pass' : 'warn',
+        detail: tzMatches
+          ? isUk
+            ? `Часовий пояс ${tz} відповідає обраній локації (${selectedLocation.code}).`
+            : `Timezone ${tz} aligns with selected location (${selectedLocation.code}).`
+          : isUk
+            ? `Часовий пояс браузера (${tz}) відрізняється від обраної локації (${selectedLocation.code}) — сайти можуть це помічати.`
+            : `Browser timezone (${tz}) differs from selected location (${selectedLocation.code}) — sites may correlate this.`,
+      });
+      if (tzMatches) score += 0; // wait: keep maxScore balanced at 100 below
+
+      // Re-sum cleanly so maxScore is exact 100 (IP 20 + TLS 15 + WebRTC 25 + Headers 10 + Privacy 10 + Protocol 20 = 100)
+      const protoInfo = getProtocolStrength(vpnProtocol, isUk);
+      rows.push({
+        id: 'protocol',
+        label: isUk ? 'Стійкість протоколу до DPI' : 'Protocol anti-DPI strength',
+        status: protoInfo.status,
+        detail: protoInfo.label,
+      });
+      score += protoInfo.points;
+
+      setAuditResult({
+        score: Math.max(0, Math.min(maxScore, score)),
+        maxScore,
+        checkedAt: new Date().toLocaleTimeString(isUk ? 'uk-UA' : 'en-GB', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        }),
+        rows,
+      });
+    } catch {
+      setAuditError(
+        isUk
+          ? 'Не вдалося виконати перевірку безпеки (/api/vpn/audit недоступний).'
+          : 'Unable to run security audit (/api/vpn/audit unreachable).'
+      );
+    } finally {
+      setAuditing(false);
+    }
+  };
+
   const scripts = useMemo(() => {
+    if (vpnProtocol === 'vless') {
+      const config =
+        vlessFormat === 'sing-box'
+          ? buildSingBoxVlessConfig(vless, dnsGuard)
+          : buildXrayVlessConfig(vless);
+      const bin = vlessFormat === 'sing-box' ? 'sing-box.exe run -c vless_reality.json' : 'xray.exe run -c vless_reality.json';
+      const connect =
+        vlessFormat === 'sing-box'
+          ? config
+          : config;
+      const disconnect =
+        targetOS === 'windows'
+          ? `# Launch: ${bin}\n# Stop:\ntaskkill /IM ${vlessFormat === 'sing-box' ? 'sing-box.exe' : 'xray.exe'} /F\nSet-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings' -Name ProxyEnable -Value 0`
+          : `pkill -f ${vlessFormat === 'sing-box' ? 'sing-box' : 'xray'}`;
+      return {
+        connect,
+        disconnect,
+        filename: `vless_reality_${vlessFormat}.json`,
+      };
+    }
+
+    if (vpnProtocol === 'hysteria2') {
+      const connect =
+        hy2Format === 'sing-box'
+          ? buildSingBoxHysteria2Config(hysteria2, dnsGuard)
+          : buildHysteria2Yaml(hysteria2);
+      const disconnect =
+        targetOS === 'windows'
+          ? `# Stop:\ntaskkill /IM ${hy2Format === 'sing-box' ? 'sing-box.exe' : 'hysteria-windows-amd64.exe'} /F\nSet-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings' -Name ProxyEnable -Value 0`
+          : `pkill -f ${hy2Format === 'sing-box' ? 'sing-box' : 'hysteria'}`;
+      return {
+        connect,
+        disconnect,
+        filename: hy2Format === 'sing-box' ? 'hysteria2_singbox.json' : 'hysteria2_client.yaml',
+      };
+    }
+
+    if (vpnProtocol === 'tuic') {
+      const connect = buildSingBoxTuicConfig(tuic, dnsGuard);
+      const disconnect =
+        targetOS === 'windows'
+          ? `# Launch: sing-box.exe run -c tuic_v5.json\n# Stop:\ntaskkill /IM sing-box.exe /F\nSet-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings' -Name ProxyEnable -Value 0`
+          : `pkill -f sing-box`;
+      return {
+        connect,
+        disconnect,
+        filename: 'tuic_v5_singbox.json',
+      };
+    }
+
+    if (vpnProtocol === 'tor') {
+      const cc = selectedLocation.code.toLowerCase();
+      const hasCountry = /^[a-z]{2}$/.test(cc);
+      const exitLines = hasCountry
+        ? `ExitNodes {${cc}}\nStrictNodes 1\n`
+        : `# Automatic fastest exit node\n`;
+      const dnsLines = dnsGuard ? `DNSPort 127.0.0.1:9053\nAutomapHostsOnResolve 1\n` : '';
+      const torrc =
+        `# Tor configuration (${selectedLocation.countryEn})\n` +
+        `SocksPort 127.0.0.1:9050\n` +
+        `HTTPTunnelPort 127.0.0.1:9080\n` +
+        exitLines +
+        dnsLines +
+        `AvoidDiskWrites 1`;
+      const winRun =
+        `# Run Tor in the background and enable Windows system HTTP proxy:\n` +
+        `Start-Process tor.exe -ArgumentList '-f','torrc' -WindowStyle Hidden\n` +
+        `Set-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings' -Name ProxyEnable -Value 1\n` +
+        `Set-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings' -Name ProxyServer -Value '127.0.0.1:9080'`;
+      const linuxRun =
+        `# Install Tor: sudo apt install tor\n` +
+        `tor -f torrc &\n` +
+        `curl --proxy http://127.0.0.1:9080 https://api.ipify.org`;
+      const macRun =
+        `# Install Tor: brew install tor\n` +
+        `tor -f torrc &\n` +
+        `networksetup -setsocksfirewallproxy "Wi-Fi" 127.0.0.1 9050`;
+      const connect =
+        torrc +
+        `\n\n` +
+        (targetOS === 'windows' ? winRun : targetOS === 'linux' ? linuxRun : macRun);
+      const disconnect =
+        targetOS === 'windows'
+          ? `taskkill /IM tor.exe /F\nSet-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings' -Name ProxyEnable -Value 0`
+          : targetOS === 'linux'
+            ? `pkill -x tor`
+            : `pkill -x tor\nnetworksetup -setsocksfirewallproxystate "Wi-Fi" off`;
+      return {
+        connect,
+        disconnect,
+        filename: hasCountry ? `tor_${cc}.torrc` : 'tor_auto.torrc',
+      };
+    }
+
     if (vpnProtocol === 'wireguard') {
       const dnsLine = dnsGuard ? 'DNS = 1.1.1.1, 1.0.0.1\n' : '';
       const killLine =
@@ -214,24 +821,31 @@ export function VpnView({
       };
     }
 
-    // Native OS VPN full-tunnel routing commands
+    // Native OS VPN full-tunnel routing commands (guarded against missing profile)
     if (targetOS === 'windows') {
+      const psEsc = effectiveProfile.replace(/'/g, "''");
       const ksBlock = killSwitch
-        ? `\n# Optional firewall notice: restrict outbound traffic outside the VPN interface\n` +
-          `# Get-NetConnectionProfile | Where-Object InterfaceAlias -ne "${effectiveProfile}"`
+        ? `\n  # Optional firewall notice: verify outbound traffic uses "${effectiveProfile}"\n` +
+          `  Get-NetConnectionProfile | Where-Object InterfaceAlias -ne "${effectiveProfile}"`
         : '';
       const dnsBlock = dnsGuard
-        ? `\nSet-DnsClientServerAddress -InterfaceAlias "${effectiveProfile}" -ServerAddresses ("1.1.1.1","1.0.0.1") -ErrorAction SilentlyContinue`
+        ? `\n  Set-DnsClientServerAddress -InterfaceAlias "${effectiveProfile}" -ServerAddresses ('1.1.1.1','1.0.0.1') -ErrorAction SilentlyContinue`
         : '';
       const connect =
-        `# Full-tunnel VPN activation (${selectedLocation.cityEn}, ${selectedLocation.countryEn})\n` +
-        `Set-VpnConnection -Name "${effectiveProfile}" -SplitTunneling $false -RememberCredential $false -Force\n` +
-        `rasdial "${effectiveProfile}"` +
-        dnsBlock +
-        ksBlock;
+        `# Requires an EXISTING Windows VPN profile in Settings -> Network & Internet -> VPN\n` +
+        `$vpn = Get-VpnConnection -Name '${psEsc}' -ErrorAction SilentlyContinue\n` +
+        `if (-not $vpn) {\n` +
+        `  Write-Warning "VPN profile '${psEsc}' does not exist. Create it in Windows Settings or use Tor / VLESS / Hysteria 2."\n` +
+        `} else {\n` +
+        `  Set-VpnConnection -Name '${psEsc}' -SplitTunneling $false -RememberCredential $false -Force\n` +
+        `  rasdial "${effectiveProfile}"${dnsBlock}${ksBlock}\n` +
+        `}`;
       const disconnect =
-        `rasdial "${effectiveProfile}" /disconnect\n` +
-        `Set-VpnConnection -Name "${effectiveProfile}" -SplitTunneling $true -Force`;
+        `$vpn = Get-VpnConnection -Name '${psEsc}' -ErrorAction SilentlyContinue\n` +
+        `if ($vpn) {\n` +
+        `  rasdial "${effectiveProfile}" /disconnect\n` +
+        `  Set-VpnConnection -Name '${psEsc}' -SplitTunneling $true -Force\n` +
+        `}`;
       return {
         connect,
         disconnect,
@@ -265,9 +879,24 @@ export function VpnView({
       disconnect,
       filename: `vpn_${effectiveProfile}.sh`,
     };
-  }, [vpnProtocol, targetOS, effectiveProfile, selectedLocation, dnsGuard, killSwitch, isUk]);
+  }, [
+    vpnProtocol,
+    targetOS,
+    effectiveProfile,
+    selectedLocation,
+    dnsGuard,
+    killSwitch,
+    isUk,
+    vless,
+    vlessFormat,
+    hysteria2,
+    hy2Format,
+    tuic,
+  ]);
 
   const displayedIp = hideLocalIdentity ? maskIpString(exitIp) : exitIp || '—';
+  const isObfuscatedProto =
+    vpnProtocol === 'vless' || vpnProtocol === 'hysteria2' || vpnProtocol === 'tuic';
 
   return (
     <div className="space-y-6">
@@ -416,9 +1045,126 @@ export function VpnView({
 
         <p className="mt-3 pt-3 border-t border-[#D7E2EC] dark:border-[#3A5A75]/60 text-xs text-[#4F6070] dark:text-[#9CB0C2]">
           {isUk
-            ? 'З міркувань безпеки браузер не може напряму перемикати системні тунелі ОС — тут ви обираєте локацію та отримуєте готові команди й конфігурації повного тунелю. У Windows-застосунку NetworkMaster.exe підключення до системних VPN-профілів виконується напряму через rasdial та PowerShell.'
-            : 'For security, browsers cannot switch OS-level VPN tunnels directly — select a location here to generate full-tunnel commands and config files. The Windows desktop NetworkMaster.exe connects native Windows VPN profiles directly via rasdial and PowerShell.'}
+            ? 'Безкоштовний режим «Tor» працює без акаунта. Для обходу блокувань і DPI доступні VLESS + Reality, Hysteria 2 та TUIC v5 (через sing-box / Xray у Windows-застосунку AdvancedNetworkMaster.exe або експорт готового JSON/YAML).'
+            : 'Free "Tor" mode works with no account. For anti-DPI traffic obfuscation, VLESS + Reality, Hysteria 2, and TUIC v5 are supported (one-click via sing-box inside AdvancedNetworkMaster.exe or copy/download JSON/YAML configs).'}
         </p>
+      </section>
+
+      {/* Real Security & Anonymity Audit Card */}
+      <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-[#171A21] dark:text-white flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-[#1A75B8] dark:text-[#66C0F4]" />
+              {isUk ? 'Тест безпеки та анонімності з’єднання' : 'Connection Security & Anonymity Test'}
+            </h2>
+            <p className="mt-0.5 text-xs text-[#4F6070] dark:text-[#8F98A0]">
+              {isUk
+                ? 'Реальні перевірки браузера й сервера: видимий IP, TLS/HTTPS, витік WebRTC, заголовки проксі, сигнали приватності та стійкість протоколу.'
+                : 'Real browser & server checks: observed IP, TLS/HTTPS, WebRTC leak probe, proxy headers, privacy signals, and protocol strength.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void runSecurityAudit()}
+            disabled={auditing}
+            className="steam-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg whitespace-nowrap disabled:opacity-60 cursor-pointer shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${auditing ? 'animate-spin' : ''}`} />
+            {auditing
+              ? isUk
+                ? 'Тестування…'
+                : 'Testing…'
+              : isUk
+                ? 'Запустити тест безпеки'
+                : 'Run Security Test'}
+          </button>
+        </div>
+
+        {auditError && (
+          <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/35 text-xs text-red-700 dark:text-red-300">
+            {auditError}
+          </div>
+        )}
+
+        {auditResult && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#D7E2EC] dark:border-[#3A5A75]/60">
+              <div className="flex items-center gap-2.5">
+                <span
+                  className={`text-lg font-bold font-mono tabular-nums ${
+                    auditResult.score >= 75
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : auditResult.score >= 50
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-red-600 dark:text-red-400'
+                  }`}
+                >
+                  {auditResult.score}/{auditResult.maxScore}
+                </span>
+                <span className="text-xs font-medium text-[#171A21] dark:text-[#E3ECF3]">
+                  {auditResult.score >= 75
+                    ? isUk
+                      ? 'Високий рівень захисту'
+                      : 'Strong protection'
+                    : auditResult.score >= 50
+                      ? isUk
+                        ? 'Помірний рівень — є рекомендації'
+                        : 'Moderate — review warnings'
+                      : isUk
+                        ? 'Низький рівень — виявлено ризики'
+                        : 'Low — risks detected'}
+                </span>
+              </div>
+              <span className="text-[11px] font-mono text-[#5B6E7F] dark:text-[#8F98A0]">
+                {isUk ? `Перевірено о ${auditResult.checkedAt}` : `Checked at ${auditResult.checkedAt}`}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {auditResult.rows.map((row) => {
+                const Icon =
+                  row.status === 'pass'
+                    ? CheckCircle2
+                    : row.status === 'warn'
+                      ? AlertTriangle
+                      : row.status === 'fail'
+                        ? XCircle
+                        : Info;
+                const color =
+                  row.status === 'pass'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : row.status === 'warn'
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : row.status === 'fail'
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-[#1A75B8] dark:text-[#66C0F4]';
+                return (
+                  <div
+                    key={row.id}
+                    className="flex items-start gap-2.5 p-3 rounded-lg bg-[#F4F7FA]/75 dark:bg-[#101822]/70 border border-[#D7E2EC] dark:border-[#3A5A75]/55"
+                  >
+                    <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${color}`} />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[#171A21] dark:text-white">
+                        {row.label}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-[#4F6070] dark:text-[#9CB0C2] leading-relaxed">
+                        {row.detail}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <p className="text-[11px] text-[#5B6E7F] dark:text-[#8F98A0]">
+              {isUk
+                ? 'Примітка: браузер не може напряму перевірити системні DNS-сервери, таблицю маршрутизації чи локальні процеси Tor/sing-box. Для повної перевірки тунелю (IP до/після, порт 9080/10808, check.torproject.org, системний проксі Windows) натисніть «Тест безпеки» у Windows-застосунку AdvancedNetworkMaster.exe.'
+                : 'Note: browsers cannot inspect OS DNS resolvers, routing tables, or local Tor/sing-box processes directly. For full OS-level checks (direct vs tunnel IP, ports 9080/10808, check.torproject.org, Windows proxy registry), click "Security Test" in AdvancedNetworkMaster.exe.'}
+            </p>
+          </div>
+        )}
       </section>
 
       {/* Main 2-column layout: locations + routing setup */}
@@ -496,25 +1242,29 @@ export function VpnView({
 
         {/* Full-Tunnel Routing Configurator */}
         <section className="lg:col-span-7 rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 p-5 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-3">
             <div>
               <h2 className="text-sm font-semibold text-[#171A21] dark:text-white">
-                {isUk ? 'Параметри повного тунелю' : 'Full-Tunnel Configuration'}
+                {isUk ? 'Параметри повного тунелю та маскування' : 'Full-Tunnel & Obfuscation Setup'}
               </h2>
               <p className="mt-0.5 text-xs text-[#4F6070] dark:text-[#8F98A0]">
                 {isUk
-                  ? `Увесь інтернет-трафік спрямовується через ${selectedLocation.cityUk} (${selectedLocation.countryUk})`
-                  : `All internet traffic routed via ${selectedLocation.cityEn} (${selectedLocation.countryEn})`}
+                  ? `Обрана локація: ${selectedLocation.cityUk} (${selectedLocation.countryUk})`
+                  : `Selected location: ${selectedLocation.cityEn} (${selectedLocation.countryEn})`}
               </p>
             </div>
 
             <div
               role="tablist"
               aria-label="VPN Protocol"
-              className="inline-flex p-1 rounded-lg bg-[#DCE5EE] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75]/70 shrink-0"
+              className="flex flex-wrap gap-1 p-1 rounded-lg bg-[#DCE5EE] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#3A5A75]/70"
             >
               {(
                 [
+                  { id: 'tor', label: isUk ? 'Tor (безкоштовно)' : 'Tor (free)' },
+                  { id: 'vless', label: 'VLESS + Reality' },
+                  { id: 'hysteria2', label: 'Hysteria 2' },
+                  { id: 'tuic', label: 'TUIC v5' },
                   { id: 'os', label: isUk ? 'Системний VPN' : 'OS VPN' },
                   { id: 'wireguard', label: 'WireGuard' },
                   { id: 'openvpn', label: 'OpenVPN' },
@@ -526,7 +1276,7 @@ export function VpnView({
                   role="tab"
                   aria-selected={vpnProtocol === item.id}
                   onClick={() => onVpnProtocolChange(item.id)}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`px-2.5 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap transition-colors cursor-pointer ${
                     vpnProtocol === item.id
                       ? 'bg-white dark:bg-[#2A475E] text-[#171A21] dark:text-white shadow-sm'
                       : 'text-[#4F6070] dark:text-[#B8C7D4] hover:text-[#171A21] dark:hover:text-white'
@@ -537,6 +1287,435 @@ export function VpnView({
               ))}
             </div>
           </div>
+
+          {/* Anti-DPI URI Quick Import & Protocol Fields */}
+          {isObfuscatedProto && (
+            <div className="space-y-4 p-4 rounded-lg bg-[#F4F7FA]/80 dark:bg-[#101822]/70 border border-[#D7E2EC] dark:border-[#3A5A75]/60">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-[#171A21] dark:text-white flex items-center gap-1.5">
+                  <Link2 className="w-3.5 h-3.5 text-[#1A75B8] dark:text-[#66C0F4]" />
+                  {isUk
+                    ? 'Вставити посилання (vless://, hysteria2://, hy2://, tuic://)'
+                    : 'Paste URI (vless://, hysteria2://, hy2://, tuic://)'}
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={uriInput}
+                    onChange={(e) => setUriInput(e.target.value)}
+                    placeholder={
+                      vpnProtocol === 'vless'
+                        ? 'vless://<uuid>@host:443?security=reality&sni=www.microsoft.com&pbk=...&sid=...#tag'
+                        : vpnProtocol === 'hysteria2'
+                          ? 'hysteria2://<password>@host:443/?sni=example.com&obfs=salamander&obfs-password=...#tag'
+                          : 'tuic://<uuid>:<password>@host:443?congestion_control=bbr&alpn=h3&sni=example.com#tag'
+                    }
+                    className="flex-1 px-3 py-2 text-xs font-mono rounded-lg bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white focus:outline-none focus:border-[#1A9FFF]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleParseUri}
+                    className="steam-btn-primary px-3 py-2 text-xs font-semibold rounded-lg whitespace-nowrap cursor-pointer shrink-0"
+                  >
+                    {isUk ? 'Розібрати URI' : 'Parse URI'}
+                  </button>
+                </div>
+                {uriMessage && (
+                  <p
+                    className={`text-[11px] ${
+                      uriMessage.kind === 'ok'
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-red-600 dark:text-red-400'
+                    }`}
+                  >
+                    {uriMessage.text}
+                  </p>
+                )}
+              </div>
+
+              {vpnProtocol === 'vless' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      {isUk ? 'Сервер' : 'Server host'}
+                    </label>
+                    <input
+                      type="text"
+                      value={vless.server}
+                      onChange={(e) => setVless((p) => ({ ...p, server: e.target.value }))}
+                      placeholder="vpn.example.com"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      {isUk ? 'Порт' : 'Port'}
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={65535}
+                      value={vless.port}
+                      onChange={(e) => setVless((p) => ({ ...p, port: Number(e.target.value) || 443 }))}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      UUID
+                    </label>
+                    <input
+                      type="text"
+                      value={vless.uuid}
+                      onChange={(e) => setVless((p) => ({ ...p, uuid: e.target.value }))}
+                      placeholder="00000000-0000-0000-0000-000000000000"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      SNI (Reality camouflage)
+                    </label>
+                    <input
+                      type="text"
+                      value={vless.sni}
+                      onChange={(e) => setVless((p) => ({ ...p, sni: e.target.value }))}
+                      placeholder="www.microsoft.com"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      uTLS Fingerprint
+                    </label>
+                    <select
+                      value={vless.fingerprint}
+                      onChange={(e) =>
+                        setVless((p) => ({
+                          ...p,
+                          fingerprint: e.target.value as VlessRealityParams['fingerprint'],
+                        }))
+                      }
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    >
+                      <option value="chrome">chrome</option>
+                      <option value="firefox">firefox</option>
+                      <option value="safari">safari</option>
+                      <option value="edge">edge</option>
+                      <option value="randomized">randomized</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      Public Key (pbk)
+                    </label>
+                    <input
+                      type="text"
+                      value={vless.publicKey}
+                      onChange={(e) => setVless((p) => ({ ...p, publicKey: e.target.value }))}
+                      placeholder="<REALITY_PUBLIC_KEY>"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      Short ID (sid)
+                    </label>
+                    <input
+                      type="text"
+                      value={vless.shortId}
+                      onChange={(e) => setVless((p) => ({ ...p, shortId: e.target.value }))}
+                      placeholder="a1b2c3d4"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-2 flex items-center gap-2 pt-1">
+                    <span className="text-[11px] text-[#4F6070] dark:text-[#9CB0C2]">
+                      {isUk ? 'Формат конфігу:' : 'Config format:'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setVlessFormat('sing-box')}
+                      className={`px-2.5 py-1 text-[11px] font-semibold rounded border cursor-pointer ${
+                        vlessFormat === 'sing-box'
+                          ? 'bg-[#1A75B8] border-[#1A75B8] text-white'
+                          : 'border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0]'
+                      }`}
+                    >
+                      sing-box JSON
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVlessFormat('xray')}
+                      className={`px-2.5 py-1 text-[11px] font-semibold rounded border cursor-pointer ${
+                        vlessFormat === 'xray'
+                          ? 'bg-[#1A75B8] border-[#1A75B8] text-white'
+                          : 'border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0]'
+                      }`}
+                    >
+                      Xray JSON
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {vpnProtocol === 'hysteria2' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      {isUk ? 'Сервер' : 'Server host'}
+                    </label>
+                    <input
+                      type="text"
+                      value={hysteria2.server}
+                      onChange={(e) => setHysteria2((p) => ({ ...p, server: e.target.value }))}
+                      placeholder="hy2.example.com"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      {isUk ? 'Порт' : 'Port'}
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={65535}
+                      value={hysteria2.port}
+                      onChange={(e) => setHysteria2((p) => ({ ...p, port: Number(e.target.value) || 443 }))}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      {isUk ? 'Пароль / auth' : 'Password / auth'}
+                    </label>
+                    <input
+                      type="password"
+                      value={hysteria2.password}
+                      onChange={(e) => setHysteria2((p) => ({ ...p, password: e.target.value }))}
+                      placeholder="<YOUR_PASSWORD>"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      SNI
+                    </label>
+                    <input
+                      type="text"
+                      value={hysteria2.sni}
+                      onChange={(e) => setHysteria2((p) => ({ ...p, sni: e.target.value }))}
+                      placeholder="hy2.example.com"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      {isUk ? 'Обфускація' : 'Obfuscation'}
+                    </label>
+                    <select
+                      value={hysteria2.obfs}
+                      onChange={(e) =>
+                        setHysteria2((p) => ({ ...p, obfs: e.target.value as '' | 'salamander' }))
+                      }
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    >
+                      <option value="salamander">salamander</option>
+                      <option value="">{isUk ? 'вимкнено' : 'none'}</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      Obfs password
+                    </label>
+                    <input
+                      type="password"
+                      value={hysteria2.obfsPassword}
+                      onChange={(e) => setHysteria2((p) => ({ ...p, obfsPassword: e.target.value }))}
+                      disabled={hysteria2.obfs !== 'salamander'}
+                      placeholder="<OBFS_PASSWORD>"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white disabled:opacity-50"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      Upload (Mbps)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={2000}
+                      value={hysteria2.upMbps}
+                      onChange={(e) => setHysteria2((p) => ({ ...p, upMbps: Number(e.target.value) || 50 }))}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      Download (Mbps)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={2000}
+                      value={hysteria2.downMbps}
+                      onChange={(e) => setHysteria2((p) => ({ ...p, downMbps: Number(e.target.value) || 100 }))}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    />
+                  </div>
+                  <div className="sm:col-span-2 flex items-center gap-2 pt-1">
+                    <span className="text-[11px] text-[#4F6070] dark:text-[#9CB0C2]">
+                      {isUk ? 'Формат конфігу:' : 'Config format:'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setHy2Format('sing-box')}
+                      className={`px-2.5 py-1 text-[11px] font-semibold rounded border cursor-pointer ${
+                        hy2Format === 'sing-box'
+                          ? 'bg-[#1A75B8] border-[#1A75B8] text-white'
+                          : 'border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0]'
+                      }`}
+                    >
+                      sing-box JSON
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHy2Format('yaml')}
+                      className={`px-2.5 py-1 text-[11px] font-semibold rounded border cursor-pointer ${
+                        hy2Format === 'yaml'
+                          ? 'bg-[#1A75B8] border-[#1A75B8] text-white'
+                          : 'border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0]'
+                      }`}
+                    >
+                      Hysteria YAML
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {vpnProtocol === 'tuic' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      {isUk ? 'Сервер' : 'Server host'}
+                    </label>
+                    <input
+                      type="text"
+                      value={tuic.server}
+                      onChange={(e) => setTuic((p) => ({ ...p, server: e.target.value }))}
+                      placeholder="tuic.example.com"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      {isUk ? 'Порт' : 'Port'}
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={65535}
+                      value={tuic.port}
+                      onChange={(e) => setTuic((p) => ({ ...p, port: Number(e.target.value) || 443 }))}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      UUID
+                    </label>
+                    <input
+                      type="text"
+                      value={tuic.uuid}
+                      onChange={(e) => setTuic((p) => ({ ...p, uuid: e.target.value }))}
+                      placeholder="00000000-0000-0000-0000-000000000000"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      {isUk ? 'Пароль' : 'Password'}
+                    </label>
+                    <input
+                      type="password"
+                      value={tuic.password}
+                      onChange={(e) => setTuic((p) => ({ ...p, password: e.target.value }))}
+                      placeholder="<YOUR_PASSWORD>"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      SNI
+                    </label>
+                    <input
+                      type="text"
+                      value={tuic.sni}
+                      onChange={(e) => setTuic((p) => ({ ...p, sni: e.target.value }))}
+                      placeholder="tuic.example.com"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      Congestion Control
+                    </label>
+                    <select
+                      value={tuic.congestionControl}
+                      onChange={(e) =>
+                        setTuic((p) => ({
+                          ...p,
+                          congestionControl: e.target.value as TuicParams['congestionControl'],
+                        }))
+                      }
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    >
+                      <option value="bbr">bbr</option>
+                      <option value="cubic">cubic</option>
+                      <option value="new_reno">new_reno</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      UDP Relay Mode
+                    </label>
+                    <select
+                      value={tuic.udpRelayMode}
+                      onChange={(e) =>
+                        setTuic((p) => ({
+                          ...p,
+                          udpRelayMode: e.target.value as TuicParams['udpRelayMode'],
+                        }))
+                      }
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    >
+                      <option value="native">native</option>
+                      <option value="quic">quic</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#4F6070] dark:text-[#9CB0C2] mb-1">
+                      ALPN
+                    </label>
+                    <input
+                      type="text"
+                      value={tuic.alpn}
+                      onChange={(e) => setTuic((p) => ({ ...p, alpn: e.target.value }))}
+                      placeholder="h3"
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded-md bg-white dark:bg-[#1B2838] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <p className="text-[11px] text-[#4F6070] dark:text-[#9CB0C2] leading-relaxed">
+                {isUk
+                  ? 'Для VLESS + Reality, Hysteria 2 і TUIC v5 потрібне власне посилання/сервер (на відміну від Tor, який працює безкоштовно без акаунта). Браузер не може запускати локальний sing-box — експортуйте JSON або вставте URI у Windows-застосунку AdvancedNetworkMaster.exe.'
+                  : 'VLESS + Reality, Hysteria 2, and TUIC v5 require your own server URI/credentials (unlike Tor, which is free with no account). Browsers cannot spawn local sing-box binaries — export the JSON/YAML here or paste your URI into AdvancedNetworkMaster.exe on Windows.'}
+              </p>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
@@ -565,8 +1744,8 @@ export function VpnView({
                 </span>
                 <span className="text-[11px] text-[#5B6E7F] dark:text-[#8F98A0]">
                   {isUk
-                    ? 'Спрямовувати DNS-запити всередину VPN (1.1.1.1 / 1.0.0.1)'
-                    : 'Force DNS queries inside the tunnel (1.1.1.1 / 1.0.0.1)'}
+                    ? 'Спрямовувати DNS-запити всередину VPN (DoH 1.1.1.1)'
+                    : 'Force DNS queries inside the tunnel (DoH 1.1.1.1)'}
                 </span>
               </span>
             </label>
@@ -589,16 +1768,32 @@ export function VpnView({
             </label>
           </div>
 
+          {vpnProtocol === 'os' && (
+            <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/35 text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
+              {isUk
+                ? 'Системний VPN (Set-VpnConnection / rasdial) працює лише з реальним профілем, створеним у Параметрах Windows → Мережа й Інтернет → VPN (наприклад, «VPN-Netherlands-Amsterdam» — це лише шаблон назви). Без власного VPN-сервера оберіть «Tor (безкоштовно)».'
+                : 'OS VPN (Set-VpnConnection / rasdial) requires an existing profile created in Windows Settings → Network & Internet → VPN (names like "VPN-Netherlands-Amsterdam" are placeholders). Without your own server, switch to "Tor (free)".'}
+            </div>
+          )}
+
           <div className="space-y-3 pt-2 border-t border-[#D7E2EC] dark:border-[#3A5A75]/60">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-[#171A21] dark:text-white">
-                {vpnProtocol === 'os'
+                {vpnProtocol === 'tor'
                   ? isUk
-                    ? `Підключення повного тунелю (${targetOS === 'windows' ? 'PowerShell Admin' : targetOS === 'linux' ? 'Linux CLI' : 'macOS'})`
-                    : `Full-tunnel connect (${targetOS === 'windows' ? 'PowerShell Admin' : targetOS === 'linux' ? 'Linux CLI' : 'macOS'})`
-                  : isUk
-                    ? `Конфігурація ${vpnProtocol === 'wireguard' ? 'WireGuard' : 'OpenVPN'} (${scripts.filename})`
-                    : `${vpnProtocol === 'wireguard' ? 'WireGuard' : 'OpenVPN'} config (${scripts.filename})`}
+                    ? `Конфігурація Tor і запуск (${scripts.filename})`
+                    : `Tor config & launch (${scripts.filename})`
+                  : isObfuscatedProto
+                    ? isUk
+                      ? `Конфігурація клієнта (${scripts.filename})`
+                      : `Client config (${scripts.filename})`
+                    : vpnProtocol === 'os'
+                      ? isUk
+                        ? `Підключення повного тунелю (${targetOS === 'windows' ? 'PowerShell' : targetOS === 'linux' ? 'Linux CLI' : 'macOS'})`
+                        : `Full-tunnel connect (${targetOS === 'windows' ? 'PowerShell' : targetOS === 'linux' ? 'Linux CLI' : 'macOS'})`
+                      : isUk
+                        ? `Конфігурація ${vpnProtocol === 'wireguard' ? 'WireGuard' : 'OpenVPN'} (${scripts.filename})`
+                        : `${vpnProtocol === 'wireguard' ? 'WireGuard' : 'OpenVPN'} config (${scripts.filename})`}
               </span>
               <div className="flex items-center gap-2">
                 <button

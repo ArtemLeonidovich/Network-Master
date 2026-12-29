@@ -2057,12 +2057,13 @@ export function TopologyView({
       {/* VPN Traffic Redirection modal */}
       {vpnModalOpen && (() => {
         const safeVpnName = vpnProfileName.trim().replace(/["'`$&|;<>]/g, '') || 'MyVPN';
+        const psEscVpn = safeVpnName.replace(/'/g, "''");
         const winEnableCmd =
-          `Set-VpnConnection -Name "${safeVpnName}" -SplitTunneling $false -RememberCredential $false\n` +
-          `rasdial "${safeVpnName}"`;
+          `$v = Get-VpnConnection -Name '${psEscVpn}' -ErrorAction SilentlyContinue\n` +
+          `if ($v) {\n  Set-VpnConnection -Name '${psEscVpn}' -SplitTunneling $false -RememberCredential $false -Force\n  rasdial "${safeVpnName}"\n} else {\n  Write-Warning "Profile '${psEscVpn}' not found. Use Tor mode in the VPN tab or create it in Windows Settings."\n}`;
         const winDisableCmd =
-          `rasdial "${safeVpnName}" /disconnect\n` +
-          `Set-VpnConnection -Name "${safeVpnName}" -SplitTunneling $true`;
+          `$v = Get-VpnConnection -Name '${psEscVpn}' -ErrorAction SilentlyContinue\n` +
+          `if ($v) {\n  rasdial "${safeVpnName}" /disconnect\n  Set-VpnConnection -Name '${psEscVpn}' -SplitTunneling $true -Force\n}`;
         const linuxCmd =
           `nmcli connection modify "${safeVpnName}" ipv4.never-default no\n` +
           `nmcli connection up "${safeVpnName}"`;
@@ -2086,12 +2087,12 @@ export function TopologyView({
                   )}
                   <div>
                     <h3 className="text-sm font-semibold text-[#171A21] dark:text-white">
-                      {isUk ? 'Перенаправлення трафіку через VPN' : 'Route traffic via VPN'}
+                      {isUk ? 'Перенаправлення трафіку через VPN / Tor' : 'Route traffic via VPN / Tor'}
                     </h3>
                     <p className="mt-0.5 text-[11px] text-[#5B6E7F] dark:text-[#8F98A0]">
                       {isUk
-                        ? 'Повний тунель (SplitTunneling = false) направляє весь трафік ПК через VPN. У Windows-додатку NetworkMaster.exe підключення виконується напряму через rasdial / PowerShell.'
-                        : 'Full-tunnel mode (SplitTunneling = false) sends all PC traffic through VPN. The Windows desktop NetworkMaster.exe connects natively via rasdial / PowerShell.'}
+                        ? 'Без власного VPN-сервера використовуйте режим Tor у вкладці «VPN». У Windows-додатку AdvancedNetworkMaster.exe Tor підключається в один клік через системний проксі 127.0.0.1:9080.'
+                        : 'Without your own VPN server, use Tor mode in the VPN tab. AdvancedNetworkMaster.exe launches Tor in one click via the local system proxy (127.0.0.1:9080).'}
                     </p>
                   </div>
                 </div>
