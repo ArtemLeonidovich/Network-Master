@@ -1311,7 +1311,7 @@ __HOSTS_INIT__
         private Button btnProfSave, btnProfRename, btnProfDel;
 
         // View panels
-        private Panel pnlNetwork, pnlNetSettingsBody, pnlPrinters, pnlDevices, pnlRouter, pnlVpn, pnlSpeedTest, pnlScript, pnlTopology, pnlGuide, pnlSettings, pnlUpdates, pnlAboutOverview;
+        private Panel pnlNetwork, pnlNetSettingsBody, pnlPrinters, pnlDevices, pnlRouter, pnlVpn, pnlHotspot, pnlSpeedTest, pnlScript, pnlTopology, pnlGuide, pnlSettings, pnlUpdates, pnlAboutOverview;
         private Panel netTabBar, netTabHost, aboutTabBar, aboutTabHost;
         private Button btnNetTabSettings, btnNetTabTopology, btnAboutTabOverview, btnAboutTabGuide;
         private string activeNetworkTab = "settings";
@@ -1419,8 +1419,9 @@ __HOSTS_INIT__
 
         // App Settings (Windows integration) controls
         private CheckBox chkSetStartup, chkSetDesktop, chkSetCtxExe, chkSetCtxLnk, chkSetCtxOpenVpn;
-        private Label lblSetTitle1, lblSetDesc1, lblSetTitle2, lblSetDesc2, lblSetStatus;
-        private Button btnSetRefresh;
+        private Label lblSetTitle1, lblSetDesc1, lblSetTitle2, lblSetDesc2, lblSetResetTitle, lblSetResetDesc, lblSetStatus;
+        private Button btnSetRefresh, btnSetResetNetAll;
+        private bool netResetBusy = false;
         private bool settingsToggleBusy = false;
         private bool ctxOpenVpnTab = true;
         private string pendingAddVpnApp = "";
@@ -1495,6 +1496,47 @@ __HOSTS_INIT__
             new string[] { "jp-tyo", "JP", "Японія — Токіо", "Japan — Tokyo", "VPN-Japan-Tokyo", "<YOUR_VPN_SERVER>:51820" },
             new string[] { "ua-kyiv", "UA", "Україна — Київ", "Ukraine — Kyiv", "VPN-Ukraine-Kyiv", "<YOUR_VPN_SERVER>:51820" }
         };
+
+        // Wi-Fi Hotspot (VPN sharing + dedicated Hotspot-only gateway) state & controls
+        private string hsSsid = "ANM-VPN-Hotspot";
+        private string hsPass = "VpnShare2026!";
+        private string hsBand = "auto";
+        private int hsMaxClients = 8;
+        private string hsWifiAdapter = "Wi-Fi";
+        private bool hsRouteVpn = true;
+        private string hsVpnSource = "auto-vpn";
+        private string hsVpnAdapter = "";
+        private bool hsDedicatedGw = true;
+        private bool hsAutoGateway = true;
+        private bool hsManualGwExpanded = false;
+        private string hsGwIp = "192.168.137.1";
+        private string hsMask = "255.255.255.0";
+        private string hsDhcpStart = "192.168.137.10";
+        private string hsDhcpEnd = "192.168.137.100";
+        private string hsDns1 = "1.1.1.1";
+        private string hsDns2 = "9.9.9.9";
+        private bool hsKeepMainGw = true;
+        private bool hsIsolateProxy = true;
+        private int hsHttpPort = 9080;
+        private int hsSocksPort = 9050;
+        private bool hsAutoRollback = true;
+        private bool hsActive = false;
+        private bool hsBusy = false;
+        private int hsConnectedClients = 0;
+        private string hsActiveAdapterIp = "";
+        private string hsScriptTab = "start";
+        private bool suppressHsEvents = false;
+        private CardPanel cardHsGw, cardHsScr;
+        private Panel pnlHsManualGw;
+        private Label lblHsStatusTitle, lblHsStatusVal, lblHsRouteSummary, lblHsClientsVal, lblHsValidation, lblHsAutoSummary;
+        private Label lblHsCardApTitle, lblHsCardGwTitle, lblHsSsid, lblHsPass, lblHsBand, lblHsMaxClients, lblHsWifiAdapter;
+        private Label lblHsVpnSource, lblHsVpnAdapter, lblHsHttpPort, lblHsSocksPort;
+        private Label lblHsGwIp, lblHsMask, lblHsDhcpStart, lblHsDhcpEnd, lblHsDns1, lblHsDns2, lblHsGwNote, lblHsScriptTitle;
+        private TextBox txtHsSsid, txtHsPass, txtHsWifiAdapter, txtHsVpnAdapter, txtHsGwIp, txtHsMask, txtHsDhcpStart, txtHsDhcpEnd, txtHsDns1, txtHsDns2, txtHsScript;
+        private ComboBox cmbHsBand, cmbHsVpnSource;
+        private NumericUpDown numHsMaxClients, numHsHttpPort, numHsSocksPort;
+        private ToggleSwitch chkHsRouteVpn, chkHsAutoGw, chkHsDedicatedGw, chkHsKeepMainGw, chkHsIsolateProxy, chkHsAutoRollback;
+        private Button btnHsToggle, btnHsSyncVpn, btnHsRefresh, btnHsShowPass, btnHsGenPass, btnHsManualToggle, btnHsPreset192, btnHsPreset10, btnHsPreset172, btnHsScrStart, btnHsScrStop, btnHsScrCopy, btnHsScrSave;
 
         // Speed Test controls
         private SpeedGaugePanel speedGauge;
@@ -1582,6 +1624,7 @@ __HOSTS_INIT__
             };
             FormClosing += (s, e) =>
             {
+                RollbackHotspotOnExit();
                 StopTorAndRestoreProxy();
                 SaveSettings();
                 if (topoLiveTimer != null)
@@ -1602,6 +1645,7 @@ __HOSTS_INIT__
             BuildDevicesView();
             BuildRouterView();
             BuildVpnView();
+            BuildHotspotView();
             BuildSpeedTestView();
             BuildScriptView();
             BuildTopologyView();
@@ -1731,19 +1775,19 @@ __HOSTS_INIT__
             Label lblAuthorSide = new Label { Text = AppAuthor, Font = new Font("Segoe UI", 7.4f), Location = new Point(18, 58), AutoSize = true, Tag = "muted" };
             sidebar.Controls.AddRange(new Control[] { lblBrand, lblBrandSub, lblAuthorSide });
 
-            string[] keys = new string[] { "network", "printers", "devices", "router", "vpn", "speedtest", "script", "settings", "updates" };
-            int ny = 82;
+            string[] keys = new string[] { "network", "printers", "devices", "router", "vpn", "hotspot", "speedtest", "script", "settings", "updates" };
+            int ny = 80;
             foreach (string k in keys)
             {
                 string key = k;
                 Button nb = new Button
                 {
                     Location = new Point(12, ny),
-                    Size = new Size(228, 30),
+                    Size = new Size(228, 28),
                     FlatStyle = FlatStyle.Flat,
                     TextAlign = ContentAlignment.MiddleLeft,
                     Padding = new Padding(14, 0, 8, 0),
-                    Font = new Font("Segoe UI", 8.9f, FontStyle.Bold),
+                    Font = new Font("Segoe UI", 8.8f, FontStyle.Bold),
                     Cursor = Cursors.Hand
                 };
                 nb.FlatAppearance.BorderSize = 0;
@@ -1753,29 +1797,29 @@ __HOSTS_INIT__
                     {
                         using (SolidBrush br = new SolidBrush(Color.FromArgb(26, 159, 255)))
                         {
-                            e.Graphics.FillRectangle(br, 0, 5, 3, nb.Height - 10);
+                            e.Graphics.FillRectangle(br, 0, 4, 3, nb.Height - 8);
                         }
                     }
                 };
                 nb.Click += (s, e) => SwitchSection(key);
                 sidebar.Controls.Add(nb);
                 navButtons[key] = nb;
-                ny += 32;
+                ny += 30;
             }
 
             // Saved profiles area at bottom
-            lblProfilesTitle = new Label { Location = new Point(18, 378), AutoSize = true, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Tag = "muted" };
-            btnProfSave = new Button { Location = new Point(14, 400), Size = new Size(116, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f) };
+            lblProfilesTitle = new Label { Location = new Point(18, 388), AutoSize = true, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Tag = "muted" };
+            btnProfSave = new Button { Location = new Point(14, 410), Size = new Size(116, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f) };
             btnProfSave.Click += (s, e) => SaveCurrentProfile();
-            btnProfRename = new Button { Text = "✎", Location = new Point(134, 400), Size = new Size(50, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f) };
+            btnProfRename = new Button { Text = "✎", Location = new Point(134, 410), Size = new Size(50, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f) };
             btnProfRename.Click += (s, e) => RenameSelectedProfile();
-            btnProfDel = new Button { Text = "✕", Location = new Point(188, 400), Size = new Size(50, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.6f) };
+            btnProfDel = new Button { Text = "✕", Location = new Point(188, 410), Size = new Size(50, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.6f) };
             btnProfDel.Click += (s, e) => DeleteSelectedProfile();
 
             lstProfiles = new ListBox
             {
-                Location = new Point(14, 434),
-                Size = new Size(224, 150),
+                Location = new Point(14, 444),
+                Size = new Size(224, 140),
                 BorderStyle = BorderStyle.FixedSingle,
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left,
                 Font = new Font("Segoe UI", 8.6f)
@@ -2869,7 +2913,32 @@ __HOSTS_INIT__
             ctxCard.Controls.AddRange(new Control[] { lblSetTitle2, lblSetDesc2, chkSetCtxExe, chkSetCtxLnk, chkSetCtxOpenVpn });
             pnlSettings.Controls.Add(ctxCard);
 
-            CardPanel stCard = new CardPanel { Location = new Point(4, 394), Size = new Size(884, 72), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            CardPanel resetCard = new CardPanel { Location = new Point(4, 394), Size = new Size(884, 144), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblSetResetTitle = new Label { Text = "Відновлення мережі, VPN та Proxy Windows за замовчуванням", Location = new Point(20, 14), Size = new Size(760, 22), Font = new Font("Segoe UI", 10.0f, FontStyle.Bold), Tag = "title" };
+            lblSetResetDesc = new Label
+            {
+                Text = "Вирішує проблему, коли WhatsApp Desktop, Microsoft Store або інші програми не бачать мережу попри наявність інтернету: вимикає WinINET і WinHTTP проксі, видаляє правила Kill Switch / NAT / portproxy, повертає DHCP і DNS та скидає стек Winsock / TCP-IP.",
+                Location = new Point(20, 38),
+                Size = new Size(840, 44),
+                Font = new Font("Segoe UI", 8.3f),
+                Tag = "muted",
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+            };
+            btnSetResetNetAll = new Button
+            {
+                Text = "Відновити мережу, VPN та Proxy Windows за замовчуванням",
+                Location = new Point(20, 92),
+                Size = new Size(430, 36),
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 8.8f, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            btnSetResetNetAll.FlatAppearance.BorderSize = 1;
+            btnSetResetNetAll.Click += async (s, e) => await ResetAllWindowsNetworkVpnProxyAsync();
+            resetCard.Controls.AddRange(new Control[] { lblSetResetTitle, lblSetResetDesc, btnSetResetNetAll });
+            pnlSettings.Controls.Add(resetCard);
+
+            CardPanel stCard = new CardPanel { Location = new Point(4, 550), Size = new Size(884, 72), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             lblSetStatus = new Label { Text = "Стан системних інтеграцій синхронізовано з Windows.", Location = new Point(20, 26), Size = new Size(620, 22), Font = new Font("Segoe UI", 8.8f), Tag = "accent", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             btnSetRefresh = MakeMiniBtn("Перевірити стан", 698, 20, 166);
             btnSetRefresh.Height = 32;
@@ -2887,10 +2956,144 @@ __HOSTS_INIT__
                 int w = Math.Max(720, pnlSettings.ClientSize.Width - 28);
                 startCard.Width = w;
                 ctxCard.Width = w;
+                resetCard.Width = w;
                 stCard.Width = w;
             };
 
             RefreshSystemIntegrationToggles();
+        }
+
+        private string BuildWindowsFullNetworkResetPsScript()
+        {
+            string bt = ((char)96).ToString();
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine("$ErrorActionPreference = 'SilentlyContinue'");
+            sb.AppendLine("Get-Process -Name 'tor','sing-box' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue");
+            sb.AppendLine("rasdial /disconnect | Out-Null");
+            sb.AppendLine("Get-VpnConnection -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'VPN-*' -or $_.Name -like 'ANM-*' } | ForEach-Object { Remove-VpnConnection -Name $_.Name -Force -PassThru:$false -ErrorAction SilentlyContinue }");
+            sb.AppendLine("$inetKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'");
+            sb.AppendLine("Set-ItemProperty -Path $inetKey -Name 'ProxyEnable' -Value 0 -Type DWord -Force");
+            sb.AppendLine("Remove-ItemProperty -Path $inetKey -Name 'ProxyServer' -ErrorAction SilentlyContinue");
+            sb.AppendLine("Remove-ItemProperty -Path $inetKey -Name 'ProxyOverride' -ErrorAction SilentlyContinue");
+            sb.AppendLine("Remove-ItemProperty -Path $inetKey -Name 'AutoConfigURL' -ErrorAction SilentlyContinue");
+            sb.AppendLine("Set-ItemProperty -Path $inetKey -Name 'AutoDetect' -Value 1 -Type DWord -Force");
+            sb.AppendLine("try {");
+            sb.AppendLine("  Add-Type -Namespace AnmWinInet -Name Native -MemberDefinition '[DllImport(\"wininet.dll\", SetLastError=true)] public static extern bool InternetSetOption(IntPtr hInternet, int dwOption, IntPtr lpBuffer, int dwBufferLength);'");
+            sb.AppendLine("  [AnmWinInet.Native]::InternetSetOption([IntPtr]::Zero, 39, [IntPtr]::Zero, 0) | Out-Null");
+            sb.AppendLine("  [AnmWinInet.Native]::InternetSetOption([IntPtr]::Zero, 37, [IntPtr]::Zero, 0) | Out-Null");
+            sb.AppendLine("} catch {}");
+            sb.AppendLine("netsh winhttp reset proxy | Out-Null");
+            sb.AppendLine("netsh winhttp reset tracing | Out-Null");
+            sb.AppendLine("Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'ANM-*' -or $_.DisplayName -like 'NetworkMaster*' } | Remove-NetFirewallRule -ErrorAction SilentlyContinue");
+            sb.AppendLine("netsh advfirewall set allprofiles firewallpolicy blockinbound,allowoutbound | Out-Null");
+            sb.AppendLine("try {");
+            sb.AppendLine("  Add-Type -AssemblyName System.Runtime.WindowsRuntime");
+            sb.AppendLine("  $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation" + bt + "1' })[0]");
+            sb.AppendLine("  $p = [Windows.Networking.Connectivity.NetworkInformation,Windows.Networking.Connectivity,ContentType=WindowsRuntime]::GetInternetConnectionProfile()");
+            sb.AppendLine("  if ($p) {");
+            sb.AppendLine("    $m = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::CreateFromConnectionProfile($p)");
+            sb.AppendLine("    if ($m.TetheringOperationalState -eq 'On') { $t = $asTaskGeneric.MakeGenericMethod([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]).Invoke($null, @($m.StopTetheringAsync())); $t.Wait() | Out-Null }");
+            sb.AppendLine("  }");
+            sb.AppendLine("} catch {}");
+            sb.AppendLine("Remove-NetNat -Name 'ANM-Hotspot-VPN-NAT' -Confirm:$false -ErrorAction SilentlyContinue");
+            sb.AppendLine("netsh interface portproxy reset | Out-Null");
+            sb.AppendLine("try {");
+            sb.AppendLine("  $ns = New-Object -ComObject HNetCfg.HNetShare");
+            sb.AppendLine("  foreach ($c in $ns.EnumEveryConnection) { $cfg = $ns.INetSharingConfigurationForINetConnection.Invoke($c); if ($cfg.SharingEnabled) { $cfg.DisableSharing() } }");
+            sb.AppendLine("} catch {}");
+            sb.AppendLine("$icsKey = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\icssvc\\Settings'");
+            sb.AppendLine("if (Test-Path $icsKey) { Remove-ItemProperty -Path $icsKey -Name 'ScopeAddress','ScopeAddressBackup','StandaloneDhcpAddress' -ErrorAction SilentlyContinue }");
+            sb.AppendLine("Restart-Service -Name icssvc -Force -ErrorAction SilentlyContinue");
+            sb.AppendLine("Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' } | ForEach-Object {");
+            sb.AppendLine("  Set-NetIPInterface -InterfaceIndex $_.ifIndex -Dhcp Enabled -ErrorAction SilentlyContinue");
+            sb.AppendLine("  Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses -ErrorAction SilentlyContinue");
+            sb.AppendLine("}");
+            sb.AppendLine("ipconfig /flushdns | Out-Null");
+            sb.AppendLine("ipconfig /registerdns | Out-Null");
+            sb.AppendLine("arp -d * 2>$null | Out-Null");
+            sb.AppendLine("netsh winsock reset | Out-Null");
+            sb.AppendLine("netsh int ip reset | Out-Null");
+            sb.AppendLine("netsh int ipv6 reset | Out-Null");
+            sb.AppendLine("Restart-Service -Name Dnscache -Force -ErrorAction SilentlyContinue");
+            sb.AppendLine("Restart-Service -Name NlaSvc -Force -ErrorAction SilentlyContinue");
+            sb.AppendLine("Write-Output 'RESET_ALL_OK'");
+            return sb.ToString();
+        }
+
+        private async Task ResetAllWindowsNetworkVpnProxyAsync()
+        {
+            if (netResetBusy) return;
+            DialogResult confirm = MessageBox.Show(
+                isEn
+                    ? "Restore ALL Windows Network, VPN, and Proxy settings to factory defaults?\n\nThis will:\n• Stop active Tor / sing-box / VPN / Wi-Fi Hotspot tunnels\n• Disable WinINET & WinHTTP proxies (fixes WhatsApp Desktop & Store)\n• Remove Kill Switch / NAT / portproxy / ICS rules\n• Reset physical adapters to automatic DHCP & DNS\n• Flush DNS & reset Winsock / TCP-IP stack"
+                    : "Відновити ВСІ мережеві, VPN та Proxy налаштування Windows за замовчуванням?\n\nБуде виконано:\n• Зупинка Tor / sing-box / VPN / точки Wi-Fi\n• Скидання системного проксі WinINET та WinHTTP (виправляє WhatsApp Desktop і Microsoft Store)\n• Видалення правил Kill Switch / NAT / portproxy / ICS\n• Повернення фізичних адаптерів до автоматичного DHCP та DNS\n• Очищення DNS і скидання стеку Winsock / TCP-IP",
+                AppName,
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning);
+            if (confirm != DialogResult.Yes) return;
+
+            netResetBusy = true;
+            if (btnSetResetNetAll != null)
+            {
+                btnSetResetNetAll.Enabled = false;
+                btnSetResetNetAll.Text = isEn ? "Restoring Windows network defaults..." : "Відновлення мережевих налаштувань...";
+            }
+            SetSettingsStatus(isEn ? "Resetting Windows Network, VPN & Proxy settings..." : "Виконується повне відновлення мережі, VPN та Proxy Windows...");
+            try
+            {
+                // 1) Immediate in-process cleanup (current user WinINET proxy + local tunnels)
+                StopTorAndRestoreProxy();
+                RollbackCreatedVpnProfiles();
+                hsActive = false;
+                hsConnectedClients = 0;
+                hsActiveAdapterIp = "";
+                try
+                {
+                    using (RegistryKey rk = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings", true))
+                    {
+                        if (rk != null)
+                        {
+                            rk.SetValue("ProxyEnable", 0, RegistryValueKind.DWord);
+                            try { rk.DeleteValue("ProxyServer", false); } catch { }
+                            try { rk.DeleteValue("ProxyOverride", false); } catch { }
+                            try { rk.DeleteValue("AutoConfigURL", false); } catch { }
+                            rk.SetValue("AutoDetect", 1, RegistryValueKind.DWord);
+                        }
+                    }
+                }
+                catch { }
+
+                // 2) Full elevated Windows system recovery (WinHTTP, Firewall, NAT, ICS, DHCP, DNS, Winsock, TCP/IP)
+                string ps = BuildWindowsFullNetworkResetPsScript();
+                int ec = 0;
+                string outTxt = await Task.Run(() => RunPowerShellPossiblyElevated(ps, 45000, out ec));
+                bool ok = ec == 0 || outTxt.IndexOf("RESET_ALL_OK", StringComparison.OrdinalIgnoreCase) >= 0;
+                AppendLog(isEn ? "Full Windows Network/VPN/Proxy reset completed (code " + ec + ")." : "Повне відновлення мережі, VPN та Proxy Windows завершено (код " + ec + ").");
+                SetSettingsStatus(ok
+                    ? (isEn ? "Windows Network, VPN & Proxy settings restored to defaults." : "Усі мережеві, VPN та Proxy налаштування Windows відновлено за замовчуванням.")
+                    : (isEn ? "Partial reset completed (run as Administrator for Winsock/Firewall)." : "Частково відновлено (підтвердьте права Адміністратора для Winsock/Firewall)."));
+                UpdatePrivacyAndVpnButtons();
+                UpdateHotspotButtonsAndTabs();
+                UpdateHotspotStatusLabels();
+
+                MessageBox.Show(
+                    ok
+                        ? (isEn
+                            ? "All Windows Network, VPN, and Proxy settings have been restored to defaults!\n\nClose and reopen WhatsApp Desktop now. If WhatsApp still waits for Winsock completion, restart Windows once."
+                            : "Усі мережеві, VPN та Proxy налаштування Windows успішно відновлено за замовчуванням!\n\nПовністю закрийте та знову відкрийте WhatsApp Desktop. Якщо потрібно завершити скидання Winsock, перезавантажте ПК один раз.")
+                        : (isEn
+                            ? "Reset finished with warnings (Administrator elevation may have been canceled):\n\n" + outTxt
+                            : "Скидання виконано з попередженнями (можливо, скасовано запит Адміністратора):\n\n" + outTxt),
+                    AppName,
+                    MessageBoxButtons.OK,
+                    ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                netResetBusy = false;
+                if (btnSetResetNetAll != null) btnSetResetNetAll.Enabled = true;
+                ApplySettingsLanguage();
+            }
         }
 
         private void ApplySettingsLanguage()
@@ -2908,6 +3111,11 @@ __HOSTS_INIT__
             if (chkSetCtxExe != null) chkSetCtxExe.Text = isEn ? "Add 'Add app to launch via VPN' to .exe context menu" : "Додати опцію «Додати програму для запуску через VPN» для .exe файлів";
             if (chkSetCtxLnk != null) chkSetCtxLnk.Text = isEn ? "Add 'Add app to launch via VPN' to .lnk shortcut context menu" : "Додати опцію «Додати програму для запуску через VPN» для ярликів (.lnk)";
             if (chkSetCtxOpenVpn != null) chkSetCtxOpenVpn.Text = isEn ? "Open 'Apps via VPN' tab automatically after adding from context menu" : "Автоматично відкривати вкладку «Програми через VPN» після додавання з меню";
+            if (lblSetResetTitle != null) lblSetResetTitle.Text = isEn ? "Restore Windows Network, VPN & Proxy Settings to Defaults" : "Відновлення мережі, VPN та Proxy Windows за замовчуванням";
+            if (lblSetResetDesc != null) lblSetResetDesc.Text = isEn
+                ? "Fixes WhatsApp Desktop, Microsoft Store, and other apps failing to see the network despite active internet: clears WinINET & WinHTTP proxies, removes Kill Switch/NAT/portproxy rules, restores DHCP/DNS, and resets Winsock/TCP-IP."
+                : "Вирішує проблему, коли WhatsApp Desktop, Microsoft Store або інші програми не бачать мережу попри наявність інтернету: вимикає WinINET і WinHTTP проксі, видаляє правила Kill Switch / NAT / portproxy, повертає DHCP і DNS та скидає стек Winsock / TCP-IP.";
+            if (btnSetResetNetAll != null && !netResetBusy) btnSetResetNetAll.Text = isEn ? "Restore Windows Network, VPN & Proxy to Defaults" : "Відновити мережу, VPN та Proxy Windows за замовчуванням";
             if (btnSetRefresh != null) btnSetRefresh.Text = isEn ? "Refresh status" : "Перевірити стан";
         }
 
@@ -3447,6 +3655,7 @@ __HOSTS_INIT__
             pnlDevices.Visible = key == "devices";
             pnlRouter.Visible = key == "router";
             if (pnlVpn != null) pnlVpn.Visible = key == "vpn";
+            if (pnlHotspot != null) pnlHotspot.Visible = key == "hotspot";
             if (pnlSpeedTest != null) pnlSpeedTest.Visible = key == "speedtest";
             pnlScript.Visible = key == "script";
             if (pnlSettings != null) pnlSettings.Visible = key == "settings";
@@ -3458,6 +3667,7 @@ __HOSTS_INIT__
             if (key == "network") SwitchNetworkTab(activeNetworkTab);
             if (key == "updates") SwitchAboutTab(activeAboutTab);
             if (key == "vpn") SwitchVpnTab(activeVpnTab);
+            if (key == "hotspot") { if (hsAutoGateway) ApplyAutoHotspotGateway(); LayoutHotspotGatewayCard(); RefreshHotspotValidation(); RefreshHotspotScript(); UpdateHotspotButtonsAndTabs(); UpdateHotspotStatusLabels(); }
             if (key == "settings") RefreshSystemIntegrationToggles();
             RefreshHeaderMeta();
             if (key == "script") RefreshScript();
@@ -3489,6 +3699,7 @@ __HOSTS_INIT__
             if (pnlVpn != null) pnlVpn.BackColor = cCanvas;
             if (pnlVpnMainBody != null) pnlVpnMainBody.BackColor = cCanvas;
             if (pnlVpnAppsBody != null) pnlVpnAppsBody.BackColor = cCanvas;
+            if (pnlHotspot != null) pnlHotspot.BackColor = cCanvas;
             if (pnlSpeedTest != null) pnlSpeedTest.BackColor = cCanvas;
             if (pnlSettings != null) pnlSettings.BackColor = cCanvas;
             foreach (Panel sp in vSplitters) if (sp != null) sp.Invalidate();
@@ -3571,9 +3782,21 @@ __HOSTS_INIT__
             txtNetLog.BackColor = cInput; txtNetLog.ForeColor = cText;
             if (txtVpnScript != null) { txtVpnScript.BackColor = Color.FromArgb(16, 24, 34); txtVpnScript.ForeColor = Color.FromArgb(209, 224, 238); }
             if (txtVpnAppScript != null) { txtVpnAppScript.BackColor = Color.FromArgb(16, 24, 34); txtVpnAppScript.ForeColor = Color.FromArgb(209, 224, 238); }
+            if (txtHsScript != null) { txtHsScript.BackColor = Color.FromArgb(16, 24, 34); txtHsScript.ForeColor = Color.FromArgb(209, 224, 238); }
             if (numVpnAppHttpPort != null) { numVpnAppHttpPort.BackColor = cInput; numVpnAppHttpPort.ForeColor = cText; }
             if (numVpnAppSocksPort != null) { numVpnAppSocksPort.BackColor = cInput; numVpnAppSocksPort.ForeColor = cText; }
+            if (numHsMaxClients != null) { numHsMaxClients.BackColor = cInput; numHsMaxClients.ForeColor = cText; }
+            if (numHsHttpPort != null) { numHsHttpPort.BackColor = cInput; numHsHttpPort.ForeColor = cText; }
+            if (numHsSocksPort != null) { numHsSocksPort.BackColor = cInput; numHsSocksPort.ForeColor = cText; }
+            if (pnlHsManualGw != null) pnlHsManualGw.BackColor = cCard;
+            if (btnSetResetNetAll != null)
+            {
+                btnSetResetNetAll.BackColor = Color.FromArgb(217, 119, 6);
+                btnSetResetNetAll.ForeColor = Color.White;
+                btnSetResetNetAll.FlatAppearance.BorderColor = Color.FromArgb(245, 158, 11);
+            }
             UpdateVpnAppsScriptTabStyles();
+            UpdateHotspotButtonsAndTabs();
             if (speedGauge != null) { speedGauge.DarkMode = darkMode; speedGauge.Invalidate(); }
             if (gridSpeedHistory != null)
             {
@@ -3738,11 +3961,13 @@ __HOSTS_INIT__
             navButtons["devices"].Text = isEn ? "Devices & Shares" : "Пристрої та папки";
             navButtons["router"].Text = isEn ? "Router" : "Роутер";
             navButtons["vpn"].Text = "VPN";
+            if (navButtons.ContainsKey("hotspot")) navButtons["hotspot"].Text = isEn ? "Wi-Fi Hotspot" : "Точка Wi-Fi";
             navButtons["speedtest"].Text = isEn ? "Speed Test" : "Тест швидкості";
             navButtons["script"].Text = isEn ? "Generated Script" : "Готовий скрипт";
             if (navButtons.ContainsKey("settings")) navButtons["settings"].Text = isEn ? "Settings" : "Налаштування";
             navButtons["updates"].Text = isEn ? "About" : "Про програму";
             ApplySettingsLanguage();
+            ApplyHotspotLanguage();
             if (btnNetTabSettings != null) btnNetTabSettings.Text = isEn ? "Network Settings" : "Параметри мережі";
             if (btnNetTabTopology != null) btnNetTabTopology.Text = isEn ? "Topology & Subnet" : "Топологія і підмережа";
             if (btnAboutTabOverview != null) btnAboutTabOverview.Text = isEn ? "Overview & Updates" : "Огляд та оновлення";
@@ -3859,8 +4084,8 @@ __HOSTS_INIT__
             if (lblTopoZoomHint != null) lblTopoZoomHint.Text = zoomHintTxt;
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Fixed fatal Tor VPN and per-app tunnel startup error ('Invalid escape sequence in quoted string' caused by unescaped Windows backslashes in torrc), fixed Tor auto-exit retry loop cancellation bug, upgraded VLESS+Reality / Hysteria 2 / TUIC v5 to sing-box 1.14 schema with rate-limit-free downloads and Expand-Archive fallback, and removed non-working template-only WireGuard/OpenVPN modes.\r\nv1.1.9 — Live TCP reachability verification for all public VPNGate servers (SSTP TCP/443 + L2TP), fixed '+ Add app' button visibility, modern toggle switches everywhere, and new Settings section (startup, Desktop shortcut, Explorer context menu).\r\nv1.1.8 — Unified single VPN toggle button ('Turn on VPN' / 'Turn off VPN'), full web/desktop parity for 'Apps via VPN', improved Maximum Security score & security hardening."
-                : "v" + AppVersion + " — Виправлено критичну помилку запуску VPN (Tor) та окремих програм через тунель («Invalid escape sequence in quoted string» через неекрановані шляхи Windows у torrc), виправлено авто-повтор Tor на найшвидший вузол, оновлено VLESS+Reality / Hysteria 2 / TUIC v5 до схеми sing-box 1.14 із надійним завантаженням і розпакуванням, та прибрано неробочі шаблонні режими WireGuard і OpenVPN.\r\nv1.1.9 — Жива TCP-перевірка публічних серверів VPNGate (SSTP/443 + L2TP), виправлено кнопку «+ Додати програму», сучасні перемикачі та новий розділ «Налаштування» (автозапуск, ярлик, контекстне меню).\r\nv1.1.8 — Єдина кнопка «Ввімкнути VPN» / «Вимкнути VPN», повна відповідність вкладки «Програми через VPN» та виправлення оцінки «Максимального захисту».";
+                ? "v" + AppVersion + " — Added 'Restore Windows Network, VPN & Proxy to Defaults' in Settings (resets WinINET & WinHTTP proxies, Kill Switch/NAT/portproxy/ICS rules, DHCP/DNS, and Winsock/TCP-IP — fixes WhatsApp Desktop & Microsoft Store network issues), and made Wi-Fi Hotspot gateway setup automatic by default with manual gateway inputs tucked into a collapsible dropdown.\r\nv1.1.11 — Added 'Wi-Fi Hotspot' menu section with VPN-routed Wi-Fi sharing and a dedicated isolated gateway exclusively for Wi-Fi Hotspot clients.\r\nv1.1.10 — Fixed Tor torrc Windows path escaping and upgraded VLESS+Reality / Hysteria 2 / TUIC v5 to sing-box 1.14 schema."
+                : "v" + AppVersion + " — У розділ «Налаштування» додано кнопку «Відновити мережу, VPN та Proxy Windows за замовчуванням» (скидає проксі WinINET і WinHTTP, правила Kill Switch/NAT/portproxy/ICS, повертає DHCP/DNS та Winsock/TCP-IP — вирішує проблему відсутності мережі у WhatsApp Desktop і Microsoft Store), а в «Точці Wi-Fi» шлюз роздачі тепер налаштовується автоматично з прихованим випадаючим меню для ручного введення.\r\nv1.1.11 — Додано новий розділ меню «Точка Wi-Fi» для роздачі Wi-Fi вже з VPN та окремим шлюзом виключно для роздачі Wi-Fi.\r\nv1.1.10 — Виправлено запуск VPN (Tor) та окремих програм через тунель, оновлено VLESS+Reality / Hysteria 2 / TUIC v5 до схеми sing-box 1.14.";
 
             ApplyVpnAndSpeedLanguage();
             ApplyTooltips();
@@ -3876,6 +4101,7 @@ __HOSTS_INIT__
             appTip.SetToolTip(navButtons["devices"], isEn ? "Scan LAN devices and browse shared SMB folders" : "Сканування локальної мережі та огляд спільних SMB-папок");
             appTip.SetToolTip(navButtons["router"], isEn ? "Configure router Wi-Fi, LAN/DHCP, and security" : "Налаштування Wi-Fi, LAN/DHCP і безпеки роутера");
             appTip.SetToolTip(navButtons["vpn"], isEn ? "Route all traffic via VPN, pick location, and hide IP" : "Перенаправлення всього трафіку через VPN, вибір локації та маскування IP");
+            if (navButtons.ContainsKey("hotspot")) appTip.SetToolTip(navButtons["hotspot"], isEn ? "Share VPN-routed Wi-Fi with a dedicated gateway exclusively for hotspot clients" : "Роздача Wi-Fi із VPN-трафіком та окремим шлюзом тільки для точки доступу");
             appTip.SetToolTip(navButtons["speedtest"], isEn ? "Graphical speed test with current IP display" : "Графічний тест швидкості інтернету та показ вашого IP");
             appTip.SetToolTip(navButtons["script"], isEn ? "Generate setup or DHCP rollback script" : "Генерація скрипту налаштування або відкату до DHCP");
             if (navButtons.ContainsKey("settings")) appTip.SetToolTip(navButtons["settings"], isEn ? "Windows startup, Desktop shortcut, and file-manager context menu" : "Автозапуск Windows, ярлик на робочому столі та контекстне меню для VPN");
@@ -3971,12 +4197,14 @@ __HOSTS_INIT__
             else if (activeSection == "devices") sub = isEn ? "Scan all connected LAN devices and browse accessible shared folders and files natively" : "Виявлення всіх пристроїв локальної мережі та живий огляд доступних SMB-папок і файлів";
             else if (activeSection == "router") sub = isEn ? "Configure Wi-Fi, LAN/DHCP, and security options after entering router credentials" : "Керування Wi-Fi, LAN/DHCP і безпекою роутера після введення логіну та паролю";
             else if (activeSection == "vpn") sub = isEn ? "Route all traffic through a full-tunnel VPN, pick a location, and mask your IP" : "Перенаправлення всього трафіку через VPN, вибір локації та приховування IP-адреси";
+            else if (activeSection == "hotspot") sub = isEn ? "Share Wi-Fi routed through VPN with an isolated gateway dedicated exclusively to hotspot clients" : "Роздача Wi-Fi із маршрутизацією через VPN та виділеним шлюзом тільки для точки доступу";
             else if (activeSection == "speedtest") sub = isEn ? "Measure live Ping, Jitter, Download, and Upload speeds alongside your current IP" : "Вимірювання Ping, Jitter, Download і Upload із графіком та показом вашого IP";
             else if (activeSection == "script") sub = isEn ? "Copy, save, or execute the automation script directly" : "Скопіюйте, збережіть або запустіть згенерований скрипт";
             else if (activeSection == "settings") sub = isEn ? "Windows startup launch, Desktop shortcut, and file-manager context menu for VPN" : "Автозапуск Windows, ярлик на робочому столі та контекстне меню файлових менеджерів для VPN";
             else if (activeSection == "updates" || activeSection == "guide") sub = isEn ? "Feature overview, execution guide, updates, and changelog" : "Короткий опис функціоналу, інструкція із запуску, оновлення та історія змін";
 
             if (activeSection == "vpn") title = isEn ? "VPN & Traffic Routing" : "VPN та захист трафіку";
+            else if (activeSection == "hotspot") title = isEn ? "VPN Wi-Fi Hotspot" : "Точка Wi-Fi доступу з VPN";
             else if (activeSection == "speedtest") title = isEn ? "Internet Speed Test" : "Тест швидкості інтернету";
             else if (activeSection == "settings") title = isEn ? "App Settings" : "Налаштування програми";
 
@@ -5129,6 +5357,27 @@ __HOSTS_INIT__
                     else if (k == "ctxOpenVpnTab") ctxOpenVpnTab = v != "0";
                     else if (k == "splitHttpPort") splitHttpPort = ParseIntSafe(v, 9080, 1, 65535);
                     else if (k == "splitSocksPort") splitSocksPort = ParseIntSafe(v, 9050, 1, 65535);
+                    else if (k == "hsSsid") { string sv = B64Dec(v); if (!string.IsNullOrEmpty(sv)) hsSsid = sv; }
+                    else if (k == "hsPass") { string sv = B64Dec(v); if (!string.IsNullOrEmpty(sv)) hsPass = sv; }
+                    else if (k == "hsBand") { if (v == "auto" || v == "2.4ghz" || v == "5ghz") hsBand = v; }
+                    else if (k == "hsMaxClients") hsMaxClients = ParseIntSafe(v, 8, 1, 8);
+                    else if (k == "hsWifiAdapter") { string sv = B64Dec(v); if (!string.IsNullOrEmpty(sv)) hsWifiAdapter = sv; }
+                    else if (k == "hsRouteVpn") hsRouteVpn = v != "0";
+                    else if (k == "hsVpnSource") { if (v == "auto-vpn" || v == "custom-adapter" || v == "tor" || v == "singbox") hsVpnSource = v; }
+                    else if (k == "hsVpnAdapter") hsVpnAdapter = B64Dec(v);
+                    else if (k == "hsDedicatedGw") hsDedicatedGw = v != "0";
+                    else if (k == "hsAutoGateway") hsAutoGateway = v != "0";
+                    else if (k == "hsGwIp") { string sv = B64Dec(v); if (!string.IsNullOrEmpty(sv)) hsGwIp = sv; }
+                    else if (k == "hsMask") { string sv = B64Dec(v); if (!string.IsNullOrEmpty(sv)) hsMask = sv; }
+                    else if (k == "hsDhcpStart") { string sv = B64Dec(v); if (!string.IsNullOrEmpty(sv)) hsDhcpStart = sv; }
+                    else if (k == "hsDhcpEnd") { string sv = B64Dec(v); if (!string.IsNullOrEmpty(sv)) hsDhcpEnd = sv; }
+                    else if (k == "hsDns1") { string sv = B64Dec(v); if (!string.IsNullOrEmpty(sv)) hsDns1 = sv; }
+                    else if (k == "hsDns2") hsDns2 = B64Dec(v);
+                    else if (k == "hsKeepMainGw") hsKeepMainGw = v != "0";
+                    else if (k == "hsIsolateProxy") hsIsolateProxy = v != "0";
+                    else if (k == "hsHttpPort") hsHttpPort = ParseIntSafe(v, 9080, 1, 65535);
+                    else if (k == "hsSocksPort") hsSocksPort = ParseIntSafe(v, 9050, 1, 65535);
+                    else if (k == "hsAutoRollback") hsAutoRollback = v != "0";
                     else if (k == "splitApp")
                     {
                         string[] sa = v.Split('|');
@@ -5249,6 +5498,7 @@ __HOSTS_INIT__
                 }
                 if (numVpnAppHttpPort != null) numVpnAppHttpPort.Value = Math.Max(1, Math.Min(65535, splitHttpPort));
                 if (numVpnAppSocksPort != null) numVpnAppSocksPort.Value = Math.Max(1, Math.Min(65535, splitSocksPort));
+                ApplyHotspotSettingsToControls();
                 RefreshSpeedHistoryGrid();
 
                 int nPct = Math.Max(50, Math.Min(200, (int)Math.Round(netMapZoom * 100)));
@@ -5340,6 +5590,27 @@ __HOSTS_INIT__
                 lines.Add("activeVpnTab=" + (activeVpnTab ?? "connection"));
                 lines.Add("splitHttpPort=" + splitHttpPort);
                 lines.Add("splitSocksPort=" + splitSocksPort);
+                lines.Add("hsSsid=" + B64Enc(hsSsid ?? "ANM-VPN-Hotspot"));
+                lines.Add("hsPass=" + B64Enc(hsPass ?? "VpnShare2026!"));
+                lines.Add("hsBand=" + (hsBand ?? "auto"));
+                lines.Add("hsMaxClients=" + hsMaxClients);
+                lines.Add("hsWifiAdapter=" + B64Enc(hsWifiAdapter ?? "Wi-Fi"));
+                lines.Add("hsRouteVpn=" + (hsRouteVpn ? "1" : "0"));
+                lines.Add("hsVpnSource=" + (hsVpnSource ?? "auto-vpn"));
+                lines.Add("hsVpnAdapter=" + B64Enc(hsVpnAdapter ?? ""));
+                lines.Add("hsDedicatedGw=" + (hsDedicatedGw ? "1" : "0"));
+                lines.Add("hsAutoGateway=" + (hsAutoGateway ? "1" : "0"));
+                lines.Add("hsGwIp=" + B64Enc(hsGwIp ?? "192.168.137.1"));
+                lines.Add("hsMask=" + B64Enc(hsMask ?? "255.255.255.0"));
+                lines.Add("hsDhcpStart=" + B64Enc(hsDhcpStart ?? "192.168.137.20"));
+                lines.Add("hsDhcpEnd=" + B64Enc(hsDhcpEnd ?? "192.168.137.200"));
+                lines.Add("hsDns1=" + B64Enc(hsDns1 ?? "1.1.1.1"));
+                lines.Add("hsDns2=" + B64Enc(hsDns2 ?? "9.9.9.9"));
+                lines.Add("hsKeepMainGw=" + (hsKeepMainGw ? "1" : "0"));
+                lines.Add("hsIsolateProxy=" + (hsIsolateProxy ? "1" : "0"));
+                lines.Add("hsHttpPort=" + hsHttpPort);
+                lines.Add("hsSocksPort=" + hsSocksPort);
+                lines.Add("hsAutoRollback=" + (hsAutoRollback ? "1" : "0"));
                 foreach (string[] sa in vpnSplitApps)
                 {
                     if (sa != null && sa.Length >= 5)
@@ -10031,6 +10302,1157 @@ __HOSTS_INIT__
             if (btnSpeedStart != null) { btnSpeedStart.BackColor = speedTestRunning ? Color.FromArgb(220, 38, 38) : cPrimary; btnSpeedStart.ForeColor = Color.White; }
         }
 
+        private void BuildHotspotView()
+        {
+            pnlHotspot = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Visible = false };
+            contentHost.Controls.Add(pnlHotspot);
+
+            // Card 1: Status, live actions & validation banner
+            CardPanel statusCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 122), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblHsStatusTitle = new Label { Location = new Point(20, 10), Size = new Size(340, 18), Font = new Font("Segoe UI", 8.2f), Tag = "muted" };
+            lblHsStatusVal = new Label { Location = new Point(20, 29), Size = new Size(380, 24), Font = new Font("Segoe UI", 12.0f, FontStyle.Bold), Tag = "title" };
+            lblHsRouteSummary = new Label { Location = new Point(20, 56), Size = new Size(500, 18), AutoEllipsis = true, Font = new Font("Consolas", 8.4f), Tag = "accent" };
+            lblHsClientsVal = new Label { Location = new Point(20, 76), Size = new Size(460, 18), AutoEllipsis = true, Font = new Font("Segoe UI", 8.2f), Tag = "muted" };
+            lblHsValidation = new Label { Location = new Point(20, 97), Size = new Size(844, 18), AutoEllipsis = true, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+
+            btnHsToggle = new Button { Location = new Point(536, 16), Size = new Size(194, 34), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.0f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnHsToggle.FlatAppearance.BorderSize = 1;
+            btnHsToggle.Click += async (s, e) => await ToggleHotspotAsync();
+
+            btnHsRefresh = new Button { Location = new Point(738, 16), Size = new Size(126, 34), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnHsRefresh.FlatAppearance.BorderSize = 1;
+            btnHsRefresh.Click += async (s, e) => await RefreshHotspotStatusAsync(false);
+
+            btnHsSyncVpn = new Button { Location = new Point(536, 56), Size = new Size(328, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnHsSyncVpn.FlatAppearance.BorderSize = 1;
+            btnHsSyncVpn.Click += (s, e) => SyncHotspotFromActiveVpn();
+
+            statusCard.Controls.AddRange(new Control[] { lblHsStatusTitle, lblHsStatusVal, lblHsRouteSummary, lblHsClientsVal, lblHsValidation, btnHsToggle, btnHsRefresh, btnHsSyncVpn });
+            pnlHotspot.Controls.Add(statusCard);
+
+            // Card 2: Wi-Fi Access Point & VPN Traffic Routing
+            CardPanel apCard = new CardPanel { Location = new Point(4, 136), Size = new Size(884, 224), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblHsCardApTitle = new Label { Location = new Point(20, 12), Size = new Size(640, 20), Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Tag = "title" };
+
+            lblHsSsid = new Label { Location = new Point(20, 40), Size = new Size(170, 16), Font = new Font("Segoe UI", 8.1f), Tag = "muted" };
+            txtHsSsid = new TextBox { Text = hsSsid, Location = new Point(20, 58), Size = new Size(216, 24), BorderStyle = BorderStyle.FixedSingle, Font = new Font("Segoe UI", 8.8f) };
+            txtHsSsid.TextChanged += (s, e) => OnHotspotFieldChanged();
+
+            lblHsPass = new Label { Location = new Point(248, 40), Size = new Size(190, 16), Font = new Font("Segoe UI", 8.1f), Tag = "muted" };
+            txtHsPass = new TextBox { Text = hsPass, Location = new Point(248, 58), Size = new Size(164, 24), BorderStyle = BorderStyle.FixedSingle, UseSystemPasswordChar = true, Font = new Font("Consolas", 8.8f) };
+            txtHsPass.TextChanged += (s, e) => OnHotspotFieldChanged();
+
+            btnHsShowPass = new Button { Text = "👁", Location = new Point(416, 57), Size = new Size(34, 25), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.5f), Cursor = Cursors.Hand };
+            btnHsShowPass.FlatAppearance.BorderSize = 1;
+            btnHsShowPass.Click += (s, e) => { txtHsPass.UseSystemPasswordChar = !txtHsPass.UseSystemPasswordChar; };
+
+            btnHsGenPass = new Button { Location = new Point(454, 57), Size = new Size(80, 25), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 7.9f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnHsGenPass.FlatAppearance.BorderSize = 1;
+            btnHsGenPass.Click += (s, e) => { txtHsPass.Text = GenerateHotspotPassword(); txtHsPass.UseSystemPasswordChar = false; };
+
+            lblHsBand = new Label { Location = new Point(20, 92), Size = new Size(156, 16), Font = new Font("Segoe UI", 8.1f), Tag = "muted" };
+            cmbHsBand = new ComboBox { Location = new Point(20, 110), Size = new Size(156, 24), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.5f) };
+            cmbHsBand.Items.AddRange(new object[] { "Auto (2.4 / 5 GHz)", "2.4 GHz", "5 GHz" });
+            cmbHsBand.SelectedIndex = 0;
+            cmbHsBand.SelectedIndexChanged += (s, e) => OnHotspotFieldChanged();
+
+            lblHsMaxClients = new Label { Location = new Point(188, 92), Size = new Size(124, 16), Font = new Font("Segoe UI", 8.1f), Tag = "muted" };
+            numHsMaxClients = new NumericUpDown { Location = new Point(188, 110), Size = new Size(92, 24), Minimum = 1, Maximum = 8, Value = 8, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.8f) };
+            numHsMaxClients.ValueChanged += (s, e) => OnHotspotFieldChanged();
+
+            lblHsWifiAdapter = new Label { Location = new Point(292, 92), Size = new Size(240, 16), Font = new Font("Segoe UI", 8.1f), Tag = "muted" };
+            txtHsWifiAdapter = new TextBox { Text = hsWifiAdapter, Location = new Point(292, 110), Size = new Size(242, 24), BorderStyle = BorderStyle.FixedSingle, Font = new Font("Segoe UI", 8.6f) };
+            txtHsWifiAdapter.TextChanged += (s, e) => OnHotspotFieldChanged();
+
+            chkHsRouteVpn = new ToggleSwitch { Location = new Point(20, 146), Size = new Size(340, 24), AutoSize = false, Checked = hsRouteVpn, Font = new Font("Segoe UI", 8.7f, FontStyle.Bold) };
+            chkHsRouteVpn.CheckedChanged += (s, e) => { OnHotspotFieldChanged(); UpdateHotspotControlStates(); };
+
+            lblHsVpnSource = new Label { Location = new Point(552, 40), Size = new Size(310, 16), Font = new Font("Segoe UI", 8.1f), Tag = "muted" };
+            cmbHsVpnSource = new ComboBox { Location = new Point(552, 58), Size = new Size(312, 24), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.4f), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            cmbHsVpnSource.Items.AddRange(new object[] { "Windows VPN (ICS / NAT)", "Custom VPN adapter", "Tor (local proxy)", "sing-box (VLESS / Hy2 / TUIC)" });
+            cmbHsVpnSource.SelectedIndex = 0;
+            cmbHsVpnSource.SelectedIndexChanged += (s, e) => { OnHotspotFieldChanged(); UpdateHotspotControlStates(); };
+
+            lblHsVpnAdapter = new Label { Location = new Point(552, 92), Size = new Size(310, 16), Font = new Font("Segoe UI", 8.1f), Tag = "muted" };
+            txtHsVpnAdapter = new TextBox { Text = hsVpnAdapter, Location = new Point(552, 110), Size = new Size(312, 24), BorderStyle = BorderStyle.FixedSingle, Font = new Font("Segoe UI", 8.5f), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            txtHsVpnAdapter.TextChanged += (s, e) => OnHotspotFieldChanged();
+
+            lblHsHttpPort = new Label { Location = new Point(552, 146), Size = new Size(148, 16), Font = new Font("Segoe UI", 8.1f), Tag = "muted" };
+            numHsHttpPort = new NumericUpDown { Location = new Point(552, 164), Size = new Size(148, 24), Minimum = 1, Maximum = 65535, Value = 9080, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.8f) };
+            numHsHttpPort.ValueChanged += (s, e) => OnHotspotFieldChanged();
+
+            lblHsSocksPort = new Label { Location = new Point(712, 146), Size = new Size(152, 16), Font = new Font("Segoe UI", 8.1f), Tag = "muted" };
+            numHsSocksPort = new NumericUpDown { Location = new Point(712, 164), Size = new Size(152, 24), Minimum = 1, Maximum = 65535, Value = 9050, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.8f) };
+            numHsSocksPort.ValueChanged += (s, e) => OnHotspotFieldChanged();
+
+            chkHsAutoRollback = new ToggleSwitch { Location = new Point(20, 180), Size = new Size(512, 24), AutoSize = false, Checked = hsAutoRollback, Font = new Font("Segoe UI", 8.3f) };
+            chkHsAutoRollback.CheckedChanged += (s, e) => OnHotspotFieldChanged();
+
+            apCard.Controls.AddRange(new Control[] {
+                lblHsCardApTitle, lblHsSsid, txtHsSsid, lblHsPass, txtHsPass, btnHsShowPass, btnHsGenPass,
+                lblHsBand, cmbHsBand, lblHsMaxClients, numHsMaxClients, lblHsWifiAdapter, txtHsWifiAdapter,
+                chkHsRouteVpn, chkHsAutoRollback, lblHsVpnSource, cmbHsVpnSource, lblHsVpnAdapter, txtHsVpnAdapter,
+                lblHsHttpPort, numHsHttpPort, lblHsSocksPort, numHsSocksPort
+            });
+            pnlHotspot.Controls.Add(apCard);
+
+            // Card 3: Automatic Wi-Fi Gateway + Collapsible Manual Gateway Dropdown
+            cardHsGw = new CardPanel { Location = new Point(4, 370), Size = new Size(884, 136), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblHsCardGwTitle = new Label { Location = new Point(20, 12), Size = new Size(640, 20), Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Tag = "title" };
+
+            chkHsAutoGw = new ToggleSwitch { Location = new Point(20, 38), Size = new Size(844, 24), AutoSize = false, Checked = hsAutoGateway, Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            chkHsAutoGw.CheckedChanged += (s, e) => OnHotspotAutoGatewayToggled();
+
+            lblHsAutoSummary = new Label { Location = new Point(20, 68), Size = new Size(844, 20), AutoSize = false, AutoEllipsis = true, Font = new Font("Consolas", 8.3f), Tag = "accent", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+
+            btnHsManualToggle = new Button { Location = new Point(20, 96), Size = new Size(844, 28), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.4f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8, 0, 8, 0), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            btnHsManualToggle.FlatAppearance.BorderSize = 1;
+            btnHsManualToggle.Click += (s, e) =>
+            {
+                hsManualGwExpanded = !hsManualGwExpanded;
+                LayoutHotspotGatewayCard();
+                UpdateHotspotManualToggleText();
+                UpdateHotspotButtonsAndTabs();
+            };
+
+            pnlHsManualGw = new Panel { Location = new Point(20, 132), Size = new Size(844, 182), Visible = hsManualGwExpanded, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+
+            chkHsDedicatedGw = new ToggleSwitch { Location = new Point(0, 4), Size = new Size(444, 24), AutoSize = false, Checked = hsDedicatedGw, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold) };
+            chkHsDedicatedGw.CheckedChanged += (s, e) => { SwitchHotspotToManualGateway(); OnHotspotFieldChanged(); UpdateHotspotControlStates(); };
+
+            btnHsPreset192 = new Button { Text = "192.168.137.1/24", Location = new Point(454, 4), Size = new Size(124, 24), FlatStyle = FlatStyle.Flat, Font = new Font("Consolas", 7.8f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnHsPreset192.FlatAppearance.BorderSize = 1;
+            btnHsPreset192.Click += (s, e) => ApplyHotspotGatewayPreset("192.168.137.1", "255.255.255.0", "192.168.137.10", "192.168.137.100");
+
+            btnHsPreset10 = new Button { Text = "10.137.0.1/24", Location = new Point(584, 4), Size = new Size(124, 24), FlatStyle = FlatStyle.Flat, Font = new Font("Consolas", 7.8f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnHsPreset10.FlatAppearance.BorderSize = 1;
+            btnHsPreset10.Click += (s, e) => ApplyHotspotGatewayPreset("10.137.0.1", "255.255.255.0", "10.137.0.10", "10.137.0.100");
+
+            btnHsPreset172 = new Button { Text = "172.24.0.1/24", Location = new Point(714, 4), Size = new Size(130, 24), FlatStyle = FlatStyle.Flat, Font = new Font("Consolas", 7.8f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnHsPreset172.FlatAppearance.BorderSize = 1;
+            btnHsPreset172.Click += (s, e) => ApplyHotspotGatewayPreset("172.24.0.1", "255.255.255.0", "172.24.0.10", "172.24.0.100");
+
+            lblHsGwIp = new Label { Location = new Point(0, 36), Size = new Size(136, 16), Font = new Font("Segoe UI", 8.1f), Tag = "muted" };
+            txtHsGwIp = new TextBox { Text = hsGwIp, Location = new Point(0, 54), Size = new Size(134, 24), BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.8f) };
+            txtHsGwIp.TextChanged += (s, e) => OnHotspotGatewayIpEdited();
+
+            lblHsMask = new Label { Location = new Point(142, 36), Size = new Size(136, 16), Font = new Font("Segoe UI", 8.1f), Tag = "muted" };
+            txtHsMask = new TextBox { Text = hsMask, Location = new Point(142, 54), Size = new Size(134, 24), BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.8f) };
+            txtHsMask.TextChanged += (s, e) => { SwitchHotspotToManualGateway(); OnHotspotFieldChanged(); };
+
+            lblHsDhcpStart = new Label { Location = new Point(284, 36), Size = new Size(132, 16), Font = new Font("Segoe UI", 8.1f), Tag = "muted" };
+            txtHsDhcpStart = new TextBox { Text = hsDhcpStart, Location = new Point(284, 54), Size = new Size(132, 24), BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.6f) };
+            txtHsDhcpStart.TextChanged += (s, e) => { SwitchHotspotToManualGateway(); OnHotspotFieldChanged(); };
+
+            lblHsDhcpEnd = new Label { Location = new Point(424, 36), Size = new Size(132, 16), Font = new Font("Segoe UI", 8.1f), Tag = "muted" };
+            txtHsDhcpEnd = new TextBox { Text = hsDhcpEnd, Location = new Point(424, 54), Size = new Size(132, 24), BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.6f) };
+            txtHsDhcpEnd.TextChanged += (s, e) => { SwitchHotspotToManualGateway(); OnHotspotFieldChanged(); };
+
+            lblHsDns1 = new Label { Location = new Point(564, 36), Size = new Size(132, 16), Font = new Font("Segoe UI", 8.1f), Tag = "muted" };
+            txtHsDns1 = new TextBox { Text = hsDns1, Location = new Point(564, 54), Size = new Size(132, 24), BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.6f) };
+            txtHsDns1.TextChanged += (s, e) => { SwitchHotspotToManualGateway(); OnHotspotFieldChanged(); };
+
+            lblHsDns2 = new Label { Location = new Point(704, 36), Size = new Size(136, 16), Font = new Font("Segoe UI", 8.1f), Tag = "muted" };
+            txtHsDns2 = new TextBox { Text = hsDns2, Location = new Point(704, 54), Size = new Size(136, 24), BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.6f) };
+            txtHsDns2.TextChanged += (s, e) => { SwitchHotspotToManualGateway(); OnHotspotFieldChanged(); };
+
+            chkHsKeepMainGw = new ToggleSwitch { Location = new Point(0, 90), Size = new Size(416, 24), AutoSize = false, Checked = hsKeepMainGw, Font = new Font("Segoe UI", 8.4f) };
+            chkHsKeepMainGw.CheckedChanged += (s, e) => { SwitchHotspotToManualGateway(); OnHotspotFieldChanged(); };
+
+            chkHsIsolateProxy = new ToggleSwitch { Location = new Point(424, 90), Size = new Size(416, 24), AutoSize = false, Checked = hsIsolateProxy, Font = new Font("Segoe UI", 8.4f) };
+            chkHsIsolateProxy.CheckedChanged += (s, e) => { SwitchHotspotToManualGateway(); OnHotspotFieldChanged(); };
+
+            lblHsGwNote = new Label { Location = new Point(0, 122), Size = new Size(844, 54), Font = new Font("Segoe UI", 8.1f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+
+            pnlHsManualGw.Controls.AddRange(new Control[] {
+                chkHsDedicatedGw, btnHsPreset192, btnHsPreset10, btnHsPreset172,
+                lblHsGwIp, txtHsGwIp, lblHsMask, txtHsMask, lblHsDhcpStart, txtHsDhcpStart,
+                lblHsDhcpEnd, txtHsDhcpEnd, lblHsDns1, txtHsDns1, lblHsDns2, txtHsDns2,
+                chkHsKeepMainGw, chkHsIsolateProxy, lblHsGwNote
+            });
+
+            cardHsGw.Controls.AddRange(new Control[] {
+                lblHsCardGwTitle, chkHsAutoGw, lblHsAutoSummary, btnHsManualToggle, pnlHsManualGw
+            });
+            pnlHotspot.Controls.Add(cardHsGw);
+
+            // Card 4: Generated PowerShell Script Preview (Start / Stop)
+            cardHsScr = new CardPanel { Location = new Point(4, 516), Size = new Size(884, 224), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblHsScriptTitle = new Label { Location = new Point(20, 12), Size = new Size(270, 20), Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Tag = "title" };
+
+            btnHsScrStart = new Button { Location = new Point(300, 10), Size = new Size(146, 26), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnHsScrStart.FlatAppearance.BorderSize = 1;
+            btnHsScrStart.Click += (s, e) => { hsScriptTab = "start"; UpdateHotspotButtonsAndTabs(); RefreshHotspotScript(); };
+
+            btnHsScrStop = new Button { Location = new Point(452, 10), Size = new Size(146, 26), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnHsScrStop.FlatAppearance.BorderSize = 1;
+            btnHsScrStop.Click += (s, e) => { hsScriptTab = "stop"; UpdateHotspotButtonsAndTabs(); RefreshHotspotScript(); };
+
+            btnHsScrCopy = new Button { Location = new Point(668, 10), Size = new Size(92, 26), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnHsScrCopy.FlatAppearance.BorderSize = 1;
+            btnHsScrCopy.Click += (s, e) => { if (txtHsScript != null && !string.IsNullOrEmpty(txtHsScript.Text)) Clipboard.SetText(txtHsScript.Text); };
+
+            btnHsScrSave = new Button { Location = new Point(766, 10), Size = new Size(98, 26), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnHsScrSave.FlatAppearance.BorderSize = 1;
+            btnHsScrSave.Click += (s, e) =>
+            {
+                using (SaveFileDialog sfd = new SaveFileDialog { Filter = "PowerShell (*.ps1)|*.ps1", FileName = hsScriptTab == "stop" ? "stop-vpn-wifi-hotspot.ps1" : "start-vpn-wifi-hotspot.ps1" })
+                {
+                    if (sfd.ShowDialog(this) == DialogResult.OK)
+                    {
+                        File.WriteAllText(sfd.FileName, txtHsScript.Text, new UTF8Encoding(true));
+                        AppendLog((isEn ? "Saved Hotspot script: " : "Збережено скрипт точки Wi-Fi: ") + sfd.FileName);
+                    }
+                }
+            };
+
+            txtHsScript = new TextBox
+            {
+                Location = new Point(20, 44),
+                Size = new Size(844, 166),
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Both,
+                WordWrap = false,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Consolas", 8.3f),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom
+            };
+
+            cardHsScr.Controls.AddRange(new Control[] { lblHsScriptTitle, btnHsScrStart, btnHsScrStop, btnHsScrCopy, btnHsScrSave, txtHsScript });
+            pnlHotspot.Controls.Add(cardHsScr);
+
+            ApplyHotspotSettingsToControls();
+            LayoutHotspotGatewayCard();
+            UpdateHotspotControlStates();
+            RefreshHotspotValidation();
+            RefreshHotspotScript();
+        }
+
+        private void ResolveAutoHotspotGateway(out string gw, out string mask, out string dhcpStart, out string dhcpEnd)
+        {
+            string mainIp = txtIp != null ? txtIp.Text.Trim() : "";
+            string mainMask = txtMask != null ? txtMask.Text.Trim() : "255.255.255.0";
+            string[,] candidates = new string[,]
+            {
+                { "192.168.137.1", "255.255.255.0", "192.168.137.10", "192.168.137.100" },
+                { "10.137.0.1",    "255.255.255.0", "10.137.0.10",    "10.137.0.100"    },
+                { "172.24.0.1",    "255.255.255.0", "172.24.0.10",    "172.24.0.100"    },
+                { "10.237.137.1",  "255.255.255.0", "10.237.137.10",  "10.237.137.100"  }
+            };
+            for (int i = 0; i < candidates.GetLength(0); i++)
+            {
+                string cGw = candidates[i, 0];
+                string cMask = candidates[i, 1];
+                if (!IsValidIpv4Simple(mainIp) || !SubnetsOverlap(cGw, cMask, mainIp, mainMask))
+                {
+                    gw = cGw;
+                    mask = cMask;
+                    dhcpStart = candidates[i, 2];
+                    dhcpEnd = candidates[i, 3];
+                    return;
+                }
+            }
+            gw = "10.237.137.1";
+            mask = "255.255.255.0";
+            dhcpStart = "10.237.137.10";
+            dhcpEnd = "10.237.137.100";
+        }
+
+        private void ApplyAutoHotspotGateway()
+        {
+            string gw, mask, startIp, endIp;
+            ResolveAutoHotspotGateway(out gw, out mask, out startIp, out endIp);
+            hsDedicatedGw = true;
+            hsGwIp = gw;
+            hsMask = mask;
+            hsDhcpStart = startIp;
+            hsDhcpEnd = endIp;
+            if (!IsValidIpv4Simple(hsDns1)) hsDns1 = "1.1.1.1";
+            if (!IsValidIpv4Simple(hsDns2)) hsDns2 = "9.9.9.9";
+            hsKeepMainGw = true;
+            hsIsolateProxy = true;
+
+            if (txtHsGwIp == null) return;
+            suppressHsEvents = true;
+            try
+            {
+                if (chkHsAutoGw != null) chkHsAutoGw.Checked = true;
+                if (chkHsDedicatedGw != null) chkHsDedicatedGw.Checked = true;
+                txtHsGwIp.Text = hsGwIp;
+                txtHsMask.Text = hsMask;
+                txtHsDhcpStart.Text = hsDhcpStart;
+                txtHsDhcpEnd.Text = hsDhcpEnd;
+                txtHsDns1.Text = hsDns1;
+                txtHsDns2.Text = hsDns2;
+                if (chkHsKeepMainGw != null) chkHsKeepMainGw.Checked = true;
+                if (chkHsIsolateProxy != null) chkHsIsolateProxy.Checked = true;
+            }
+            finally { suppressHsEvents = false; }
+        }
+
+        private void SwitchHotspotToManualGateway()
+        {
+            if (suppressHsEvents || !hsAutoGateway) return;
+            hsAutoGateway = false;
+            suppressHsEvents = true;
+            try
+            {
+                if (chkHsAutoGw != null) chkHsAutoGw.Checked = false;
+            }
+            finally { suppressHsEvents = false; }
+        }
+
+        private void OnHotspotAutoGatewayToggled()
+        {
+            if (suppressHsEvents || chkHsAutoGw == null) return;
+            hsAutoGateway = chkHsAutoGw.Checked;
+            if (hsAutoGateway)
+            {
+                ApplyAutoHotspotGateway();
+                hsManualGwExpanded = false;
+            }
+            else
+            {
+                hsManualGwExpanded = true;
+            }
+            LayoutHotspotGatewayCard();
+            UpdateHotspotManualToggleText();
+            UpdateHotspotControlStates();
+            UpdateHotspotButtonsAndTabs();
+            RefreshHotspotValidation();
+            RefreshHotspotScript();
+            UpdateHotspotStatusLabels();
+        }
+
+        private void LayoutHotspotGatewayCard()
+        {
+            if (cardHsGw == null || pnlHsManualGw == null || cardHsScr == null) return;
+            pnlHsManualGw.Visible = hsManualGwExpanded;
+            cardHsGw.Height = hsManualGwExpanded ? 324 : 136;
+            cardHsScr.Top = cardHsGw.Bottom + 10;
+        }
+
+        private void UpdateHotspotManualToggleText()
+        {
+            if (btnHsManualToggle == null) return;
+            if (hsManualGwExpanded)
+            {
+                btnHsManualToggle.Text = isEn
+                    ? "▾  Hide manual gateway settings (IP, mask, DHCP, DNS)"
+                    : "▾  Приховати ручне налаштування шлюзу (IP, маска, DHCP, DNS)";
+            }
+            else
+            {
+                btnHsManualToggle.Text = isEn
+                    ? "▸  Manual gateway settings (IP, mask, DHCP, DNS)"
+                    : "▸  Ручне налаштування шлюзу (IP, маска, DHCP, DNS)";
+            }
+        }
+
+        private void ApplyHotspotSettingsToControls()
+        {
+            if (txtHsSsid == null) return;
+            if (hsAutoGateway) ApplyAutoHotspotGateway();
+            suppressHsEvents = true;
+            try
+            {
+                txtHsSsid.Text = hsSsid;
+                txtHsPass.Text = hsPass;
+                cmbHsBand.SelectedIndex = hsBand == "2.4ghz" ? 1 : (hsBand == "5ghz" ? 2 : 0);
+                numHsMaxClients.Value = Math.Max(1, Math.Min(8, hsMaxClients));
+                txtHsWifiAdapter.Text = hsWifiAdapter;
+                chkHsRouteVpn.Checked = hsRouteVpn;
+                cmbHsVpnSource.SelectedIndex = hsVpnSource == "custom-adapter" ? 1 : (hsVpnSource == "tor" ? 2 : (hsVpnSource == "singbox" ? 3 : 0));
+                txtHsVpnAdapter.Text = hsVpnAdapter;
+                if (chkHsAutoGw != null) chkHsAutoGw.Checked = hsAutoGateway;
+                chkHsDedicatedGw.Checked = hsDedicatedGw;
+                txtHsGwIp.Text = hsGwIp;
+                txtHsMask.Text = hsMask;
+                txtHsDhcpStart.Text = hsDhcpStart;
+                txtHsDhcpEnd.Text = hsDhcpEnd;
+                txtHsDns1.Text = hsDns1;
+                txtHsDns2.Text = hsDns2;
+                chkHsKeepMainGw.Checked = hsKeepMainGw;
+                chkHsIsolateProxy.Checked = hsIsolateProxy;
+                numHsHttpPort.Value = Math.Max(1, Math.Min(65535, hsHttpPort));
+                numHsSocksPort.Value = Math.Max(1, Math.Min(65535, hsSocksPort));
+                chkHsAutoRollback.Checked = hsAutoRollback;
+            }
+            finally { suppressHsEvents = false; }
+            LayoutHotspotGatewayCard();
+            UpdateHotspotManualToggleText();
+            UpdateHotspotControlStates();
+            RefreshHotspotValidation();
+            RefreshHotspotScript();
+            UpdateHotspotStatusLabels();
+        }
+
+        private void OnHotspotFieldChanged()
+        {
+            if (suppressHsEvents || txtHsSsid == null) return;
+            hsSsid = txtHsSsid.Text.Trim();
+            hsPass = txtHsPass.Text;
+            hsBand = cmbHsBand.SelectedIndex == 1 ? "2.4ghz" : (cmbHsBand.SelectedIndex == 2 ? "5ghz" : "auto");
+            hsMaxClients = (int)numHsMaxClients.Value;
+            hsWifiAdapter = txtHsWifiAdapter.Text.Trim();
+            hsRouteVpn = chkHsRouteVpn.Checked;
+            hsVpnSource = cmbHsVpnSource.SelectedIndex == 1 ? "custom-adapter" : (cmbHsVpnSource.SelectedIndex == 2 ? "tor" : (cmbHsVpnSource.SelectedIndex == 3 ? "singbox" : "auto-vpn"));
+            hsVpnAdapter = txtHsVpnAdapter.Text.Trim();
+            if (chkHsAutoGw != null) hsAutoGateway = chkHsAutoGw.Checked;
+            hsDedicatedGw = chkHsDedicatedGw.Checked;
+            hsGwIp = txtHsGwIp.Text.Trim();
+            hsMask = txtHsMask.Text.Trim();
+            hsDhcpStart = txtHsDhcpStart.Text.Trim();
+            hsDhcpEnd = txtHsDhcpEnd.Text.Trim();
+            hsDns1 = txtHsDns1.Text.Trim();
+            hsDns2 = txtHsDns2.Text.Trim();
+            hsKeepMainGw = chkHsKeepMainGw.Checked;
+            hsIsolateProxy = chkHsIsolateProxy.Checked;
+            hsHttpPort = (int)numHsHttpPort.Value;
+            hsSocksPort = (int)numHsSocksPort.Value;
+            hsAutoRollback = chkHsAutoRollback.Checked;
+
+            RefreshHotspotValidation();
+            RefreshHotspotScript();
+            UpdateHotspotStatusLabels();
+        }
+
+        private void OnHotspotGatewayIpEdited()
+        {
+            if (suppressHsEvents || txtHsGwIp == null) return;
+            SwitchHotspotToManualGateway();
+            string gw = txtHsGwIp.Text.Trim();
+            string[] oct = gw.Split('.');
+            if (oct.Length == 4 && IsValidIpv4Simple(gw))
+            {
+                suppressHsEvents = true;
+                try
+                {
+                    string pref = oct[0] + "." + oct[1] + "." + oct[2] + ".";
+                    if (txtHsDhcpStart != null) txtHsDhcpStart.Text = pref + "10";
+                    if (txtHsDhcpEnd != null) txtHsDhcpEnd.Text = pref + "100";
+                }
+                finally { suppressHsEvents = false; }
+            }
+            OnHotspotFieldChanged();
+        }
+
+        private void ApplyHotspotGatewayPreset(string gw, string mask, string startIp, string endIp)
+        {
+            suppressHsEvents = true;
+            try
+            {
+                hsAutoGateway = false;
+                if (chkHsAutoGw != null) chkHsAutoGw.Checked = false;
+                if (chkHsDedicatedGw != null) chkHsDedicatedGw.Checked = true;
+                if (txtHsGwIp != null) txtHsGwIp.Text = gw;
+                if (txtHsMask != null) txtHsMask.Text = mask;
+                if (txtHsDhcpStart != null) txtHsDhcpStart.Text = startIp;
+                if (txtHsDhcpEnd != null) txtHsDhcpEnd.Text = endIp;
+            }
+            finally { suppressHsEvents = false; }
+            OnHotspotFieldChanged();
+            UpdateHotspotControlStates();
+        }
+
+        private void UpdateHotspotControlStates()
+        {
+            if (cmbHsVpnSource == null) return;
+            bool vpnOn = chkHsRouteVpn.Checked;
+            bool proxyMode = vpnOn && (cmbHsVpnSource.SelectedIndex == 2 || cmbHsVpnSource.SelectedIndex == 3);
+            bool adapterMode = vpnOn && (cmbHsVpnSource.SelectedIndex == 0 || cmbHsVpnSource.SelectedIndex == 1);
+            cmbHsVpnSource.Enabled = vpnOn;
+            txtHsVpnAdapter.Enabled = adapterMode;
+            numHsHttpPort.Enabled = proxyMode;
+            numHsSocksPort.Enabled = proxyMode;
+            chkHsIsolateProxy.Enabled = proxyMode;
+
+            bool gwOn = chkHsDedicatedGw.Checked;
+            txtHsGwIp.Enabled = gwOn;
+            txtHsMask.Enabled = gwOn;
+            txtHsDhcpStart.Enabled = gwOn;
+            txtHsDhcpEnd.Enabled = gwOn;
+            txtHsDns1.Enabled = gwOn;
+            txtHsDns2.Enabled = gwOn;
+            chkHsKeepMainGw.Enabled = gwOn;
+        }
+
+        private void SyncHotspotFromActiveVpn()
+        {
+            suppressHsEvents = true;
+            try
+            {
+                chkHsRouteVpn.Checked = true;
+                if (vpnProtocol == "tor")
+                {
+                    cmbHsVpnSource.SelectedIndex = 2;
+                    numHsHttpPort.Value = Math.Max(1, Math.Min(65535, torConnected ? activeHttpPort : splitHttpPort));
+                    numHsSocksPort.Value = Math.Max(1, Math.Min(65535, torConnected ? activeSocksPort : splitSocksPort));
+                }
+                else if (vpnProtocol == "vless" || vpnProtocol == "hysteria2" || vpnProtocol == "tuic")
+                {
+                    cmbHsVpnSource.SelectedIndex = 3;
+                    numHsHttpPort.Value = Math.Max(1, Math.Min(65535, singBoxConnected ? activeHttpPort : 10809));
+                    numHsSocksPort.Value = Math.Max(1, Math.Min(65535, singBoxConnected ? activeSocksPort : 10808));
+                }
+                else
+                {
+                    cmbHsVpnSource.SelectedIndex = 0;
+                    if (!string.IsNullOrEmpty(vpnProfileName)) txtHsVpnAdapter.Text = vpnProfileName;
+                }
+            }
+            finally { suppressHsEvents = false; }
+            OnHotspotFieldChanged();
+            UpdateHotspotControlStates();
+            AppendLog(isEn ? "Wi-Fi Hotspot synced with active VPN mode (" + vpnProtocol + ")." : "Точку Wi-Fi синхронізовано з активним режимом VPN (" + vpnProtocol + ").");
+        }
+
+        private static string GenerateHotspotPassword()
+        {
+            const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$";
+            byte[] buf = new byte[14];
+            using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create())
+            {
+                rng.GetBytes(buf);
+            }
+            StringBuilder sb = new StringBuilder(14);
+            for (int i = 0; i < buf.Length; i++) sb.Append(chars[buf[i] % chars.Length]);
+            return sb.ToString();
+        }
+
+        private static bool IsValidIpv4Simple(string ip)
+        {
+            if (string.IsNullOrEmpty(ip)) return false;
+            string[] p = ip.Trim().Split('.');
+            if (p.Length != 4) return false;
+            for (int i = 0; i < 4; i++)
+            {
+                int n = 0;
+                if (!int.TryParse(p[i], out n) || n < 0 || n > 255) return false;
+            }
+            return true;
+        }
+
+        private static uint Ipv4ToUint(string ip)
+        {
+            string[] p = ip.Trim().Split('.');
+            if (p.Length != 4) return 0;
+            uint a = 0, b = 0, c = 0, d = 0;
+            if (!uint.TryParse(p[0], out a) || !uint.TryParse(p[1], out b) || !uint.TryParse(p[2], out c) || !uint.TryParse(p[3], out d)) return 0;
+            return (a << 24) | (b << 16) | (c << 8) | d;
+        }
+
+        private static bool IsPrivateRfc1918(string ip)
+        {
+            if (!IsValidIpv4Simple(ip)) return false;
+            string[] p = ip.Trim().Split('.');
+            int a = int.Parse(p[0]);
+            int b = int.Parse(p[1]);
+            if (a == 10) return true;
+            if (a == 172 && b >= 16 && b <= 31) return true;
+            if (a == 192 && b == 168) return true;
+            return false;
+        }
+
+        private static int MaskToCidrPrefix(string mask)
+        {
+            if (!IsValidIpv4Simple(mask)) return 24;
+            uint m = Ipv4ToUint(mask);
+            int bits = 0;
+            bool zeroSeen = false;
+            for (int i = 31; i >= 0; i--)
+            {
+                bool one = ((m >> i) & 1u) == 1u;
+                if (one)
+                {
+                    if (zeroSeen) return -1;
+                    bits++;
+                }
+                else
+                {
+                    zeroSeen = true;
+                }
+            }
+            return bits;
+        }
+
+        private static bool SubnetsOverlap(string ipA, string maskA, string ipB, string maskB)
+        {
+            if (!IsValidIpv4Simple(ipA) || !IsValidIpv4Simple(maskA) || !IsValidIpv4Simple(ipB) || !IsValidIpv4Simple(maskB)) return false;
+            uint mA = Ipv4ToUint(maskA);
+            uint mB = Ipv4ToUint(maskB);
+            uint common = mA & mB;
+            return (Ipv4ToUint(ipA) & common) == (Ipv4ToUint(ipB) & common);
+        }
+
+        private static string GetNetworkCidr(string gwIp, string mask)
+        {
+            int pfx = MaskToCidrPrefix(mask);
+            if (pfx < 8 || pfx > 30) pfx = 24;
+            uint net = Ipv4ToUint(gwIp) & Ipv4ToUint(mask);
+            return ((net >> 24) & 255) + "." + ((net >> 16) & 255) + "." + ((net >> 8) & 255) + "." + (net & 255) + "/" + pfx;
+        }
+
+        private static string SanitizePsSingleQuote(string raw)
+        {
+            return (raw ?? "").Replace("\r", "").Replace("\n", "").Replace("\0", "").Replace("'", "''").Trim();
+        }
+
+        private string ValidateHotspotConfiguration(out bool isError)
+        {
+            isError = false;
+            if (string.IsNullOrEmpty(hsSsid) || hsSsid.Length > 32)
+            {
+                isError = true;
+                return isEn ? "Error: Wi-Fi SSID must be 1–32 characters." : "Помилка: назва Wi-Fi (SSID) має містити від 1 до 32 символів.";
+            }
+            if (string.IsNullOrEmpty(hsPass) || hsPass.Length < 8 || hsPass.Length > 63)
+            {
+                isError = true;
+                return isEn ? "Error: WPA2/WPA3 passphrase must be 8–63 characters." : "Помилка: пароль WPA2/WPA3 має містити від 8 до 63 символів.";
+            }
+            if (hsDedicatedGw)
+            {
+                if (!IsValidIpv4Simple(hsGwIp) || !IsPrivateRfc1918(hsGwIp))
+                {
+                    isError = true;
+                    return isEn ? "Error: Dedicated Hotspot gateway must be a private RFC 1918 IPv4 (192.168.x.x, 10.x.x.x, or 172.16–31.x.x)." : "Помилка: шлюз точки Wi-Fi має бути приватною IPv4-адресою (192.168.x.x, 10.x.x.x або 172.16–31.x.x).";
+                }
+                int pfx = MaskToCidrPrefix(hsMask);
+                if (pfx < 16 || pfx > 29)
+                {
+                    isError = true;
+                    return isEn ? "Error: Invalid Hotspot subnet mask (use e.g. 255.255.255.0)." : "Помилка: некоректна маска підмережі Wi-Fi (наприклад, 255.255.255.0).";
+                }
+                if (!IsValidIpv4Simple(hsDns1))
+                {
+                    isError = true;
+                    return isEn ? "Error: Primary Hotspot DNS must be a valid IPv4 address." : "Помилка: основний DNS для Wi-Fi має бути коректною IPv4-адресою.";
+                }
+                string mainIp = txtIp != null ? txtIp.Text.Trim() : "";
+                string mainMask = txtMask != null ? txtMask.Text.Trim() : "255.255.255.0";
+                if (IsValidIpv4Simple(mainIp) && SubnetsOverlap(hsGwIp, hsMask, mainIp, mainMask))
+                {
+                    isError = true;
+                    return isEn
+                        ? "Conflict: Hotspot subnet overlaps your PC's main LAN (" + mainIp + "). Pick another preset like 10.137.0.1/24."
+                        : "Конфлікт: підмережа Wi-Fi перетинається з основною мережею ПК (" + mainIp + "). Оберіть інший шлюз, наприклад 10.137.0.1/24.";
+                }
+            }
+            if (hsRouteVpn && hsVpnSource == "custom-adapter" && string.IsNullOrEmpty(hsVpnAdapter))
+            {
+                return isEn ? "Warning: Specify the exact VPN adapter name (e.g. WireGuard or OpenVPN TAP)." : "Увага: вкажіть точну назву VPN-адаптера (наприклад WireGuard або OpenVPN TAP).";
+            }
+            if (hsRouteVpn && hsVpnSource == "tor" && !torConnected)
+            {
+                return isEn ? "Note: Tor tunnel is currently OFF. Start Tor in the VPN tab first so Wi-Fi clients route through Tor." : "Підказка: тунель Tor зараз вимкнено. Увімкніть Tor у вкладці VPN, щоб клієнти Wi-Fi виходили через нього.";
+            }
+            if (hsRouteVpn && hsVpnSource == "singbox" && !singBoxConnected)
+            {
+                return isEn ? "Note: sing-box tunnel (VLESS/Hy2/TUIC) is currently OFF. Start it in the VPN tab first." : "Підказка: тунель sing-box (VLESS/Hy2/TUIC) зараз вимкнено. Увімкніть його у вкладці VPN.";
+            }
+            return isEn
+                ? "Ready: Dedicated Wi-Fi gateway " + (hsDedicatedGw ? hsGwIp + "/" + MaskToCidrPrefix(hsMask) : "Windows default") + " is isolated from your PC's main LAN gateway."
+                : "Готово: окремий шлюз Wi-Fi " + (hsDedicatedGw ? hsGwIp + "/" + MaskToCidrPrefix(hsMask) : "стандартний Windows") + " повністю ізольовано від основного шлюзу ПК.";
+        }
+
+        private void RefreshHotspotValidation()
+        {
+            if (lblHsValidation == null) return;
+            bool isErr = false;
+            string msg = ValidateHotspotConfiguration(out isErr);
+            lblHsValidation.Text = msg;
+            if (isErr) lblHsValidation.ForeColor = Color.FromArgb(248, 113, 113);
+            else if (msg.StartsWith("Note:") || msg.StartsWith("Warning:") || msg.StartsWith("Увага:") || msg.StartsWith("Підказка:"))
+                lblHsValidation.ForeColor = Color.FromArgb(251, 191, 36);
+            else
+                lblHsValidation.ForeColor = Color.FromArgb(52, 211, 153);
+        }
+
+        private string BuildHotspotStartPsScript()
+        {
+            string ssid = SanitizePsSingleQuote(string.IsNullOrEmpty(hsSsid) ? "ANM-VPN-Hotspot" : hsSsid);
+            string pass = SanitizePsSingleQuote(string.IsNullOrEmpty(hsPass) ? "VpnShare2026!" : hsPass);
+            string gw = IsValidIpv4Simple(hsGwIp) ? hsGwIp : "192.168.137.1";
+            string mask = IsValidIpv4Simple(hsMask) ? hsMask : "255.255.255.0";
+            int pfx = MaskToCidrPrefix(mask);
+            if (pfx < 16 || pfx > 29) pfx = 24;
+            string netCidr = GetNetworkCidr(gw, mask);
+            string dns1 = IsValidIpv4Simple(hsDns1) ? hsDns1 : "1.1.1.1";
+            string dns2 = IsValidIpv4Simple(hsDns2) ? hsDns2 : "9.9.9.9";
+            string vpnAdapter = SanitizePsSingleQuote(hsVpnAdapter);
+            int httpP = Math.Max(1, Math.Min(65535, hsHttpPort));
+            int socksP = Math.Max(1, Math.Min(65535, hsSocksPort));
+            string bt = ((char)96).ToString();
+
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine("# Advanced Network Master v" + AppVersion + " — Start VPN Wi-Fi Hotspot");
+            sb.AppendLine("# Dedicated Wi-Fi Gateway ONLY (" + gw + "/" + pfx + "); PC main LAN gateway remains untouched.");
+            sb.AppendLine("$ErrorActionPreference = 'Stop'");
+            sb.AppendLine("$Ssid = '" + ssid + "'");
+            sb.AppendLine("$Pass = '" + pass + "'");
+            sb.AppendLine("$HotspotGw = '" + gw + "'");
+            sb.AppendLine("$HotspotPrefix = " + pfx);
+            sb.AppendLine("$HotspotSubnet = '" + netCidr + "'");
+            sb.AppendLine("$HotspotDns = @('" + dns1 + "', '" + dns2 + "')");
+            sb.AppendLine();
+
+            if (hsDedicatedGw)
+            {
+                sb.AppendLine("# 1) Configure isolated Hotspot gateway (icssvc ScopeAddress — applies ONLY to Mobile Hotspot)");
+                sb.AppendLine("$icsKey = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\icssvc\\Settings'");
+                sb.AppendLine("if (-not (Test-Path $icsKey)) { New-Item -Path $icsKey -Force | Out-Null }");
+                sb.AppendLine("Set-ItemProperty -Path $icsKey -Name 'ScopeAddress' -Value $HotspotGw -Type String -Force");
+                sb.AppendLine("Set-ItemProperty -Path $icsKey -Name 'ScopeAddressBackup' -Value $HotspotGw -Type String -Force");
+                sb.AppendLine("Set-ItemProperty -Path $icsKey -Name 'StandaloneDhcpAddress' -Value $HotspotGw -Type String -Force");
+                sb.AppendLine("Set-Service -Name icssvc -StartupType Manual -ErrorAction SilentlyContinue");
+                sb.AppendLine("Restart-Service -Name icssvc -Force -ErrorAction SilentlyContinue");
+                sb.AppendLine();
+            }
+
+            sb.AppendLine("# 2) Start Windows Mobile Hotspot via WinRT NetworkOperatorTetheringManager");
+            sb.AppendLine("Add-Type -AssemblyName System.Runtime.WindowsRuntime");
+            sb.AppendLine("$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation" + bt + "1' })[0]");
+            sb.AppendLine("function Invoke-WinRTAsync($op, $resType) {");
+            sb.AppendLine("  $task = $asTaskGeneric.MakeGenericMethod($resType).Invoke($null, @($op))");
+            sb.AppendLine("  $task.Wait() | Out-Null");
+            sb.AppendLine("  return $task.Result");
+            sb.AppendLine("}");
+            sb.AppendLine("$profile = [Windows.Networking.Connectivity.NetworkInformation,Windows.Networking.Connectivity,ContentType=WindowsRuntime]::GetInternetConnectionProfile()");
+            sb.AppendLine("if (-not $profile) { throw 'No active internet connection profile found for Mobile Hotspot.' }");
+            sb.AppendLine("$mgr = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::CreateFromConnectionProfile($profile)");
+            sb.AppendLine("$cfg = $mgr.GetCurrentAccessPointConfiguration()");
+            sb.AppendLine("$cfg.Ssid = $Ssid");
+            sb.AppendLine("$cfg.Passphrase = $Pass");
+            if (hsBand == "2.4ghz" || hsBand == "5ghz")
+            {
+                string winrtBand = hsBand == "5ghz" ? "FiveGigahertz" : "TwoPointFourGigahertz";
+                sb.AppendLine("try { $cfg.Band = [Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::" + winrtBand + " } catch {}");
+            }
+            sb.AppendLine("$opCfg = $mgr.ConfigureAccessPointAsync($cfg)");
+            sb.AppendLine("$asTaskAction = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' })[0]");
+            sb.AppendLine("$asTaskAction.Invoke($null, @($opCfg)).Wait() | Out-Null");
+            sb.AppendLine("$res = Invoke-WinRTAsync ($mgr.StartTetheringAsync()) ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime])");
+            sb.AppendLine("if ($res.Status -ne 'Success') { throw ('Failed to start Wi-Fi Hotspot: ' + $res.Status) }");
+            sb.AppendLine("Start-Sleep -Seconds 2");
+            sb.AppendLine();
+
+            if (hsDedicatedGw)
+            {
+                sb.AppendLine("# 3) Assign dedicated gateway IP & DNS ONLY to Hotspot Virtual Adapter (main PC LAN untouched)");
+                sb.AppendLine("$hsAdap = Get-NetAdapter | Where-Object { $_.InterfaceDescription -like '*Wi-Fi Direct Virtual Adapter*' -and $_.Status -eq 'Up' } | Select-Object -First 1");
+                sb.AppendLine("if ($hsAdap) {");
+                sb.AppendLine("  $curIp = Get-NetIPAddress -InterfaceIndex $hsAdap.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue");
+                sb.AppendLine("  if (-not ($curIp | Where-Object { $_.IPAddress -eq $HotspotGw })) {");
+                sb.AppendLine("    $curIp | Remove-NetIPAddress -Confirm:$false -ErrorAction SilentlyContinue");
+                sb.AppendLine("    New-NetIPAddress -InterfaceIndex $hsAdap.ifIndex -IPAddress $HotspotGw -PrefixLength $HotspotPrefix -ErrorAction SilentlyContinue | Out-Null");
+                sb.AppendLine("  }");
+                sb.AppendLine("  Set-DnsClientServerAddress -InterfaceIndex $hsAdap.ifIndex -ServerAddresses $HotspotDns -ErrorAction SilentlyContinue");
+                sb.AppendLine("}");
+                sb.AppendLine();
+            }
+
+            if (hsRouteVpn)
+            {
+                if (hsVpnSource == "tor" || hsVpnSource == "singbox")
+                {
+                    sb.AppendLine("# 4) Share local " + hsVpnSource.ToUpperInvariant() + " tunnel ONLY to Wi-Fi Hotspot gateway (" + gw + ")");
+                    sb.AppendLine("netsh interface portproxy delete v4tov4 listenaddress=$HotspotGw listenport=" + httpP + " 2>$null | Out-Null");
+                    sb.AppendLine("netsh interface portproxy add v4tov4 listenaddress=$HotspotGw listenport=" + httpP + " connectaddress=127.0.0.1 connectport=" + httpP + " | Out-Null");
+                    sb.AppendLine("netsh interface portproxy delete v4tov4 listenaddress=$HotspotGw listenport=" + socksP + " 2>$null | Out-Null");
+                    sb.AppendLine("netsh interface portproxy add v4tov4 listenaddress=$HotspotGw listenport=" + socksP + " connectaddress=127.0.0.1 connectport=" + socksP + " | Out-Null");
+                    sb.AppendLine("Remove-NetFirewallRule -DisplayName 'ANM-Hotspot-VPN-Proxy' -ErrorAction SilentlyContinue");
+                    string remoteArg = hsIsolateProxy ? (" -RemoteAddress $HotspotSubnet") : "";
+                    sb.AppendLine("New-NetFirewallRule -DisplayName 'ANM-Hotspot-VPN-Proxy' -Direction Inbound -Action Allow -Protocol TCP -LocalAddress $HotspotGw -LocalPort @(" + httpP + "," + socksP + ")" + remoteArg + " | Out-Null");
+                }
+                else
+                {
+                    sb.AppendLine("# 4) Route Hotspot subnet through active Windows VPN adapter via ICS + scoped NAT");
+                    if (hsVpnSource == "custom-adapter" && !string.IsNullOrEmpty(vpnAdapter))
+                    {
+                        sb.AppendLine("$vpnAdap = Get-NetAdapter -Name '" + vpnAdapter + "' -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' } | Select-Object -First 1");
+                    }
+                    else
+                    {
+                        sb.AppendLine("$vpnAdap = Get-NetAdapter | Where-Object { $_.Status -eq 'Up' -and ($_.InterfaceDescription -match 'WAN Miniport|WireGuard|OpenVPN|TAP-Windows|Wintun|TUN|VPN|SSTP|L2TP') } | Select-Object -First 1");
+                        if (!string.IsNullOrEmpty(vpnAdapter))
+                        {
+                            sb.AppendLine("if (-not $vpnAdap) { $vpnAdap = Get-NetAdapter -Name '" + vpnAdapter + "' -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' } | Select-Object -First 1 }");
+                        }
+                    }
+                    sb.AppendLine("if ($vpnAdap) {");
+                    sb.AppendLine("  try {");
+                    sb.AppendLine("    $netShare = New-Object -ComObject HNetCfg.HNetShare");
+                    sb.AppendLine("    $hsAdap2 = Get-NetAdapter | Where-Object { $_.InterfaceDescription -like '*Wi-Fi Direct Virtual Adapter*' -and $_.Status -eq 'Up' } | Select-Object -First 1");
+                    sb.AppendLine("    foreach ($c in $netShare.EnumEveryConnection) {");
+                    sb.AppendLine("      $props = $netShare.NetConnectionProps.Invoke($c)");
+                    sb.AppendLine("      $cfg2 = $netShare.INetSharingConfigurationForINetConnection.Invoke($c)");
+                    sb.AppendLine("      if ($props.Name -eq $vpnAdap.Name) { $cfg2.EnableSharing(0) }");
+                    sb.AppendLine("      elseif ($hsAdap2 -and $props.Name -eq $hsAdap2.Name) { $cfg2.EnableSharing(1) }");
+                    sb.AppendLine("    }");
+                    sb.AppendLine("  } catch {}");
+                    sb.AppendLine("  Remove-NetNat -Name 'ANM-Hotspot-VPN-NAT' -Confirm:$false -ErrorAction SilentlyContinue");
+                    sb.AppendLine("  New-NetNat -Name 'ANM-Hotspot-VPN-NAT' -InternalIPInterfaceAddressPrefix $HotspotSubnet -ErrorAction SilentlyContinue | Out-Null");
+                    sb.AppendLine("  Write-Output ('VPN_ADAPTER=' + $vpnAdap.Name)");
+                    sb.AppendLine("} else {");
+                    sb.AppendLine("  Write-Output 'VPN_ADAPTER=NONE'");
+                    sb.AppendLine("}");
+                }
+            }
+            sb.AppendLine("Write-Output ('HOTSPOT_OK|' + $Ssid + '|' + $HotspotGw)");
+            return sb.ToString();
+        }
+
+        private string BuildHotspotStopPsScript()
+        {
+            string gw = IsValidIpv4Simple(hsGwIp) ? hsGwIp : "192.168.137.1";
+            int httpP = Math.Max(1, Math.Min(65535, hsHttpPort));
+            int socksP = Math.Max(1, Math.Min(65535, hsSocksPort));
+            string bt = ((char)96).ToString();
+
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine("# Advanced Network Master v" + AppVersion + " — Stop Wi-Fi Hotspot & Clean Rollback");
+            sb.AppendLine("# Restores only Hotspot NAT / portproxy / Firewall / ICS rules (main PC LAN untouched).");
+            sb.AppendLine("$ErrorActionPreference = 'SilentlyContinue'");
+            sb.AppendLine("Add-Type -AssemblyName System.Runtime.WindowsRuntime");
+            sb.AppendLine("$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation" + bt + "1' })[0]");
+            sb.AppendLine("$profile = [Windows.Networking.Connectivity.NetworkInformation,Windows.Networking.Connectivity,ContentType=WindowsRuntime]::GetInternetConnectionProfile()");
+            sb.AppendLine("if ($profile) {");
+            sb.AppendLine("  $mgr = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::CreateFromConnectionProfile($profile)");
+            sb.AppendLine("  if ($mgr.TetheringOperationalState -eq 'On') {");
+            sb.AppendLine("    $op = $mgr.StopTetheringAsync()");
+            sb.AppendLine("    $task = $asTaskGeneric.MakeGenericMethod([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]).Invoke($null, @($op))");
+            sb.AppendLine("    $task.Wait() | Out-Null");
+            sb.AppendLine("  }");
+            sb.AppendLine("}");
+            sb.AppendLine("Remove-NetNat -Name 'ANM-Hotspot-VPN-NAT' -Confirm:$false -ErrorAction SilentlyContinue");
+            sb.AppendLine("Remove-NetFirewallRule -DisplayName 'ANM-Hotspot-VPN-Proxy' -ErrorAction SilentlyContinue");
+            sb.AppendLine("netsh interface portproxy delete v4tov4 listenaddress=" + gw + " listenport=" + httpP + " 2>$null | Out-Null");
+            sb.AppendLine("netsh interface portproxy delete v4tov4 listenaddress=" + gw + " listenport=" + socksP + " 2>$null | Out-Null");
+            sb.AppendLine("try {");
+            sb.AppendLine("  $netShare = New-Object -ComObject HNetCfg.HNetShare");
+            sb.AppendLine("  foreach ($c in $netShare.EnumEveryConnection) {");
+            sb.AppendLine("    $cfg2 = $netShare.INetSharingConfigurationForINetConnection.Invoke($c)");
+            sb.AppendLine("    if ($cfg2.SharingEnabled) { $cfg2.DisableSharing() }");
+            sb.AppendLine("  }");
+            sb.AppendLine("} catch {}");
+            sb.AppendLine("Write-Output 'HOTSPOT_STOPPED'");
+            return sb.ToString();
+        }
+
+        private void RefreshHotspotScript()
+        {
+            if (txtHsScript == null) return;
+            txtHsScript.Text = hsScriptTab == "stop" ? BuildHotspotStopPsScript() : BuildHotspotStartPsScript();
+        }
+
+        private string RunPowerShellPossiblyElevated(string script, int timeoutMs, out int exitCode)
+        {
+            if (IsAdmin())
+            {
+                return RunPowerShellEncoded(script, timeoutMs, out exitCode);
+            }
+            exitCode = -1;
+            string tmpOut = Path.Combine(Path.GetTempPath(), "anm_hs_" + Guid.NewGuid().ToString("N") + ".txt");
+            try
+            {
+                string wrapped = script + "\r\n";
+                string runner = "try { & { " + wrapped + " } *>&1 | Out-File -FilePath '" + SanitizePsSingleQuote(tmpOut) + "' -Encoding UTF8 } catch { $_.Exception.Message | Out-File -FilePath '" + SanitizePsSingleQuote(tmpOut) + "' -Encoding UTF8; exit 1 }";
+                ProcessStartInfo psi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand " + EncodePsCommand(runner))
+                {
+                    UseShellExecute = true,
+                    Verb = "runas",
+                    WindowStyle = ProcessWindowStyle.Hidden
+                };
+                using (Process p = Process.Start(psi))
+                {
+                    if (p != null)
+                    {
+                        if (!p.WaitForExit(timeoutMs > 0 ? timeoutMs : 25000))
+                        {
+                            try { p.Kill(); } catch { }
+                            return "Timeout";
+                        }
+                        exitCode = p.ExitCode;
+                    }
+                }
+                if (File.Exists(tmpOut)) return File.ReadAllText(tmpOut, Encoding.UTF8).Trim();
+                return "";
+            }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
+            finally
+            {
+                try { if (File.Exists(tmpOut)) File.Delete(tmpOut); } catch { }
+            }
+        }
+
+        private async Task ToggleHotspotAsync()
+        {
+            if (hsBusy) return;
+            if (!hsActive)
+            {
+                bool isErr = false;
+                string vMsg = ValidateHotspotConfiguration(out isErr);
+                if (isErr)
+                {
+                    MessageBox.Show(vMsg, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+            }
+
+            hsBusy = true;
+            UpdateHotspotButtonsAndTabs();
+            UpdateHotspotStatusLabels();
+            try
+            {
+                bool starting = !hsActive;
+                string ps = starting ? BuildHotspotStartPsScript() : BuildHotspotStopPsScript();
+                int ec = 0;
+                string res = await Task.Run(() => RunPowerShellPossiblyElevated(ps, 30000, out ec));
+                if (starting)
+                {
+                    if (ec == 0 && res.IndexOf("HOTSPOT_OK", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        hsActive = true;
+                        hsActiveAdapterIp = hsDedicatedGw ? hsGwIp : "192.168.137.1";
+                        AppendLog((isEn ? "Wi-Fi Hotspot started: " : "Точку Wi-Fi запущено: ") + hsSsid + " (" + hsActiveAdapterIp + ")");
+                        if (hsRouteVpn && (hsVpnSource == "auto-vpn" || hsVpnSource == "custom-adapter") && res.IndexOf("VPN_ADAPTER=NONE", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            MessageBox.Show(
+                                isEn
+                                    ? "Wi-Fi Hotspot started on dedicated gateway " + hsActiveAdapterIp + ", but no active Windows VPN adapter was detected.\nConnect your VPN in the VPN tab or switch VPN source to Tor / sing-box."
+                                    : "Точку Wi-Fi запущено з окремим шлюзом " + hsActiveAdapterIp + ", але активний Windows VPN-адаптер не виявлено.\nУвімкніть VPN у розділі «VPN» або оберіть джерело Tor / sing-box.",
+                                AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                    }
+                    else
+                    {
+                        hsActive = false;
+                        MessageBox.Show(
+                            (isEn ? "Could not start Wi-Fi Hotspot:\n\n" : "Не вдалося запустити точку Wi-Fi:\n\n") + (string.IsNullOrEmpty(res) ? "Exit code " + ec : res),
+                            AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    }
+                }
+                else
+                {
+                    hsActive = false;
+                    hsConnectedClients = 0;
+                    hsActiveAdapterIp = "";
+                    AppendLog(isEn ? "Wi-Fi Hotspot stopped and NAT/proxy rules rolled back." : "Точку Wi-Fi зупинено, правила NAT/проксі відкочено.");
+                }
+            }
+            finally
+            {
+                hsBusy = false;
+                UpdateHotspotButtonsAndTabs();
+                UpdateHotspotStatusLabels();
+            }
+            await RefreshHotspotStatusAsync(true);
+        }
+
+        private async Task RefreshHotspotStatusAsync(bool silent)
+        {
+            string probe =
+                "try {\r\n" +
+                "  $p = [Windows.Networking.Connectivity.NetworkInformation,Windows.Networking.Connectivity,ContentType=WindowsRuntime]::GetInternetConnectionProfile()\r\n" +
+                "  if ($p) {\r\n" +
+                "    $m = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::CreateFromConnectionProfile($p)\r\n" +
+                "    $st = $m.TetheringOperationalState.ToString()\r\n" +
+                "    $cc = $m.ClientCount\r\n" +
+                "    $ad = Get-NetAdapter | Where-Object { $_.InterfaceDescription -like '*Wi-Fi Direct Virtual Adapter*' -and $_.Status -eq 'Up' } | Select-Object -First 1\r\n" +
+                "    $ip = ''\r\n" +
+                "    if ($ad) { $ip = (Get-NetIPAddress -InterfaceIndex $ad.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty IPAddress) }\r\n" +
+                "    Write-Output ('HS_STAT|' + $st + '|' + $cc + '|' + $ip)\r\n" +
+                "  } else { Write-Output 'HS_STAT|Off|0|' }\r\n" +
+                "} catch { Write-Output 'HS_STAT|Unknown|0|' }";
+            int ec = 0;
+            string outTxt = await Task.Run(() => RunPowerShellEncoded(probe, 10000, out ec));
+            foreach (string rawLine in outTxt.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (rawLine.StartsWith("HS_STAT|"))
+                {
+                    string[] parts = rawLine.Split('|');
+                    if (parts.Length >= 4)
+                    {
+                        hsActive = string.Equals(parts[1], "On", StringComparison.OrdinalIgnoreCase);
+                        hsConnectedClients = ParseIntSafe(parts[2], 0, 0, 64);
+                        hsActiveAdapterIp = parts[3].Trim();
+                    }
+                    break;
+                }
+            }
+            if (!this.IsDisposed)
+            {
+                UpdateHotspotButtonsAndTabs();
+                UpdateHotspotStatusLabels();
+                if (!silent) AppendLog((isEn ? "Hotspot status: " : "Статус точки Wi-Fi: ") + (hsActive ? "ON" : "OFF") + ", clients: " + hsConnectedClients);
+            }
+        }
+
+        private void RollbackHotspotOnExit()
+        {
+            if (!hsActive || !hsAutoRollback) return;
+            hsActive = false;
+            try
+            {
+                int ec = 0;
+                RunPowerShellEncoded(BuildHotspotStopPsScript(), 8000, out ec);
+            }
+            catch { }
+        }
+
+        private void UpdateHotspotStatusLabels()
+        {
+            if (lblHsStatusVal == null) return;
+            string gwDisplay = !string.IsNullOrEmpty(hsActiveAdapterIp) ? hsActiveAdapterIp : (hsDedicatedGw ? hsGwIp : "192.168.137.1");
+            if (hsBusy)
+            {
+                lblHsStatusVal.Text = isEn ? "Applying Wi-Fi Hotspot settings..." : "Застосування налаштувань точки Wi-Fi...";
+                lblHsStatusVal.ForeColor = cAccent;
+            }
+            else if (hsActive)
+            {
+                lblHsStatusVal.Text = (isEn ? "Active — " : "Активна — ") + hsSsid;
+                lblHsStatusVal.ForeColor = Color.FromArgb(52, 211, 153);
+            }
+            else
+            {
+                lblHsStatusVal.Text = isEn ? "Inactive (ready to start)" : "Вимкнено (готово до запуску)";
+                lblHsStatusVal.ForeColor = cText;
+            }
+
+            string routeTxt;
+            if (!hsRouteVpn) routeTxt = isEn ? "Direct Internet (no VPN)" : "Прямий інтернет (без VPN)";
+            else if (hsVpnSource == "tor") routeTxt = "Tor (" + gwDisplay + ":" + hsHttpPort + " / SOCKS5:" + hsSocksPort + ")";
+            else if (hsVpnSource == "singbox") routeTxt = "sing-box VLESS/Hy2/TUIC (" + gwDisplay + ":" + hsHttpPort + ")";
+            else if (hsVpnSource == "custom-adapter") routeTxt = "VPN Adapter: " + (string.IsNullOrEmpty(hsVpnAdapter) ? "—" : hsVpnAdapter);
+            else routeTxt = isEn ? "Windows VPN Adapter (ICS + NAT)" : "Windows VPN-адаптер (ICS + NAT)";
+
+            lblHsRouteSummary.Text = (isEn ? "Wi-Fi Gateway: " : "Шлюз Wi-Fi: ") + gwDisplay + "/" + MaskToCidrPrefix(hsMask) + "  →  " + routeTxt;
+            lblHsClientsVal.Text = (isEn ? "Connected Wi-Fi clients: " : "Підключених Wi-Fi клієнтів: ") + hsConnectedClients + " / " + hsMaxClients + "   ·   " + (isEn ? "PC main gateway untouched" : "Основний шлюз ПК не змінюється");
+            if (lblHsAutoSummary != null)
+            {
+                string modeLabel = hsAutoGateway
+                    ? (isEn ? "[AUTO]" : "[АВТО]")
+                    : (isEn ? "[MANUAL]" : "[РУЧНИЙ]");
+                lblHsAutoSummary.Text = modeLabel + "  " + (isEn ? "Gateway: " : "Шлюз: ") + hsGwIp + "/" + MaskToCidrPrefix(hsMask)
+                    + "  ·  DHCP: " + hsDhcpStart + "–" + hsDhcpEnd
+                    + "  ·  DNS: " + hsDns1 + (string.IsNullOrEmpty(hsDns2) ? "" : " / " + hsDns2);
+            }
+        }
+
+        private void UpdateHotspotButtonsAndTabs()
+        {
+            if (btnHsToggle == null) return;
+            btnHsToggle.Enabled = !hsBusy;
+            if (hsActive)
+            {
+                btnHsToggle.Text = hsBusy ? (isEn ? "Stopping..." : "Зупинка...") : (isEn ? "Stop Wi-Fi Hotspot" : "Вимкнути точку Wi-Fi");
+                btnHsToggle.BackColor = Color.FromArgb(220, 38, 38);
+                btnHsToggle.ForeColor = Color.White;
+                btnHsToggle.FlatAppearance.BorderColor = Color.FromArgb(239, 68, 68);
+            }
+            else
+            {
+                btnHsToggle.Text = hsBusy ? (isEn ? "Starting..." : "Запуск...") : (isEn ? "Start Wi-Fi Hotspot" : "Увімкнути точку Wi-Fi");
+                btnHsToggle.BackColor = Color.FromArgb(5, 150, 105);
+                btnHsToggle.ForeColor = Color.White;
+                btnHsToggle.FlatAppearance.BorderColor = Color.FromArgb(16, 185, 129);
+            }
+            Button[] secBtns = new Button[] { btnHsRefresh, btnHsSyncVpn, btnHsShowPass, btnHsGenPass, btnHsPreset192, btnHsPreset10, btnHsPreset172, btnHsScrCopy, btnHsScrSave };
+            foreach (Button b in secBtns)
+            {
+                if (b == null) continue;
+                b.BackColor = cCard;
+                b.ForeColor = b == btnHsSyncVpn || b == btnHsRefresh ? cAccent : cText;
+                b.FlatAppearance.BorderColor = cCardBorder;
+            }
+            if (btnHsManualToggle != null)
+            {
+                btnHsManualToggle.BackColor = hsManualGwExpanded ? cNavActive : cInput;
+                btnHsManualToggle.ForeColor = hsManualGwExpanded ? cAccent : cText;
+                btnHsManualToggle.FlatAppearance.BorderColor = hsManualGwExpanded ? cAccent : cCardBorder;
+            }
+            if (pnlHsManualGw != null)
+            {
+                pnlHsManualGw.BackColor = cCard;
+            }
+            if (btnHsScrStart != null && btnHsScrStop != null)
+            {
+                bool st = hsScriptTab != "stop";
+                btnHsScrStart.BackColor = st ? cNavActive : cInput;
+                btnHsScrStart.ForeColor = st ? cAccent : cTextMuted;
+                btnHsScrStart.FlatAppearance.BorderColor = st ? cAccent : cCardBorder;
+                btnHsScrStop.BackColor = !st ? cNavActive : cInput;
+                btnHsScrStop.ForeColor = !st ? cAccent : cTextMuted;
+                btnHsScrStop.FlatAppearance.BorderColor = !st ? cAccent : cCardBorder;
+            }
+        }
+
+        private void ApplyHotspotLanguage()
+        {
+            if (lblHsStatusTitle == null) return;
+            lblHsStatusTitle.Text = isEn ? "VPN WI-FI ACCESS POINT STATUS" : "СТАТУС ТОЧКИ WI-FI ДОСТУПУ З VPN";
+            btnHsRefresh.Text = isEn ? "Check status" : "Оновити статус";
+            btnHsSyncVpn.Text = isEn ? "Sync with active VPN (" + vpnProtocol.ToUpperInvariant() + ")" : "Підхопити налаштування з VPN (" + vpnProtocol.ToUpperInvariant() + ")";
+            lblHsCardApTitle.Text = isEn ? "Wi-Fi Access Point & VPN Sharing" : "Параметри точки Wi-Fi та роздача VPN";
+            lblHsSsid.Text = isEn ? "Wi-Fi Name (SSID)" : "Назва мережі (SSID)";
+            lblHsPass.Text = isEn ? "WPA2/WPA3 Password (8+)" : "Пароль WPA2/WPA3 (8+)";
+            btnHsGenPass.Text = isEn ? "Generate" : "Згенерувати";
+            lblHsBand.Text = isEn ? "Frequency Band" : "Діапазон частот";
+            lblHsMaxClients.Text = isEn ? "Max clients" : "Макс. клієнтів";
+            lblHsWifiAdapter.Text = isEn ? "Wi-Fi adapter" : "Wi-Fi адаптер";
+            chkHsRouteVpn.Text = isEn ? "Share Wi-Fi traffic through VPN" : "Роздавати Wi-Fi вже з VPN";
+            chkHsAutoRollback.Text = isEn ? "Stop Hotspot & rollback NAT/proxy rules on exit" : "Вимикати точку Wi-Fi та відкочувати правила при закритті";
+            lblHsVpnSource.Text = isEn ? "VPN traffic source for Wi-Fi clients" : "Джерело VPN-трафіку для клієнтів Wi-Fi";
+            lblHsVpnAdapter.Text = isEn ? "VPN adapter name (optional for Auto)" : "Назва VPN-адаптера (опційно для Авто)";
+            lblHsHttpPort.Text = isEn ? "Hotspot HTTP proxy port" : "HTTP-проксі порт";
+            lblHsSocksPort.Text = isEn ? "Hotspot SOCKS5 port" : "SOCKS5 порт";
+
+            int prevSrc = cmbHsVpnSource.SelectedIndex >= 0 ? cmbHsVpnSource.SelectedIndex : 0;
+            suppressHsEvents = true;
+            try
+            {
+                cmbHsVpnSource.Items.Clear();
+                cmbHsVpnSource.Items.AddRange(isEn
+                    ? new object[] { "Active Windows VPN adapter (ICS + NAT)", "Specific VPN adapter (WireGuard / OpenVPN)", "Local Tor tunnel (subnet-scoped proxy)", "sing-box (VLESS / Hysteria 2 / TUIC)" }
+                    : new object[] { "Активний Windows VPN-адаптер (ICS + NAT)", "Конкретний VPN-адаптер (WireGuard / OpenVPN)", "Локальний тунель Tor (проксі підмережі)", "sing-box (VLESS / Hysteria 2 / TUIC)" });
+                cmbHsVpnSource.SelectedIndex = Math.Min(prevSrc, cmbHsVpnSource.Items.Count - 1);
+            }
+            finally { suppressHsEvents = false; }
+
+            lblHsCardGwTitle.Text = isEn ? "Dedicated Gateway ONLY for Wi-Fi Hotspot" : "Окремий шлюз тільки для роздачі Wi-Fi";
+            if (chkHsAutoGw != null)
+                chkHsAutoGw.Text = isEn ? "Automatic gateway configuration for Wi-Fi Hotspot (recommended)" : "Автоматичне налаштування шлюзу для роздачі Wi-Fi (рекомендовано)";
+            chkHsDedicatedGw.Text = isEn ? "Use an isolated gateway subnet exclusively for Wi-Fi Hotspot" : "Використовувати окрему підмережу і шлюз тільки для Wi-Fi";
+            lblHsGwIp.Text = isEn ? "Hotspot Gateway IP" : "Шлюз Wi-Fi (IPv4)";
+            lblHsMask.Text = isEn ? "Hotspot Subnet Mask" : "Маска підмережі";
+            lblHsDhcpStart.Text = isEn ? "DHCP Range Start" : "DHCP початок";
+            lblHsDhcpEnd.Text = isEn ? "DHCP Range End" : "DHCP кінець";
+            lblHsDns1.Text = isEn ? "Hotspot DNS 1" : "DNS 1 (Wi-Fi)";
+            lblHsDns2.Text = isEn ? "Hotspot DNS 2" : "DNS 2 (Wi-Fi)";
+            chkHsKeepMainGw.Text = isEn ? "Keep PC's main LAN gateway completely untouched" : "Не змінювати основний шлюз та LAN ПК";
+            chkHsIsolateProxy.Text = isEn ? "Restrict local proxy access to Wi-Fi subnet only" : "Обмежити проксі лише підмережею Wi-Fi";
+            lblHsGwNote.Text = isEn
+                ? "Isolation guarantee: This gateway is bound strictly to icssvc ScopeAddress and the Microsoft Wi-Fi Direct Virtual Adapter. Your PC's main Ethernet/Wi-Fi IP address and default gateway remain untouched."
+                : "Гарантія ізоляції: цей шлюз призначається виключно для icssvc (ScopeAddress) та Microsoft Wi-Fi Direct Virtual Adapter. Основна IP-адреса й шлюз вашого ПК залишаються незмінними.";
+
+            lblHsScriptTitle.Text = isEn ? "Hotspot Automation Script" : "Скрипт точки Wi-Fi (PowerShell)";
+            btnHsScrStart.Text = isEn ? "Start Hotspot + VPN" : "Запуск Wi-Fi + VPN";
+            btnHsScrStop.Text = isEn ? "Stop & Rollback" : "Зупинка і відкат";
+            btnHsScrCopy.Text = isEn ? "Copy" : "Копіювати";
+            btnHsScrSave.Text = isEn ? "Save .ps1" : "Зберегти .ps1";
+
+            UpdateHotspotManualToggleText();
+            UpdateHotspotButtonsAndTabs();
+            UpdateHotspotStatusLabels();
+            RefreshHotspotValidation();
+        }
+
         private void BuildSpeedTestView()
         {
             pnlSpeedTest = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Visible = false };
@@ -10374,6 +11796,7 @@ __HOSTS_INIT__
         {
             if (disposing)
             {
+                RollbackHotspotOnExit();
                 StopTorAndRestoreProxy();
                 RollbackCreatedVpnProfiles();
                 if (speedCts != null) { try { speedCts.Cancel(); speedCts.Dispose(); } catch { } speedCts = null; }

@@ -12,6 +12,7 @@ export type NavSection =
   | 'devices'
   | 'router'
   | 'vpn'
+  | 'hotspot'
   | 'speedtest'
   | 'script'
   | 'topology'

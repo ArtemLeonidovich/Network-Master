@@ -11,6 +11,7 @@ import {
   Plus,
   Printer,
   Radar,
+  Radio,
   Router,
   Settings,
   Shield,
@@ -45,6 +46,7 @@ const NAV_ICONS: Array<{ id: NavSection; icon: typeof Network }> = [
   { id: 'devices', icon: Radar },
   { id: 'router', icon: Router },
   { id: 'vpn', icon: Shield },
+  { id: 'hotspot', icon: Radio },
   { id: 'speedtest', icon: Gauge },
   { id: 'script', icon: FileCode2 },
   { id: 'settings', icon: Settings },
@@ -91,6 +93,9 @@ export function Sidebar({
     vpn: isUk
       ? 'Перенаправлення всього трафіку через VPN, вибір локації та маскування IP'
       : 'Full-tunnel VPN routing, location picker, and IP masking',
+    hotspot: isUk
+      ? 'Роздача Wi-Fi із VPN-трафіком та окремим шлюзом тільки для точки доступу'
+      : 'Share VPN-routed Wi-Fi with a dedicated gateway exclusively for hotspot clients',
     speedtest: isUk
       ? 'Графічний тест швидкості інтернету (Ping, Download, Upload) та показ вашого IP'
       : 'Graphical speed test (Ping, Download, Upload) with current IP display',

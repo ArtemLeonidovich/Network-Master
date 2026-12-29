@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  ChevronDown,
   Copy,
   Download,
   FolderPlus,
   Info,
   MonitorCog,
   RotateCcw,
+  ShieldAlert,
   Terminal,
 } from 'lucide-react';
 import { APP_NAME, EXE_DOWNLOAD_FILENAME } from '../constants';
@@ -127,6 +129,75 @@ function buildIntegrationPs1(settings: AppIntegrationSettings, isUk: boolean): s
   return lines.join('\n');
 }
 
+export function buildWindowsFullNetworkResetPs1(isUk: boolean): string {
+  const lines: string[] = [
+    `# ${APP_NAME} — ${isUk ? 'Повне відновлення мережевих, VPN та Proxy налаштувань Windows за замовчуванням' : 'Full Windows Network, VPN & Proxy Reset to Defaults'}`,
+    `# ${isUk ? 'Вирішує проблему, коли WhatsApp Desktop, Microsoft Store або інші програми не бачать мережу попри наявність інтернету.' : 'Fixes WhatsApp Desktop, Microsoft Store, and UWP/desktop apps not detecting the network despite active internet.'}`,
+    `$ErrorActionPreference = 'SilentlyContinue'`,
+    ``,
+    `# 1. ${isUk ? 'Зупинка локальних тунелів Tor / sing-box та відключення VPN' : 'Stop local Tor / sing-box tunnels & disconnect VPN'}`,
+    `Get-Process -Name 'tor','sing-box' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue`,
+    `rasdial /disconnect | Out-Null`,
+    `Get-VpnConnection -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'VPN-*' -or $_.Name -like 'ANM-*' } | ForEach-Object {`,
+    `  Remove-VpnConnection -Name $_.Name -Force -PassThru:$false -ErrorAction SilentlyContinue`,
+    `}`,
+    ``,
+    `# 2. ${isUk ? 'Вимкнення системного проксі WinINET (реєстр + миттєве оновлення для програм)' : 'Reset WinINET system proxy (registry + live refresh)'}`,
+    `$inetKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'`,
+    `Set-ItemProperty -Path $inetKey -Name 'ProxyEnable' -Value 0 -Type DWord -Force`,
+    `Remove-ItemProperty -Path $inetKey -Name 'ProxyServer' -ErrorAction SilentlyContinue`,
+    `Remove-ItemProperty -Path $inetKey -Name 'ProxyOverride' -ErrorAction SilentlyContinue`,
+    `Remove-ItemProperty -Path $inetKey -Name 'AutoConfigURL' -ErrorAction SilentlyContinue`,
+    `Set-ItemProperty -Path $inetKey -Name 'AutoDetect' -Value 1 -Type DWord -Force`,
+    `Add-Type -Namespace WinInetReset -Name Native -MemberDefinition '[DllImport("wininet.dll", SetLastError=true)] public static extern bool InternetSetOption(IntPtr hInternet, int dwOption, IntPtr lpBuffer, int dwBufferLength);'`,
+    `[WinInetReset.Native]::InternetSetOption([IntPtr]::Zero, 39, [IntPtr]::Zero, 0) | Out-Null`,
+    `[WinInetReset.Native]::InternetSetOption([IntPtr]::Zero, 37, [IntPtr]::Zero, 0) | Out-Null`,
+    ``,
+    `# 3. ${isUk ? 'Скидання проксі WinHTTP (критично для WhatsApp Desktop, Store, Windows Update)' : 'Reset WinHTTP proxy (critical for WhatsApp Desktop, Store & UWP apps)'}`,
+    `netsh winhttp reset proxy | Out-Null`,
+    `netsh winhttp reset tracing | Out-Null`,
+    ``,
+    `# 4. ${isUk ? 'Видалення правил брандмауера Kill Switch / проксі та відновлення вихідного трафіку' : 'Remove Kill Switch / proxy Firewall rules & restore default outbound policy'}`,
+    `Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'ANM-*' -or $_.DisplayName -like 'NetworkMaster*' } | Remove-NetFirewallRule -ErrorAction SilentlyContinue`,
+    `netsh advfirewall set allprofiles firewallpolicy blockinbound,allowoutbound | Out-Null`,
+    ``,
+    `# 5. ${isUk ? 'Зупинка точки Wi-Fi, очищення NAT, portproxy, ICS та ScopeAddress' : 'Stop Wi-Fi Hotspot, clear NAT, portproxy, ICS & custom ScopeAddress'}`,
+    `Remove-NetNat -Name 'ANM-Hotspot-VPN-NAT' -Confirm:$false -ErrorAction SilentlyContinue`,
+    `netsh interface portproxy reset | Out-Null`,
+    `try {`,
+    `  $ns = New-Object -ComObject HNetCfg.HNetShare`,
+    `  foreach ($c in $ns.EnumEveryConnection) {`,
+    `    $cfg = $ns.INetSharingConfigurationForINetConnection.Invoke($c)`,
+    `    if ($cfg.SharingEnabled) { $cfg.DisableSharing() }`,
+    `  }`,
+    `} catch {}`,
+    `$icsKey = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\icssvc\\Settings'`,
+    `if (Test-Path $icsKey) {`,
+    `  Remove-ItemProperty -Path $icsKey -Name 'ScopeAddress' -ErrorAction SilentlyContinue`,
+    `  Remove-ItemProperty -Path $icsKey -Name 'ScopeAddressBackup' -ErrorAction SilentlyContinue`,
+    `  Remove-ItemProperty -Path $icsKey -Name 'StandaloneDhcpAddress' -ErrorAction SilentlyContinue`,
+    `}`,
+    `Restart-Service -Name icssvc -Force -ErrorAction SilentlyContinue`,
+    ``,
+    `# 6. ${isUk ? 'Повернення активних адаптерів до автоматичного DHCP / DNS та скидання Winsock / TCP-IP' : 'Restore active adapters to automatic DHCP / DNS and reset Winsock / TCP-IP'}`,
+    `Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' } | ForEach-Object {`,
+    `  Set-NetIPInterface -InterfaceIndex $_.ifIndex -Dhcp Enabled -ErrorAction SilentlyContinue`,
+    `  Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses -ErrorAction SilentlyContinue`,
+    `}`,
+    `ipconfig /flushdns | Out-Null`,
+    `ipconfig /registerdns | Out-Null`,
+    `arp -d * 2>$null | Out-Null`,
+    `netsh winsock reset | Out-Null`,
+    `netsh int ip reset | Out-Null`,
+    `netsh int ipv6 reset | Out-Null`,
+    `Restart-Service -Name Dnscache -Force -ErrorAction SilentlyContinue`,
+    `Restart-Service -Name NlaSvc -Force -ErrorAction SilentlyContinue`,
+    ``,
+    `Write-Host '${isUk ? 'Усі мережеві, VPN та Proxy налаштування Windows відновлено за замовчуванням! Перезапустіть WhatsApp (або ПК для завершення скидання Winsock).' : 'All Windows Network, VPN & Proxy settings restored to defaults! Restart WhatsApp (or reboot PC to finish Winsock reset).'}' -ForegroundColor Green`,
+  ];
+  return lines.join('\n');
+}
+
 interface SettingsViewProps {
   lang: Lang;
   onDownload: (content: string, filename: string) => void;
@@ -145,6 +216,8 @@ export function SettingsView({ lang, onDownload }: SettingsViewProps) {
     }
   });
   const [copied, setCopied] = useState(false);
+  const [resetCopied, setResetCopied] = useState(false);
+  const [showResetScript, setShowResetScript] = useState(false);
 
   useEffect(() => {
     try {
@@ -166,11 +239,26 @@ export function SettingsView({ lang, onDownload }: SettingsViewProps) {
     [settings, isUk]
   );
 
+  const resetScriptContent = useMemo(
+    () => buildWindowsFullNetworkResetPs1(isUk),
+    [isUk]
+  );
+
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(scriptContent);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const handleCopyReset = async () => {
+    try {
+      await navigator.clipboard.writeText(resetScriptContent);
+      setResetCopied(true);
+      window.setTimeout(() => setResetCopied(false), 1800);
     } catch {
       // ignore clipboard errors
     }
@@ -317,6 +405,76 @@ export function SettingsView({ lang, onDownload }: SettingsViewProps) {
               }
             />
           </div>
+        </div>
+      </section>
+
+      {/* Emergency Windows Network, VPN & Proxy Full Reset */}
+      <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-amber-400/60 dark:border-amber-500/40 overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#D7E2EC] dark:border-[#3A5A75]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <ShieldAlert className="w-4 h-4 mt-0.5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <div>
+              <h2 className="text-sm font-semibold text-[#171A21] dark:text-white">
+                {isUk
+                  ? 'Відновлення мережі, VPN та Proxy Windows за замовчуванням'
+                  : 'Restore Windows Network, VPN & Proxy Settings to Defaults'}
+              </h2>
+              <p className="text-xs text-[#5B6E7F] dark:text-[#8F98A0] mt-0.5 leading-relaxed">
+                {isUk
+                  ? 'Вирішує проблему, коли WhatsApp Desktop, Microsoft Store або інші програми не бачать мережу попри працюючий інтернет: скидає проксі WinINET і WinHTTP, видаляє правила Kill Switch/NAT/portproxy, повертає DHCP/DNS та скидає стек Winsock/TCP-IP.'
+                  : 'Fixes WhatsApp Desktop, Microsoft Store, and other apps failing to see the network despite active internet: clears WinINET & WinHTTP proxies, removes Kill Switch/NAT/portproxy rules, restores automatic DHCP/DNS, and resets Winsock/TCP-IP.'}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="px-6 py-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() =>
+                onDownload(resetScriptContent, 'reset_windows_network_vpn_proxy.ps1')
+              }
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-md bg-amber-600 hover:bg-amber-700 text-white transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              {isUk
+                ? 'Відновити мережу, VPN та Proxy за замовчуванням (.ps1)'
+                : 'Restore Network, VPN & Proxy to Defaults (.ps1)'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleCopyReset()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-[#C5D2DF] dark:border-[#3A5A75] text-[#1A75B8] dark:text-[#66C0F4] hover:bg-[#DCE8F2] dark:hover:bg-[#1B2838] cursor-pointer"
+            >
+              {resetCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              {resetCopied ? (isUk ? 'Скопійовано' : 'Copied') : isUk ? 'Копіювати команди' : 'Copy commands'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowResetScript((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#1B2838] cursor-pointer"
+            >
+              <span>{isUk ? 'Що саме буде скинуто' : 'View reset commands'}</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform ${showResetScript ? 'rotate-180' : ''}`}
+              />
+            </button>
+          </div>
+
+          {showResetScript && (
+            <pre className="p-4 rounded-lg bg-[#101822] text-[#C7D5E0] border border-[#3A5A75]/60 text-[11px] font-mono overflow-x-auto max-h-64 whitespace-pre">
+              {resetScriptContent}
+            </pre>
+          )}
+
+          <p className="text-[11px] text-[#5B6E7F] dark:text-[#8F98A0]">
+            {isUk
+              ? 'У Windows-програмі AdvancedNetworkMaster.exe кнопка в розділі «Налаштування» виконує це повне відновлення автоматично в один клік (із запитом прав Адміністратора).'
+              : 'Inside AdvancedNetworkMaster.exe on Windows, the Settings button executes this full recovery automatically in one click (with Administrator elevation).'}
+          </p>
         </div>
       </section>
 

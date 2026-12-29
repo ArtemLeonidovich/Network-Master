@@ -9,6 +9,7 @@ export const UI_TEXT = {
       devices: 'Пристрої та папки',
       router: 'Роутер',
       vpn: 'VPN',
+      hotspot: 'Точка Wi-Fi',
       speedtest: 'Тест швидкості',
       script: 'Готовий скрипт',
       topology: 'Топологія і підмережа',
@@ -67,6 +68,10 @@ export const UI_TEXT = {
       vpn: {
         title: 'VPN та захист трафіку',
         subtitle: 'Перенаправлення всього трафіку через VPN, вибір локації та приховування IP-адреси',
+      },
+      hotspot: {
+        title: 'Точка Wi-Fi доступу з VPN',
+        subtitle: 'Роздача Wi-Fi із маршрутизацією через VPN та виділеним шлюзом тільки для точки доступу',
       },
       speedtest: {
         title: 'Тест швидкості інтернету',
@@ -277,6 +282,7 @@ export const UI_TEXT = {
       devices: 'Devices & Shares',
       router: 'Router',
       vpn: 'VPN',
+      hotspot: 'Wi-Fi Hotspot',
       speedtest: 'Speed Test',
       script: 'Generated Script',
       topology: 'Topology & Subnet',
@@ -333,6 +339,10 @@ export const UI_TEXT = {
       vpn: {
         title: 'VPN & Traffic Routing',
         subtitle: 'Route all traffic through a full-tunnel VPN, pick a location, and mask your local identity',
+      },
+      hotspot: {
+        title: 'VPN Wi-Fi Hotspot',
+        subtitle: 'Share Wi-Fi routed through VPN with an isolated gateway dedicated exclusively to hotspot clients',
       },
       speedtest: {
         title: 'Internet Speed Test',

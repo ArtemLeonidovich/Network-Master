@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.10';
+export const APP_VERSION = '1.1.12';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,40 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.12',
+    date: '2026-12-29',
+    changes: {
+      uk: [
+        'У розділі «Налаштування» додано кнопку повного відновлення всіх мережевих, VPN та Proxy налаштувань Windows за замовчуванням: очищає системний WinINET та WinHTTP проксі (вирішує проблему, коли WhatsApp Desktop або Microsoft Store не бачать мережу), знімає правила Kill Switch/брандмауера ANM, відключає VPN/Hotspot/NAT/ICS, скидає адаптери на авто-DHCP/DNS та перезапускає стек Winsock/TCP-IP і служби Dnscache/NlaSvc.',
+        'У розділі «Точка Wi-Fi» налаштування шлюзу для роздачі Wi-Fi тепер працює автоматично за замовчуванням — програма сама обирає вільну ізольовану підмережу (192.168.137.1/24 → 10.137.0.1/24 → 172.24.0.1/24) без конфліктів з основною мережею ПК.',
+        'Усі поля ручного введення параметрів шлюзу (IP, маска, діапазон DHCP, DNS та параметри ізоляції) приховано у випадаюче меню, щоб не перевантажувати інтерфейс.',
+      ],
+      en: [
+        'Added a one-click "Reset all Windows Network, VPN & Proxy settings to defaults" button in Settings: clears WinINET & WinHTTP proxies (fixing WhatsApp Desktop / Microsoft Store "no network" issues), removes ANM Kill Switch/Firewall rules, stops VPN/Hotspot/NAT/ICS, restores adapters to DHCP/auto-DNS, and resets Winsock, TCP/IP, Dnscache, and NlaSvc.',
+        'Enabled automatic Wi-Fi Hotspot gateway configuration by default — automatically picks a conflict-free isolated subnet (192.168.137.1/24 → 10.137.0.1/24 → 172.24.0.1/24) while keeping the PC’s main LAN gateway untouched.',
+        'Moved all manual Wi-Fi Hotspot gateway presets and inputs (Gateway IP, Subnet Mask, DHCP range, DNS, isolation toggles) into a collapsible dropdown panel.',
+      ],
+    },
+  },
+  {
+    version: '1.1.11',
+    date: '2026-12-29',
+    changes: {
+      uk: [
+        'Додано новий розділ меню «Точка Wi-Fi» для створення точки доступу Wi-Fi, яка роздає інтернет уже через VPN (підтримуються активний Windows VPN-адаптер через ICS/NAT, окремий VPN-адаптер WireGuard/OpenVPN, локальний тунель Tor та sing-box VLESS + Reality / Hysteria 2 / TUIC v5).',
+        'Реалізовано виділений ізольований шлюз і підмережу виключно для роздачі Wi-Fi (швидкі пресети 192.168.137.1/24, 10.137.0.1/24, 172.24.0.1/24, власні DHCP-діапазон та DNS 1.1.1.1 / 9.9.9.9) — основний LAN-адаптер і шлюз самого ПК залишаються повністю незмінними.',
+        'Додано автоматичну перевірку перетину підмережі точки Wi-Fi з основною локальною мережею ПК, генератор надійних WPA2/WPA3-паролів, синхронізацію з активним VPN в один клік та готові скрипти запуску і відкату для Windows, Linux і macOS.',
+        'У Windows-версії додано живий запуск/зупинку точки доступу через Windows Mobile Hotspot (WinRT), моніторинг кількості підключених Wi-Fi клієнтів і автоматичне вимкнення з відкатом правил NAT/проксі/ICS при закритті програми.',
+      ],
+      en: [
+        'Added a new "Wi-Fi Hotspot" menu section to broadcast a Wi-Fi access point already routed through VPN (supporting active Windows VPN adapters via ICS/NAT, custom WireGuard/OpenVPN adapters, local Tor tunnel, and sing-box VLESS + Reality / Hysteria 2 / TUIC v5).',
+        'Added a dedicated isolated gateway and subnet exclusively for Wi-Fi Hotspot clients (quick presets 192.168.137.1/24, 10.137.0.1/24, 172.24.0.1/24, custom DHCP pool and Hotspot DNS 1.1.1.1 / 9.9.9.9) while leaving the PC’s main LAN adapter and default gateway completely untouched.',
+        'Added automatic subnet overlap detection against the PC’s primary LAN, a strong WPA2/WPA3 passphrase generator, one-click sync with the active VPN mode, and full Start/Stop rollback scripts for Windows, Linux, and macOS.',
+        'Added native Windows Mobile Hotspot (WinRT) one-click Start/Stop, live connected client count monitoring, and automatic Hotspot stop & NAT/proxy/ICS rollback on application exit.',
+      ],
+    },
+  },
   {
     version: '1.1.10',
     date: '2026-12-29',

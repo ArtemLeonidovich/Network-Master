@@ -36,6 +36,7 @@ import { PrintersView } from './components/PrintersView';
 import { DevicesAndSharesView } from './components/DevicesAndSharesView';
 import { RouterView } from './components/RouterView';
 import { VpnProtocol, VpnView } from './components/VpnView';
+import { HotspotView } from './components/HotspotView';
 import { SpeedTestView } from './components/SpeedTestView';
 import { ScriptView } from './components/ScriptView';
 import { TopologyView } from './components/TopologyView';
@@ -43,6 +44,7 @@ import { UpdatesAndExeView } from './components/UpdatesAndExeView';
 import { SettingsView } from './components/SettingsView';
 import { FlagGB, FlagUA } from './components/LanguageFlags';
 import { LanDevice, NetworkShare, ShareFileEntry } from './utils/networkTools';
+import { DEFAULT_HOTSPOT_CONFIG, HotspotConfig } from './utils/hotspotScriptBuilder';
 
 const STORAGE_KEYS = {
   network: 'network_master_network_v2',
@@ -54,6 +56,7 @@ const STORAGE_KEYS = {
   session: 'network_master_session_v1',
   deviceNames: 'network_master_device_names_v1',
   favorites: 'network_master_favorites_v1',
+  hotspot: 'network_master_hotspot_v1',
 };
 
 interface SavedSessionPrefs {
@@ -78,6 +81,7 @@ const VALID_SECTIONS: NavSection[] = [
   'devices',
   'router',
   'vpn',
+  'hotspot',
   'speedtest',
   'script',
   'topology',
@@ -184,6 +188,10 @@ export default function App() {
       ? initialSession.vpnProtocol
       : 'tor'
   );
+  const [hotspotConfig, setHotspotConfig] = useState<HotspotConfig>(() => ({
+    ...DEFAULT_HOTSPOT_CONFIG,
+    ...readJson<Partial<HotspotConfig>>(STORAGE_KEYS.hotspot, {}),
+  }));
 
   // Dark theme by default unless user explicitly switched to light
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -278,6 +286,14 @@ export default function App() {
       // ignore
     }
   }, [deviceNames]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.hotspot, JSON.stringify(hotspotConfig));
+    } catch {
+      // ignore
+    }
+  }, [hotspotConfig]);
 
   useEffect(() => {
     try {
@@ -889,6 +905,20 @@ export default function App() {
               onVpnProtocolChange={setVpnProtocol}
               hideLocalIdentity={hideLocalIdentity}
               onHideLocalIdentityChange={setHideLocalIdentity}
+              onDownload={downloadFile}
+            />
+          )}
+
+          {section === 'hotspot' && (
+            <HotspotView
+              lang={lang}
+              targetOS={targetOS}
+              network={network}
+              vpnProtocol={vpnProtocol}
+              vpnProfileName={vpnProfileName}
+              vpnRouteEnabled={vpnRouteEnabled}
+              config={hotspotConfig}
+              onChange={setHotspotConfig}
               onDownload={downloadFile}
             />
           )}
