@@ -11,6 +11,7 @@ import {
   KeyRound,
   Network,
   Radio,
+  ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
   Wifi,
@@ -149,6 +150,28 @@ export function HotspotView({
     }
   };
 
+  const toggleHotspotMaxSecurity = (enable: boolean) => {
+    if (!enable) {
+      patch({ maxSecurity: false });
+      return;
+    }
+    const useSingBox = vpnProtocol === 'vless' || vpnProtocol === 'hysteria2' || vpnProtocol === 'tuic';
+    patch({
+      maxSecurity: true,
+      routeViaVpn: true,
+      vpnSource: useSingBox ? 'singbox' : 'tor',
+      proxyPort: useSingBox ? 10808 : 9080,
+      socksPort: useSingBox ? 10808 : 9050,
+      dedicatedGatewayOnly: true,
+      keepMainGatewayUntouched: true,
+      isolateHotspotProxy: true,
+      autoRollbackOnExit: true,
+      dnsPrimary: '1.1.1.1',
+      dnsSecondary: '9.9.9.9',
+      passphrase: config.passphrase.length >= 12 ? config.passphrase : generateStrongHotspotPassword(16),
+    });
+  };
+
   const clientSummaryText = [
     `SSID: ${effectiveConfig.ssid}`,
     `Password (WPA2/WPA3): ${effectiveConfig.passphrase}`,
@@ -225,6 +248,24 @@ export function HotspotView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => toggleHotspotMaxSecurity(!config.maxSecurity)}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                config.maxSecurity
+                  ? 'bg-indigo-600 border-indigo-500 text-white hover:bg-indigo-700'
+                  : 'bg-indigo-600/10 dark:bg-indigo-500/20 border-indigo-500/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-600 hover:text-white'
+              }`}
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              {config.maxSecurity
+                ? isUk
+                  ? 'Макс. захист: УВІМК'
+                  : 'Max Security: ON'
+                : isUk
+                  ? 'Макс. захист'
+                  : 'Max Security'}
+            </button>
             <button
               type="button"
               onClick={syncWithActiveVpn}
@@ -408,6 +449,26 @@ export function HotspotView({
 
             {/* VPN Routing Switch & Source */}
             <div className="pt-3 border-t border-[#D7E2EC] dark:border-[#3A5A75]/60 space-y-3">
+              {/* Max Security Toggle (same protection stack as VPN) */}
+              <div className="rounded-lg bg-indigo-50/70 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-700/50 p-3 flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
+                    <ShieldAlert className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                    {isUk ? 'Максимальний захист точки Wi-Fi (як у VPN)' : 'Hotspot Max Security (same as VPN)'}
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-indigo-800/85 dark:text-indigo-300/85">
+                    {isUk
+                      ? 'Автоматично активує шифрований тунель (Tor / sing-box), захист від витоку DNS (1.1.1.1 / 9.9.9.9), ізоляцію клієнтів від локальної мережі ПК та Kill Switch брандмауера.'
+                      : 'Automatically enables encrypted tunnel (Tor / sing-box), DNS leak guard (1.1.1.1 / 9.9.9.9), client-to-LAN isolation, and firewall Kill Switch.'}
+                  </p>
+                </div>
+                <ToggleSwitch
+                  checked={!!config.maxSecurity}
+                  onChange={(v) => toggleHotspotMaxSecurity(v)}
+                  ariaLabel={isUk ? 'Максимальний захист точки Wi-Fi' : 'Hotspot Max Security'}
+                />
+              </div>
+
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-[#171A21] dark:text-white flex items-center gap-1.5">

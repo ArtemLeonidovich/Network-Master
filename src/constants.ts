@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.12';
+export const APP_VERSION = '1.1.13';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.13',
+    date: '2026-12-29',
+    changes: {
+      uk: [
+        'Виправлено роботу та видимість точки доступу Wi-Fi у Windows: прибрано конфліктний класичний ICS (HNetCfg.HNetShare) та видалення IP на Wi-Fi Direct Virtual Adapter, які глушили трансляцію SSID; додано автоматичний запуск служби WlanSvc і Wi-Fi адаптера, перевірку підтримуваних діапазонів (IsBandSupported з безпечним діапазоном 2.4 ГГц за замовчуванням), коректну зупинку попередньої точки перед переналаштуванням, правильний ключ реєстру SharedAccess\\Parameters та фінальну перевірку статусу TetheringOperationalState = On.',
+        'У налаштуваннях точки доступу Wi-Fi додано режим «Максимальний захист» (кнопка в один клік та перемикач, як у розділі VPN): автоматично активує шифрований VPN/Tor тунель, захист від витоку DNS (1.1.1.1 / 9.9.9.9), ізоляцію клієнтів від локальної мережі ПК, брандмауерний Kill Switch та надійний WPA2/WPA3 пароль із чистим відкатом правил при вимкненні.',
+        'Перед закриттям програми додано вікно зі зворотним відліком (10 секунд), де можна одним кліком повернути всі мережеві, VPN, Proxy, Wi-Fi Hotspot та брандмауерні налаштування системи за замовчуванням перед виходом, закрити програму негайно або скасувати вихід.',
+      ],
+      en: [
+        'Fixed Windows Wi-Fi Hotspot startup and SSID visibility: removed conflicting legacy ICS (HNetCfg.HNetShare) and Wi-Fi Direct Virtual Adapter IP removal that dropped the SoftAP beacon; added WlanSvc & Wi-Fi adapter wake-up, band capability checks (IsBandSupported with universal 2.4 GHz default), clean stop-before-reconfigure, correct SharedAccess\\Parameters registry path, and final TetheringOperationalState = On verification.',
+        'Added a "Maximum Security" mode to Wi-Fi Hotspot settings (one-click button and toggle switch, matching the VPN section): enables encrypted VPN/Tor tunneling, DNS leak guard (1.1.1.1 / 9.9.9.9), client-to-LAN isolation, firewall Kill Switch, and strong WPA2/WPA3 passphrase with full rule cleanup on stop.',
+        'Added a 10-second Exit Countdown dialog before closing the application with options to restore all Windows network, VPN, Proxy, Wi-Fi Hotspot, and firewall settings to defaults before exiting, close immediately, or cancel.',
+      ],
+    },
+  },
   {
     version: '1.1.12',
     date: '2026-12-29',

@@ -10,6 +10,7 @@ import {
   Download,
   Menu,
   Moon,
+  Power,
   Sun,
 } from 'lucide-react';
 import { APP_AUTHOR, APP_NAME, APP_VERSION } from './constants';
@@ -41,7 +42,8 @@ import { SpeedTestView } from './components/SpeedTestView';
 import { ScriptView } from './components/ScriptView';
 import { TopologyView } from './components/TopologyView';
 import { UpdatesAndExeView } from './components/UpdatesAndExeView';
-import { SettingsView } from './components/SettingsView';
+import { SettingsView, buildWindowsFullNetworkResetPs1 } from './components/SettingsView';
+import { ExitCountdownModal } from './components/ExitCountdownModal';
 import { FlagGB, FlagUA } from './components/LanguageFlags';
 import { LanDevice, NetworkShare, ShareFileEntry } from './utils/networkTools';
 import { DEFAULT_HOTSPOT_CONFIG, HotspotConfig } from './utils/hotspotScriptBuilder';
@@ -203,6 +205,7 @@ export default function App() {
   });
 
   const [toast, setToast] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [exitModalOpen, setExitModalOpen] = useState(false);
 
   // Shared LAN discovery & SMB browsing state between Network tab map and Devices & Shares tab
   const [lanDevices, setLanDevices] = useState<LanDevice[]>([]);
@@ -638,6 +641,20 @@ export default function App() {
               <span className="hidden sm:inline">{t.downloadScript}</span>
               <span className="sm:hidden">{t.scriptShort}</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setExitModalOpen(true)}
+              title={
+                lang === 'uk'
+                  ? 'Завершити роботу (зворотний відлік із можливістю повернути мережу за замовчуванням)'
+                  : 'Exit app (countdown with option to restore system network defaults)'
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-amber-500/50 text-amber-700 dark:text-amber-400 hover:bg-amber-500/15 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Power className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">{lang === 'uk' ? 'Вихід' : 'Exit'}</span>
+            </button>
           </div>
         </header>
 
@@ -1005,6 +1022,35 @@ export default function App() {
           </button>
         </footer>
       </div>
+
+      <ExitCountdownModal
+        open={exitModalOpen}
+        lang={lang}
+        countdownSeconds={10}
+        onRestoreAndExit={() => {
+          downloadFile(
+            buildWindowsFullNetworkResetPs1(lang === 'uk'),
+            'reset_windows_network_vpn_proxy_defaults.ps1'
+          );
+          setVpnRouteEnabled(false);
+          setHotspotConfig((prev) => ({ ...prev, maxSecurity: false }));
+          setExitModalOpen(false);
+          showToast(
+            lang === 'uk'
+              ? 'Скрипт відновлення мережі завантажено. Запустіть його від імені адміністратора.'
+              : 'Network defaults reset script downloaded. Run it as Administrator.'
+          );
+        }}
+        onExitOnly={() => {
+          setExitModalOpen(false);
+          showToast(
+            lang === 'uk'
+              ? 'Сесію завершено без повного скидання мережевих налаштувань.'
+              : 'Session closed without full network reset.'
+          );
+        }}
+        onCancel={() => setExitModalOpen(false)}
+      />
 
       {toast && (
         <div

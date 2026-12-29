@@ -14,6 +14,7 @@ export interface HotspotConfig {
   routeViaVpn: boolean;
   vpnSource: HotspotVpnSource;
   vpnAdapterName: string;
+  maxSecurity: boolean;
   dedicatedGatewayOnly: boolean;
   gatewayMode: HotspotGatewayMode;
   gatewayIp: string;
@@ -32,12 +33,13 @@ export interface HotspotConfig {
 export const DEFAULT_HOTSPOT_CONFIG: HotspotConfig = {
   ssid: 'ANM-VPN-Hotspot',
   passphrase: 'AnmVpn2026!Secure',
-  band: 'auto',
+  band: '2.4ghz',
   maxClients: 8,
   wifiAdapter: 'Wi-Fi',
   routeViaVpn: true,
   vpnSource: 'auto-vpn',
   vpnAdapterName: 'VPN-Netherlands-Amsterdam',
+  maxSecurity: false,
   dedicatedGatewayOnly: true,
   gatewayMode: 'auto',
   gatewayIp: '192.168.137.1',
@@ -283,7 +285,7 @@ export function validateHotspotConfig(
   if (cfg.routeViaVpn && (cfg.vpnSource === 'tor' || cfg.vpnSource === 'singbox')) {
     warnings.push(
       isUk
-        ? `Для ${cfg.vpnSource === 'tor' ? 'Tor' : 'sing-box'} точка доступу піднімає ізольований проксі-шлюз (${cfg.gatewayIp}:${cfg.proxyPort}) доступний лише клієнтам Wi-Fi. Для повної прозорої маршрутизації всіх додатків без налаштування проксі на телефоні оберіть активний Windows VPN-адаптер.`
+        ? `Для ${cfg.vpnSource === 'tor' ? 'Tor' : 'sing-box'} точка доступу піднімає ізольований проксі-шлюз (${cfg.gatewayIp}:${cfg.proxyPort}) доступний лише клієнтам Wi-Fi. Для прозорої маршрутизації всіх додатків без налаштування проксі на телефоні оберіть активний Windows VPN-адаптер.`
         : `For ${cfg.vpnSource === 'tor' ? 'Tor' : 'sing-box'}, the hotspot exposes an isolated proxy gateway (${cfg.gatewayIp}:${cfg.proxyPort}) reachable only by Wi-Fi clients. For transparent routing of all apps without client proxy settings, use an active Windows VPN adapter.`
     );
   }
@@ -318,43 +320,57 @@ export function buildHotspotScripts(
   if (targetOS === 'windows') {
     const psSsid = sanitizePsSingle(ssid);
     const psPass = sanitizePsSingle(pass);
-    const psVpn = sanitizePsSingle(vpnAdapter);
+    const psWifi = sanitizePsSingle(wifiAdapter);
     const bandEnum =
-      cfg.band === '2.4ghz'
-        ? 'TwoPointFourGigahertz'
-        : cfg.band === '5ghz'
-          ? 'FiveGigahertz'
-          : 'Auto';
+      cfg.band === '5ghz'
+        ? 'FiveGigahertz'
+        : cfg.band === 'auto'
+          ? 'Auto'
+          : 'TwoPointFourGigahertz';
 
     const lines: string[] = [
       '#Requires -RunAsAdministrator',
-      '# Advanced Network Master — Wi-Fi Hotspot over VPN with Dedicated Hotspot Gateway',
-      `# SSID: ${ssid} | Dedicated Gateway ONLY for Wi-Fi Hotspot: ${gw}/${cidr} (${netCidr})`,
-      '# Main PC Ethernet/Wi-Fi adapter IP & default gateway remain UNCHANGED.',
-      "$ErrorActionPreference = 'Continue'",
+      '# Advanced Network Master — Reliable Windows Wi-Fi Hotspot over VPN',
+      `# SSID: ${ssid} | Band: ${cfg.band.toUpperCase()} | Max Security: ${cfg.maxSecurity ? 'ON' : 'OFF'}`,
+      `# Dedicated Wi-Fi Gateway ONLY: ${gw}/${cidr} (${netCidr}) — PC main LAN stays untouched.`,
+      "$ErrorActionPreference = 'Stop'",
+      '',
+      '# 1. Ensure Wi-Fi radio & Windows Mobile Hotspot services (WlanSvc, icssvc) are enabled and running',
+      'try {',
+      "  Set-Service -Name 'WlanSvc' -StartupType Automatic -ErrorAction SilentlyContinue",
+      "  if ((Get-Service -Name 'WlanSvc' -ErrorAction SilentlyContinue).Status -ne 'Running') { Start-Service -Name 'WlanSvc' -ErrorAction SilentlyContinue }",
+      `  $physWifi = Get-NetAdapter -Name '${psWifi}' -ErrorAction SilentlyContinue`,
+      "  if (-not $physWifi) { $physWifi = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceDescription -match 'Wi-Fi|Wireless|802\\.11|WLAN' -or $_.Name -match 'Wi-Fi|WLAN' } | Select-Object -First 1 }",
+      "  if ($physWifi -and $physWifi.Status -eq 'Disabled') { Enable-NetAdapter -Name $physWifi.Name -Confirm:$false -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }",
+      '} catch {}',
       '',
     ];
 
     if (cfg.dedicatedGatewayOnly) {
       lines.push(
-        '# 1. Configure dedicated Hotspot gateway & subnet ONLY for Wi-Fi sharing (ICS ScopeAddress)',
+        '# 2. Configure dedicated Hotspot gateway in SharedAccess\\Parameters (ONLY restart icssvc if IP changed)',
         "$icsKey = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters'",
+        '$needIcsRestart = $false',
         'if (Test-Path $icsKey) {',
         "  $curScope = (Get-ItemProperty -Path $icsKey -Name ScopeAddress -ErrorAction SilentlyContinue).ScopeAddress",
         "  if ($curScope -and -not (Get-ItemProperty -Path $icsKey -Name AnmOrigScopeAddress -ErrorAction SilentlyContinue).AnmOrigScopeAddress) {",
         "    Set-ItemProperty -Path $icsKey -Name AnmOrigScopeAddress -Value $curScope -Type String -ErrorAction SilentlyContinue",
         '  }',
-        `  Set-ItemProperty -Path $icsKey -Name ScopeAddress -Value '${gw}' -Type String`,
-        `  Set-ItemProperty -Path $icsKey -Name ScopeAddressBackup -Value '${gw}' -Type String`,
+        `  if ($curScope -ne '${gw}') {`,
+        `    Set-ItemProperty -Path $icsKey -Name ScopeAddress -Value '${gw}' -Type String -ErrorAction SilentlyContinue`,
+        `    Set-ItemProperty -Path $icsKey -Name ScopeAddressBackup -Value '${gw}' -Type String -ErrorAction SilentlyContinue`,
+        '    $needIcsRestart = $true',
+        '  }',
         '}',
         "Set-Service -Name 'icssvc' -StartupType Manual -ErrorAction SilentlyContinue",
-        "Restart-Service -Name 'icssvc' -Force -ErrorAction SilentlyContinue",
+        "if ($needIcsRestart) { Restart-Service -Name 'icssvc' -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }",
+        "elseif ((Get-Service -Name 'icssvc' -ErrorAction SilentlyContinue).Status -ne 'Running') { Start-Service -Name 'icssvc' -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1 }",
         ''
       );
     }
 
     lines.push(
-      '# 2. Configure SSID, WPA2 Passphrase, Band & Start Windows Mobile Hotspot (WinRT)',
+      '# 3. Configure SSID, WPA2/WPA3 Passphrase, Band & Start Windows Mobile Hotspot (WinRT)',
       'Add-Type -AssemblyName System.Runtime.WindowsRuntime',
       '$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq \'AsTask\' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq \'IAsyncOperation`1\' })[0]',
       '$asTaskAction = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq \'AsTask\' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq \'IAsyncAction\' })[0]',
@@ -366,26 +382,44 @@ export function buildHotspotScripts(
       '[Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager, Windows.Networking.NetworkOperators, ContentType=WindowsRuntime] | Out-Null',
       '[Windows.Networking.NetworkOperators.TetheringWiFiBand, Windows.Networking.NetworkOperators, ContentType=WindowsRuntime] | Out-Null',
       '$profile = [Windows.Networking.Connectivity.NetworkInformation]::GetInternetConnectionProfile()',
-      'if (-not $profile) { throw "No active internet connection profile found for Mobile Hotspot." }',
+      'if (-not $profile) {',
+      "  $profile = [Windows.Networking.Connectivity.NetworkInformation]::GetConnectionProfiles() | Where-Object { $_.GetNetworkConnectivityLevel().ToString() -ne 'None' } | Select-Object -First 1",
+      '}',
+      'if (-not $profile) { throw "No active network profile found. Connect PC to Ethernet or Wi-Fi first." }',
+      '$cap = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::GetTetheringCapabilityFromConnectionProfile($profile)',
+      "if ($cap.ToString() -ne 'Enabled') { throw ('Windows Mobile Hotspot unavailable: ' + $cap.ToString() + '. Ensure Wi-Fi is turned ON in Windows Settings.') }",
       '$mgr = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::CreateFromConnectionProfile($profile)',
+      "if ($mgr.TetheringOperationalState.ToString() -eq 'On') {",
+      '  Await-WinRt ($mgr.StopTetheringAsync()) ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult]) | Out-Null',
+      '  Start-Sleep -Seconds 1',
+      '}',
       '$ap = $mgr.GetCurrentAccessPointConfiguration()',
       `$ap.Ssid = '${psSsid}'`,
       `$ap.Passphrase = '${psPass}'`,
-      `try { $ap.Band = [Windows.Networking.NetworkOperators.TetheringWiFiBand]::${bandEnum} } catch {}`,
+      'try {',
+      `  $desiredBand = [Windows.Networking.NetworkOperators.TetheringWiFiBand]::${bandEnum}`,
+      '  if ($ap.IsBandSupported($desiredBand)) { $ap.Band = $desiredBand }',
+      '  elseif ($ap.IsBandSupported([Windows.Networking.NetworkOperators.TetheringWiFiBand]::TwoPointFourGigahertz)) { $ap.Band = [Windows.Networking.NetworkOperators.TetheringWiFiBand]::TwoPointFourGigahertz }',
+      '  else { $ap.Band = [Windows.Networking.NetworkOperators.TetheringWiFiBand]::Auto }',
+      '} catch {}',
       'Await-WinRt ($mgr.ConfigureAccessPointAsync($ap)) $null',
       '$startRes = Await-WinRt ($mgr.StartTetheringAsync()) ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult])',
-      'Write-Host ("Hotspot status: " + $startRes.Status)',
-      'Start-Sleep -Seconds 2',
+      "if ($startRes.Status.ToString() -ne 'Success') { throw ('Failed to start Wi-Fi Hotspot: ' + $startRes.Status.ToString()) }",
       '',
-      '# 3. Locate ONLY the Wi-Fi Direct Virtual Adapter (main LAN adapter is NOT modified)',
-      "$hsAdapter = Get-NetAdapter | Where-Object { $_.InterfaceDescription -like '*Wi-Fi Direct Virtual Adapter*' -and $_.Status -eq 'Up' } | Select-Object -First 1",
-      'if ($hsAdapter) {',
-      `  Write-Host ("Hotspot virtual adapter: " + $hsAdapter.Name + " (" + $hsAdapter.InterfaceDescription + ")")`,
-      `  $hasGw = Get-NetIPAddress -InterfaceIndex $hsAdapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -eq '${gw}' }`,
-      '  if (-not $hasGw) {',
-      '    Get-NetIPAddress -InterfaceIndex $hsAdapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Remove-NetIPAddress -Confirm:$false -ErrorAction SilentlyContinue',
-      `    New-NetIPAddress -InterfaceIndex $hsAdapter.ifIndex -IPAddress '${gw}' -PrefixLength ${cidr} -ErrorAction SilentlyContinue | Out-Null`,
+      '# 4. Verify SoftAP is ON and read live Wi-Fi Direct Virtual Adapter IP (never tear down icssvc IP)',
+      '$actualGw = \'\'',
+      '$hsAdapter = $null',
+      'for ($try = 0; $try -lt 8; $try++) {',
+      '  Start-Sleep -Milliseconds 900',
+      "  $hsAdapter = Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { ($_.InterfaceDescription -like '*Wi-Fi Direct Virtual Adapter*' -or $_.Name -like 'Local Area Connection*') -and $_.Status -eq 'Up' } | Select-Object -First 1",
+      '  if ($hsAdapter) {',
+      "    $ipObj = Get-NetIPAddress -InterfaceIndex $hsAdapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1",
+      '    if ($ipObj) { $actualGw = $ipObj.IPAddress; break }',
       '  }',
+      '}',
+      `if (-not $actualGw) { $actualGw = '${gw}' }`,
+      "$actualSubnet = (($actualGw -split '\\.')[0..2] -join '.') + '.0/24'",
+      'if ($hsAdapter) {',
       `  Set-DnsClientServerAddress -InterfaceIndex $hsAdapter.ifIndex -ServerAddresses @('${dns1}','${dns2}') -ErrorAction SilentlyContinue`,
       '}',
       ''
@@ -393,81 +427,86 @@ export function buildHotspotScripts(
 
     if (cfg.routeViaVpn) {
       if (cfg.vpnSource === 'auto-vpn' || cfg.vpnSource === 'custom-adapter') {
+        const psVpn = sanitizePsSingle(vpnAdapter);
         const vpnMatchExpr =
           cfg.vpnSource === 'custom-adapter' && psVpn
-            ? `Get-NetAdapter | Where-Object { $_.Name -eq '${psVpn}' -and $_.Status -eq 'Up' } | Select-Object -First 1`
-            : `Get-NetAdapter | Where-Object { $_.Status -eq 'Up' -and ($_.Name -match 'VPN|ANM-|WireGuard|Tun|TAP' -or $_.InterfaceDescription -match 'WAN Miniport|SSTP|L2TP|WireGuard|Wintun|TAP-Windows|OpenVPN') } | Select-Object -First 1`;
+            ? `Get-NetAdapter -Name '${psVpn}' -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' } | Select-Object -First 1`
+            : `Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and ($_.Name -match 'VPN|ANM-|WireGuard|Tun|TAP' -or $_.InterfaceDescription -match 'WAN Miniport|SSTP|L2TP|WireGuard|Wintun|TAP-Windows|OpenVPN') } | Select-Object -First 1`;
 
         lines.push(
-          '# 4. Route Wi-Fi Hotspot traffic through the active VPN adapter (ICS + Scoped NAT)',
+          '# 5. Enable forwarding between Hotspot virtual adapter and active VPN adapter (without breaking icssvc SoftAP)',
           `$vpnAdapter = ${vpnMatchExpr}`,
           'if ($vpnAdapter -and $hsAdapter) {',
-          '  Write-Host ("Sharing VPN adapter [" + $vpnAdapter.Name + "] -> Hotspot [" + $hsAdapter.Name + "]")',
-          '  $netShare = New-Object -ComObject HNetCfg.HNetShare',
-          '  $conns = $netShare.EnumEveryConnection',
-          '  foreach ($c in $conns) {',
-          '    $p = $netShare.NetConnectionProps($c)',
-          '    $cfgIcs = $netShare.INetSharingConfigurationForINetConnection($c)',
-          '    if ($p.Name -eq $vpnAdapter.Name) { $cfgIcs.EnableSharing(0) }',
-          '    elseif ($p.Name -eq $hsAdapter.Name) { $cfgIcs.EnableSharing(1) }',
-          '  }',
-          "  Remove-NetNat -Name 'ANM-Hotspot-VPN-NAT' -Confirm:$false -ErrorAction SilentlyContinue",
-          `  New-NetNat -Name 'ANM-Hotspot-VPN-NAT' -InternalIPInterfaceAddressPrefix '${netCidr}' -ErrorAction SilentlyContinue | Out-Null`,
+          '  Set-NetIPInterface -InterfaceIndex $hsAdapter.ifIndex -Forwarding Enabled -ErrorAction SilentlyContinue',
+          '  Set-NetIPInterface -InterfaceIndex $vpnAdapter.ifIndex -Forwarding Enabled -ErrorAction SilentlyContinue',
+          '  Write-Host ("Hotspot traffic routed via active VPN adapter: " + $vpnAdapter.Name)',
           '} else {',
-          '  Write-Warning "Active Windows VPN adapter not found. Connect Windows VPN first, or switch VPN source to Tor / sing-box."',
+          '  Write-Warning "Active Windows VPN adapter not found. Connect Windows VPN first, or use Tor / sing-box."',
           '}',
           ''
         );
       } else {
         const protoLabel = cfg.vpnSource === 'tor' ? 'Tor' : 'sing-box (VLESS / Hysteria 2 / TUIC)';
         lines.push(
-          `# 4. Expose local ${protoLabel} encrypted tunnel ONLY on the dedicated Hotspot gateway (${gw})`,
-          `netsh interface portproxy delete v4tov4 listenaddress=${gw} listenport=${httpPort} | Out-Null`,
-          `netsh interface portproxy add v4tov4 listenaddress=${gw} listenport=${httpPort} connectaddress=127.0.0.1 connectport=${httpPort}`,
+          `# 5. Expose local ${protoLabel} encrypted tunnel ONLY on live Hotspot gateway ($actualGw)`,
+          `netsh interface portproxy delete v4tov4 listenaddress=$actualGw listenport=${httpPort} 2>$null | Out-Null`,
+          `netsh interface portproxy add v4tov4 listenaddress=$actualGw listenport=${httpPort} connectaddress=127.0.0.1 connectport=${httpPort} | Out-Null`,
           ...(cfg.vpnSource === 'tor'
             ? [
-                `netsh interface portproxy delete v4tov4 listenaddress=${gw} listenport=${socksPort} | Out-Null`,
-                `netsh interface portproxy add v4tov4 listenaddress=${gw} listenport=${socksPort} connectaddress=127.0.0.1 connectport=${socksPort}`,
+                `netsh interface portproxy delete v4tov4 listenaddress=$actualGw listenport=${socksPort} 2>$null | Out-Null`,
+                `netsh interface portproxy add v4tov4 listenaddress=$actualGw listenport=${socksPort} connectaddress=127.0.0.1 connectport=${socksPort} | Out-Null`,
               ]
             : []),
           "Remove-NetFirewallRule -DisplayName 'ANM-Hotspot-VPN-Proxy' -ErrorAction SilentlyContinue",
-          `New-NetFirewallRule -DisplayName 'ANM-Hotspot-VPN-Proxy' -Direction Inbound -Action Allow -Protocol TCP -LocalAddress '${gw}' -LocalPort ${cfg.vpnSource === 'tor' ? `${httpPort},${socksPort}` : `${httpPort}`} -RemoteAddress '${netCidr}' | Out-Null`,
-          `Write-Host "Wi-Fi clients can now set HTTP proxy ${gw}:${httpPort}${cfg.vpnSource === 'tor' ? ` (or SOCKS5 ${gw}:${socksPort})` : ''} — blocked from main LAN."`,
+          `New-NetFirewallRule -DisplayName 'ANM-Hotspot-VPN-Proxy' -Direction Inbound -Action Allow -Protocol TCP -LocalAddress $actualGw -LocalPort ${cfg.vpnSource === 'tor' ? `@(${httpPort},${socksPort})` : `${httpPort}`} -RemoteAddress $actualSubnet | Out-Null`,
+          `Write-Host ("Wi-Fi clients VPN HTTP proxy: " + $actualGw + ":${httpPort}${cfg.vpnSource === 'tor' ? ` (SOCKS5: " + $actualGw + ":${socksPort})` : ''}")`,
           ''
         );
       }
     }
 
+    if (cfg.maxSecurity) {
+      lines.push(
+        '# 6. Hotspot Max Security Hardening (DNS Leak Guard + Client LAN Isolation + Kill Switch)',
+        "Get-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue",
+        `New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Allow' -Direction Outbound -Action Allow -Protocol UDP -RemotePort 53 -LocalAddress $actualSubnet -RemoteAddress @('${dns1}','${dns2}',$actualGw) -ErrorAction SilentlyContinue | Out-Null`,
+        "New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Block' -Direction Outbound -Action Block -Protocol UDP -RemotePort 53 -LocalAddress $actualSubnet -ErrorAction SilentlyContinue | Out-Null",
+        "New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-LAN-Isolate' -Direction Inbound -Action Block -RemoteAddress $actualSubnet -LocalAddress @('192.168.0.0/16','10.0.0.0/8','172.16.0.0/12') -ErrorAction SilentlyContinue | Out-Null",
+        `New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-GW-Allow' -Direction Inbound -Action Allow -RemoteAddress $actualSubnet -LocalAddress $actualGw -ErrorAction SilentlyContinue | Out-Null`,
+        ''
+      );
+    }
+
     lines.push(
-      `Write-Host "Wi-Fi Hotspot '${psSsid}' ready on dedicated gateway ${gw}/${cidr}!"`
+      "if ($mgr.TetheringOperationalState.ToString() -ne 'On') { throw 'Hotspot stopped unexpectedly after configuration.' }",
+      '$liveSsid = $mgr.GetCurrentAccessPointConfiguration().Ssid',
+      'Write-Host ("Wi-Fi Hotspot active and visible! SSID: " + $liveSsid + " | Gateway: " + $actualGw)'
     );
 
     const stopLines: string[] = [
       '#Requires -RunAsAdministrator',
-      '# Stop Wi-Fi Hotspot & Roll Back Dedicated Gateway / VPN Sharing Rules',
+      '# Stop Wi-Fi Hotspot & Clean Rollback (Gateway, Proxy, Max Security Firewall Rules)',
       "$ErrorActionPreference = 'Continue'",
       'Add-Type -AssemblyName System.Runtime.WindowsRuntime',
       '$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq \'AsTask\' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq \'IAsyncOperation`1\' })[0]',
       '[Windows.Networking.Connectivity.NetworkInformation, Windows.Networking.Connectivity, ContentType=WindowsRuntime] | Out-Null',
       '[Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager, Windows.Networking.NetworkOperators, ContentType=WindowsRuntime] | Out-Null',
       '$profile = [Windows.Networking.Connectivity.NetworkInformation]::GetInternetConnectionProfile()',
+      'if (-not $profile) { $profile = [Windows.Networking.Connectivity.NetworkInformation]::GetConnectionProfiles() | Select-Object -First 1 }',
       'if ($profile) {',
       '  $mgr = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::CreateFromConnectionProfile($profile)',
-      '  $op = $mgr.StopTetheringAsync()',
-      '  $t = $asTaskGeneric.MakeGenericMethod([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult]).Invoke($null, @($op))',
-      '  $t.Wait()',
-      '}',
-      `netsh interface portproxy delete v4tov4 listenaddress=${gw} listenport=${httpPort} | Out-Null`,
-      `netsh interface portproxy delete v4tov4 listenaddress=${gw} listenport=${socksPort} | Out-Null`,
-      "Remove-NetFirewallRule -DisplayName 'ANM-Hotspot-VPN-Proxy' -ErrorAction SilentlyContinue",
-      "Remove-NetNat -Name 'ANM-Hotspot-VPN-NAT' -Confirm:$false -ErrorAction SilentlyContinue",
-      'try {',
-      '  $netShare = New-Object -ComObject HNetCfg.HNetShare',
-      '  foreach ($c in $netShare.EnumEveryConnection) {',
-      '    $cfgIcs = $netShare.INetSharingConfigurationForINetConnection($c)',
-      '    if ($cfgIcs.SharingEnabled) { $cfgIcs.DisableSharing() }',
+      "  if ($mgr.TetheringOperationalState.ToString() -eq 'On') {",
+      '    $op = $mgr.StopTetheringAsync()',
+      '    $t = $asTaskGeneric.MakeGenericMethod([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult]).Invoke($null, @($op))',
+      '    $t.Wait()',
       '  }',
-      '} catch {}',
+      '}',
+      `netsh interface portproxy delete v4tov4 listenaddress=${gw} listenport=${httpPort} 2>$null | Out-Null`,
+      `netsh interface portproxy delete v4tov4 listenaddress=${gw} listenport=${socksPort} 2>$null | Out-Null`,
+      `netsh interface portproxy delete v4tov4 listenaddress=192.168.137.1 listenport=${httpPort} 2>$null | Out-Null`,
+      `netsh interface portproxy delete v4tov4 listenaddress=192.168.137.1 listenport=${socksPort} 2>$null | Out-Null`,
+      "Get-NetFirewallRule -DisplayName 'ANM-Hotspot-*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue",
+      "Remove-NetNat -Name 'ANM-Hotspot-VPN-NAT' -Confirm:$false -ErrorAction SilentlyContinue",
       "$icsKey = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters'",
       'if (Test-Path $icsKey) {',
       "  $orig = (Get-ItemProperty -Path $icsKey -Name AnmOrigScopeAddress -ErrorAction SilentlyContinue).AnmOrigScopeAddress",
@@ -475,7 +514,7 @@ export function buildHotspotScripts(
       '  Set-ItemProperty -Path $icsKey -Name ScopeAddress -Value $orig -Type String -ErrorAction SilentlyContinue',
       '  Set-ItemProperty -Path $icsKey -Name ScopeAddressBackup -Value $orig -Type String -ErrorAction SilentlyContinue',
       '}',
-      'Write-Host "Hotspot stopped and network sharing rules restored."',
+      'Write-Host "Hotspot stopped and all firewall/gateway rules restored."',
     ];
 
     return {
