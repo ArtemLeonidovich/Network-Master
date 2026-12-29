@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.4';
+export const APP_VERSION = '1.1.7';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,52 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.7',
+    date: '2026-12-29',
+    changes: {
+      uk: [
+        'На вкладці «Програми через VPN» прибрано панель швидкого додавання популярних програм та форму з головного екрана.',
+        'Залишено кнопку «Додати програму», яка відкриває окреме вікно з двома вкладками: вибір уже встановлених програм (у Windows-версії сканує реєстр App Paths, Uninstall та типові папки) із пошуком і множинним вибором, а також ручне додавання програми.',
+        'Додано позначки вибору програм у списку, кнопку «Запустити програми через VPN» (запускає одразу всі позначені програми через тунель або формує єдиний скрипт у веб-версії) і кнопку «Зберегти налаштування».',
+      ],
+      en: [
+        'Removed the quick-add popular apps bar and inline form from the "Apps via VPN" tab.',
+        'Kept a single "Add app" button opening a modal dialog with two tabs: selecting installed programs (scans Windows Registry App Paths, Uninstall entries, and common paths on desktop) with search and multi-select, plus manual app entry.',
+        'Added per-app checkboxes, a "Launch apps via VPN" button (launches all checked apps through the local tunnel on desktop or downloads a combined script on web), and an explicit "Save settings" button.',
+      ],
+    },
+  },
+  {
+    version: '1.1.6',
+    date: '2026-12-29',
+    changes: {
+      uk: [
+        'У розділі «VPN» додано окрему закладку «Програми через VPN» (Split Tunneling): дозволяє запускати обрані програми (Chrome, Edge, Firefox, Brave, Opera, Telegram, Discord, VS Code або будь-який власний .exe) через локальний шифрований тунель (Tor або sing-box), залишаючи системний проксі та весь інший трафік Windows без змін.',
+        'Для браузерів автоматично створюється ізольований профіль із захистом від витоку DNS (включно з remote DNS і вимкненням WebRTC у Firefox), підтримується автопошук встановлених програм, збереження списку та експорт .bat/.ps1/.sh лаунчерів і правил sing-box process_name.',
+      ],
+      en: [
+        'Added a dedicated "Apps via VPN" (Split Tunneling) tab in the VPN section: launch individual apps (Chrome, Edge, Firefox, Brave, Opera, Telegram, Discord, VS Code, or any custom .exe) through the local encrypted tunnel (Tor or sing-box) while keeping your system proxy and all other traffic unchanged.',
+        'Browsers automatically use isolated profiles with DNS leak protection (including remote DNS and WebRTC disabling in Firefox), alongside installed-app detection, persistent app lists, .bat/.ps1/.sh launcher exports, and sing-box process_name split-tunnel rules.',
+      ],
+    },
+  },
+  {
+    version: '1.1.5',
+    date: '2026-12-29',
+    changes: {
+      uk: [
+        'Додано кнопку «Макс. захист» / «Максимальний захист» (у Windows і веб-версії): одним натисканням вмикає захист від витоку DNS (DoH Cloudflare 1.1.1.1 + Quad9 9.9.9.9), Kill Switch, автоматичний відкат профілю та проксі при виході, приховування IP/імені пристрою і найнадійніший доступний протокол шифрування (VLESS + Reality / Hysteria 2 / TUIC v5 при наявності URI або багатошаровий Tor AES-256-CTR + Curve25519/ntor).',
+        'Посилено конфігурації шифрування: TLS 1.3 (min_version: 1.3), ChaCha20-Poly1305 / AES-256-GCM, SHA-512, вимкнення IPv6-витоків і SafeLogging у Tor, подвійний DoH-DNS. Звіт «Тест безпеки» у Windows-версії повністю локалізовано українською мовою та додано швидкий перехід до ввімкнення максимального захисту.',
+        'Об’єднано кнопки «Підключити VPN» та «Відключити VPN» в одну перемикальну кнопку (зелена — підключити, червона — відключити/зупинити).',
+      ],
+      en: [
+        'Added a one-click "Max Security" button (Windows & web): enables DNS leak protection (DoH Cloudflare 1.1.1.1 + Quad9 9.9.9.9), Kill Switch, auto-rollback on exit, Hide IP/hostname, and the strongest available encrypted protocol (VLESS + Reality / Hysteria 2 / TUIC v5 when a URI is provided, or multi-hop Tor AES-256-CTR + Curve25519/ntor).',
+        'Hardened generated encryption configs: TLS 1.3 (min_version: 1.3), ChaCha20-Poly1305 / AES-256-GCM, SHA-512, Tor IPv6 leak prevention & SafeLogging, and dual DoH resolvers. Fully localized the Windows Security Test report with a prompt to enable Max Security when the score is below 85.',
+        'Merged "Connect VPN" and "Disconnect VPN" into a single toggle button (green to connect, red to disconnect/stop).',
+      ],
+    },
+  },
   {
     version: '1.1.4',
     date: '2026-12-29',

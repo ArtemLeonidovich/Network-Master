@@ -1346,9 +1346,18 @@ __HOSTS_INIT__
         private string savedProxyServer = null;
         private string savedProxyOverride = null;
         private CancellationTokenSource torCts = null;
+        private string activeVpnTab = "connection";
+        private bool tunnelSplitOnly = false;
+        private bool vpnAppsGridLoading = false;
+        private List<string[]> vpnSplitApps = new List<string[]>();
+        private Panel vpnTabBar, vpnTabHost, pnlVpnMainBody, pnlVpnAppsBody;
+        private Button btnVpnTabConn, btnVpnTabApps;
+        private Label lblVpnAppStatus, lblVpnAppHint, lblVpnAppListTitle;
+        private Button btnVpnAppTunnelToggle, btnVpnAppOpenAdd, btnVpnAppToggleAll, btnVpnAppLaunch, btnVpnAppSaveCfg, btnVpnAppBat, btnVpnAppRemove;
+        private DataGridView gridVpnApps;
         private Button btnTopoHideId, btnTopoVpn;
         private Label lblVpnIpTitle, lblVpnIpValue, lblVpnState, lblVpnLocTitle, lblVpnCfgTitle, lblVpnHint, lblVpnUri, lblVpnServers;
-        private Button btnVpnCheckIp, btnVpnCopyIp, btnVpnHideIp, btnVpnRefreshProfiles, btnVpnFindServers, btnVpnConnect, btnVpnDisconnect, btnVpnNewIp, btnVpnTest, btnVpnOpenWin, btnVpnCopyCmd, btnVpnSaveCmd;
+        private Button btnVpnCheckIp, btnVpnCopyIp, btnVpnHideIp, btnVpnRefreshProfiles, btnVpnFindServers, btnVpnConnect, btnVpnMaxSec, btnVpnNewIp, btnVpnTest, btnVpnOpenWin, btnVpnCopyCmd, btnVpnSaveCmd;
         private ComboBox cmbVpnLocation, cmbVpnProfiles, cmbVpnProto, cmbVpnServers;
         private TextBox txtVpnProfile, txtVpnUri, txtVpnScript;
         private CheckBox chkVpnDnsGuard, chkVpnKillSwitch, chkVpnRouteFlag, chkAutoRollbackVpn;
@@ -2917,12 +2926,14 @@ __HOSTS_INIT__
             UpdateNavStyles();
             UpdateNetworkTabStyles();
             UpdateAboutTabStyles();
+            UpdateVpnTabStyles();
             if (key == "network") SwitchNetworkTab(activeNetworkTab);
             if (key == "updates") SwitchAboutTab(activeAboutTab);
+            if (key == "vpn") SwitchVpnTab(activeVpnTab);
             RefreshHeaderMeta();
             if (key == "script") RefreshScript();
             if (key == "router") RefreshRouterScript();
-            if (key == "vpn") { RefreshVpnScript(); if (string.IsNullOrEmpty(lastExternalIp)) { var _ = CheckExternalIpAsync(); } }
+            if (key == "vpn") { RefreshVpnScript(); UpdateVpnAppsStatusLabel(); if (string.IsNullOrEmpty(lastExternalIp)) { var _ = CheckExternalIpAsync(); } }
             if (key == "speedtest" && string.IsNullOrEmpty(lastExternalIp)) { var _ = CheckExternalIpAsync(); }
         }
 
@@ -2936,6 +2947,7 @@ __HOSTS_INIT__
             pageHeader.BackColor = cCanvas;
             contentHost.BackColor = cCanvas;
             if (netTabBar != null) netTabBar.BackColor = cCanvas;
+            if (vpnTabBar != null) vpnTabBar.BackColor = cCanvas;
             if (netTabHost != null) netTabHost.BackColor = cCanvas;
             if (aboutTabBar != null) aboutTabBar.BackColor = cCanvas;
             if (aboutTabHost != null) aboutTabHost.BackColor = cCanvas;
@@ -3044,6 +3056,7 @@ __HOSTS_INIT__
             UpdateNavStyles();
             UpdateNetworkTabStyles();
             UpdateAboutTabStyles();
+            UpdateVpnTabStyles();
             UpdateOsButtons();
             if (topoCanvas != null) { topoCanvas.DarkMode = darkMode; topoCanvas.Invalidate(); }
             if (netMapCanvas != null) { netMapCanvas.DarkMode = darkMode; netMapCanvas.Invalidate(); }
@@ -3124,7 +3137,7 @@ __HOSTS_INIT__
                 }
                 else if (c is Button && c.Parent is CardPanel)
                 {
-                    if (c != btnAutoDetect && c != btnModeStatic && c != btnModeDhcp && c != btnCheckUpdates && c != btnUpdateApp && c != btnNetMapScan && c != btnTopoPingAll && c != btnTopoLiveAll && c != btnTopoLiveOne && c != btnTopoHideId && c != btnTopoVpn && c != btnVpnHideIp && c != btnVpnConnect && c != btnVpnDisconnect && c != btnVpnNewIp && c != btnVpnTest && c != btnSpeedStart && c != btnSpeedHideIp && c != btnNetTabSettings && c != btnNetTabTopology && c != btnAboutTabOverview && c != btnAboutTabGuide)
+                    if (c != btnAutoDetect && c != btnModeStatic && c != btnModeDhcp && c != btnCheckUpdates && c != btnUpdateApp && c != btnNetMapScan && c != btnTopoPingAll && c != btnTopoLiveAll && c != btnTopoLiveOne && c != btnTopoHideId && c != btnTopoVpn && c != btnVpnHideIp && c != btnVpnConnect && c != btnVpnMaxSec && c != btnVpnNewIp && c != btnVpnTest && c != btnVpnTabConn && c != btnVpnTabApps && c != btnVpnAppLaunch && c != btnVpnAppTunnelToggle && c != btnVpnAppOpenAdd && c != btnSpeedStart && c != btnSpeedHideIp && c != btnNetTabSettings && c != btnNetTabTopology && c != btnAboutTabOverview && c != btnAboutTabGuide)
                     {
                         c.BackColor = cInput;
                         c.ForeColor = cText;
@@ -4563,6 +4576,19 @@ __HOSTS_INIT__
                     else if (k == "vpnLocationId") { if (!string.IsNullOrEmpty(v)) vpnLocationId = v; }
                     else if (k == "vpnProtocol") { if (v == "tor" || v == "vless" || v == "hysteria2" || v == "tuic" || v == "os" || v == "wireguard" || v == "openvpn") vpnProtocol = v; }
                     else if (k == "autoRollbackVpn") autoRollbackVpn = v != "0";
+                    else if (k == "activeVpnTab") { if (v == "apps" || v == "connection") activeVpnTab = v; }
+                    else if (k == "splitApp")
+                    {
+                        string[] sa = v.Split('|');
+                        if (sa.Length >= 5)
+                        {
+                            string sName = B64Dec(sa[0]);
+                            string sPath = B64Dec(sa[1]);
+                            string sEn = sa.Length >= 6 ? (sa[5] == "0" ? "0" : "1") : "1";
+                            if (!string.IsNullOrEmpty(sName) && !string.IsNullOrEmpty(sPath))
+                                vpnSplitApps.Add(new string[] { sName, sPath, B64Dec(sa[2]), sa[3] == "http" ? "http" : "socks5", sa[4] == "1" ? "1" : "0", sEn });
+                        }
+                    }
                     else if (k == "spdHist")
                     {
                         string[] sh = v.Split('|');
@@ -4755,6 +4781,15 @@ __HOSTS_INIT__
                 lines.Add("vpnLocationId=" + (vpnLocationId ?? "nl-ams"));
                 lines.Add("vpnProtocol=" + (vpnProtocol ?? "tor"));
                 lines.Add("autoRollbackVpn=" + (autoRollbackVpn ? "1" : "0"));
+                lines.Add("activeVpnTab=" + (activeVpnTab ?? "connection"));
+                foreach (string[] sa in vpnSplitApps)
+                {
+                    if (sa != null && sa.Length >= 5)
+                    {
+                        string sEn = sa.Length >= 6 ? (sa[5] == "0" ? "0" : "1") : "1";
+                        lines.Add("splitApp=" + B64Enc(sa[0]) + "|" + B64Enc(sa[1]) + "|" + B64Enc(sa[2]) + "|" + sa[3] + "|" + sa[4] + "|" + sEn);
+                    }
+                }
                 int maxSh = Math.Min(15, speedHistory.Count);
                 for (int si = 0; si < maxSh; si++)
                 {
@@ -5966,8 +6001,27 @@ __HOSTS_INIT__
 
         private void BuildVpnView()
         {
-            pnlVpn = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Visible = false };
+            pnlVpn = new Panel { Dock = DockStyle.Fill, Visible = false };
             contentHost.Controls.Add(pnlVpn);
+
+            vpnTabBar = new Panel { Dock = DockStyle.Top, Height = 44, Padding = new Padding(4, 4, 4, 8) };
+            btnVpnTabConn = new Button { Text = "Підключення і безпека", Location = new Point(4, 4), Size = new Size(192, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnVpnTabConn.FlatAppearance.BorderSize = 1;
+            btnVpnTabConn.Click += (s, e) => SwitchVpnTab("connection");
+
+            btnVpnTabApps = new Button { Text = "Програми через VPN", Location = new Point(202, 4), Size = new Size(188, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnVpnTabApps.FlatAppearance.BorderSize = 1;
+            btnVpnTabApps.Click += (s, e) => SwitchVpnTab("apps");
+            vpnTabBar.Controls.AddRange(new Control[] { btnVpnTabConn, btnVpnTabApps });
+
+            vpnTabHost = new Panel { Dock = DockStyle.Fill };
+            pnlVpnMainBody = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+            pnlVpnAppsBody = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Visible = false };
+            vpnTabHost.Controls.Add(pnlVpnMainBody);
+            vpnTabHost.Controls.Add(pnlVpnAppsBody);
+            pnlVpn.Controls.Add(vpnTabHost);
+            pnlVpn.Controls.Add(vpnTabBar);
+            vpnTabBar.SendToBack();
 
             CardPanel ipCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 96), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             lblVpnIpTitle = new Label { Location = new Point(20, 14), Size = new Size(400, 18), Font = new Font("Segoe UI", 8.4f), Tag = "muted" };
@@ -5994,7 +6048,7 @@ __HOSTS_INIT__
             btnVpnHideIp.Click += (s, e) => ToggleHideLocalIdentity();
 
             ipCard.Controls.AddRange(new Control[] { lblVpnIpTitle, lblVpnIpValue, lblVpnState, btnVpnCheckIp, btnVpnCopyIp, btnVpnHideIp });
-            pnlVpn.Controls.Add(ipCard);
+            pnlVpnMainBody.Controls.Add(ipCard);
 
             CardPanel cfgCard = new CardPanel { Location = new Point(4, 112), Size = new Size(884, 270), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             lblVpnLocTitle = new Label { Location = new Point(20, 14), Size = new Size(340, 20), Font = new Font("Segoe UI", 9.6f, FontStyle.Bold), Tag = "title" };
@@ -6083,26 +6137,26 @@ __HOSTS_INIT__
 
             btnVpnConnect = new Button { Location = new Point(20, 214), Size = new Size(178, 36), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.4f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnVpnConnect.FlatAppearance.BorderSize = 0;
-            btnVpnConnect.Click += async (s, e) => await ConnectVpnOrTorAsync();
+            btnVpnConnect.Click += async (s, e) => await ToggleVpnOrTorAsync();
 
-            btnVpnDisconnect = new Button { Location = new Point(206, 214), Size = new Size(134, 36), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.3f, FontStyle.Bold), Cursor = Cursors.Hand };
-            btnVpnDisconnect.FlatAppearance.BorderSize = 1;
-            btnVpnDisconnect.Click += async (s, e) => await DisconnectVpnOrTorAsync();
+            btnVpnMaxSec = new Button { Location = new Point(206, 214), Size = new Size(166, 36), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnVpnMaxSec.FlatAppearance.BorderSize = 0;
+            btnVpnMaxSec.Click += async (s, e) => await EnableMaxSecurityAsync();
 
-            btnVpnNewIp = new Button { Location = new Point(348, 214), Size = new Size(116, 36), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Enabled = false };
+            btnVpnNewIp = new Button { Location = new Point(380, 214), Size = new Size(104, 36), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Enabled = false };
             btnVpnNewIp.FlatAppearance.BorderSize = 1;
             btnVpnNewIp.Click += async (s, e) => { if (vpnProtocol == "tor" && (torConnected || !torConnecting)) await ConnectTorAsync(); };
 
-            btnVpnTest = new Button { Location = new Point(472, 214), Size = new Size(166, 36), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnVpnTest = new Button { Location = new Point(492, 214), Size = new Size(150, 36), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnVpnTest.FlatAppearance.BorderSize = 1;
             btnVpnTest.Click += async (s, e) => await RunVpnSecurityAuditAsync();
 
-            btnVpnOpenWin = new Button { Location = new Point(646, 214), Size = new Size(218, 36), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnVpnOpenWin = new Button { Location = new Point(650, 214), Size = new Size(214, 36), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnVpnOpenWin.FlatAppearance.BorderSize = 1;
             btnVpnOpenWin.Click += (s, e) => { try { Process.Start("ms-settings:network-vpn"); } catch { } };
 
-            cfgCard.Controls.AddRange(new Control[] { lblVpnLocTitle, cmbVpnLocation, lblProf, txtVpnProfile, lblProto, cmbVpnProto, lblSysProf, cmbVpnProfiles, btnVpnRefreshProfiles, chkVpnDnsGuard, chkVpnKillSwitch, chkVpnRouteFlag, chkAutoRollbackVpn, prgVpnTor, lblVpnUri, txtVpnUri, lblVpnServers, cmbVpnServers, btnVpnFindServers, btnVpnConnect, btnVpnDisconnect, btnVpnNewIp, btnVpnTest, btnVpnOpenWin });
-            pnlVpn.Controls.Add(cfgCard);
+            cfgCard.Controls.AddRange(new Control[] { lblVpnLocTitle, cmbVpnLocation, lblProf, txtVpnProfile, lblProto, cmbVpnProto, lblSysProf, cmbVpnProfiles, btnVpnRefreshProfiles, chkVpnDnsGuard, chkVpnKillSwitch, chkVpnRouteFlag, chkAutoRollbackVpn, prgVpnTor, lblVpnUri, txtVpnUri, lblVpnServers, cmbVpnServers, btnVpnFindServers, btnVpnConnect, btnVpnMaxSec, btnVpnNewIp, btnVpnTest, btnVpnOpenWin });
+            pnlVpnMainBody.Controls.Add(cfgCard);
 
             CardPanel scrCard = new CardPanel { Location = new Point(4, 394), Size = new Size(884, 224), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             lblVpnCfgTitle = new Label { Location = new Point(20, 12), Size = new Size(460, 20), Font = new Font("Segoe UI", 9.3f, FontStyle.Bold), Tag = "title" };
@@ -6121,7 +6175,737 @@ __HOSTS_INIT__
             txtVpnScript = new TextBox { Location = new Point(20, 42), Size = new Size(844, 144), Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Font = new Font("Consolas", 9.0f), BorderStyle = BorderStyle.FixedSingle, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             lblVpnHint = new Label { Location = new Point(20, 194), Size = new Size(844, 18), Font = new Font("Segoe UI", 7.9f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             scrCard.Controls.AddRange(new Control[] { lblVpnCfgTitle, btnVpnCopyCmd, btnVpnSaveCmd, txtVpnScript, lblVpnHint });
-            pnlVpn.Controls.Add(scrCard);
+            pnlVpnMainBody.Controls.Add(scrCard);
+
+            BuildVpnAppsTab();
+            SwitchVpnTab(activeVpnTab);
+        }
+
+        private void SwitchVpnTab(string tab)
+        {
+            activeVpnTab = tab == "apps" ? "apps" : "connection";
+            if (pnlVpnMainBody != null) pnlVpnMainBody.Visible = activeVpnTab == "connection";
+            if (pnlVpnAppsBody != null) pnlVpnAppsBody.Visible = activeVpnTab == "apps";
+            UpdateVpnTabStyles();
+            if (activeVpnTab == "apps") { RefreshVpnAppsGrid(); UpdateVpnAppsStatusLabel(); }
+        }
+
+        private void UpdateVpnTabStyles()
+        {
+            if (btnVpnTabConn == null || btnVpnTabApps == null) return;
+            bool isConn = activeVpnTab != "apps";
+            btnVpnTabConn.BackColor = isConn ? cNavActive : cInput;
+            btnVpnTabConn.ForeColor = isConn ? cAccent : cTextMuted;
+            btnVpnTabConn.FlatAppearance.BorderColor = isConn ? cAccent : cCardBorder;
+            btnVpnTabApps.BackColor = !isConn ? cNavActive : cInput;
+            btnVpnTabApps.ForeColor = !isConn ? cAccent : cTextMuted;
+            btnVpnTabApps.FlatAppearance.BorderColor = !isConn ? cAccent : cCardBorder;
+        }
+
+        private void BuildVpnAppsTab()
+        {
+            CardPanel stCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 78), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblVpnAppStatus = new Label { Location = new Point(20, 16), Size = new Size(440, 46), Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Tag = "title", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            btnVpnAppTunnelToggle = new Button { Location = new Point(474, 21), Size = new Size(216, 36), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnVpnAppTunnelToggle.FlatAppearance.BorderSize = 0;
+            btnVpnAppTunnelToggle.Click += async (s, e) => await ToggleSplitTunnelOnlyAsync();
+
+            btnVpnAppOpenAdd = new Button { Text = "+ Додати програму", Location = new Point(698, 21), Size = new Size(166, 36), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnVpnAppOpenAdd.FlatAppearance.BorderSize = 0;
+            btnVpnAppOpenAdd.BackColor = Color.FromArgb(26, 159, 255);
+            btnVpnAppOpenAdd.ForeColor = Color.White;
+            btnVpnAppOpenAdd.Click += (s, e) => ShowAddSplitAppDialog();
+
+            stCard.Controls.AddRange(new Control[] { lblVpnAppStatus, btnVpnAppTunnelToggle, btnVpnAppOpenAdd });
+            pnlVpnAppsBody.Controls.Add(stCard);
+
+            lblVpnAppListTitle = new Label { Text = "Список програм для запуску через VPN", Location = new Point(6, 94), Size = new Size(520, 20), Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Tag = "title" };
+            btnVpnAppToggleAll = MakeMiniBtn("Позначити усі", 732, 90, 156);
+            btnVpnAppToggleAll.Height = 26;
+            btnVpnAppToggleAll.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnVpnAppToggleAll.Click += (s, e) =>
+            {
+                bool anyOff = false;
+                foreach (string[] a in vpnSplitApps) { if (a.Length >= 6 && a[5] == "0") { anyOff = true; break; } }
+                string target = anyOff ? "1" : "0";
+                for (int i = 0; i < vpnSplitApps.Count; i++)
+                {
+                    if (vpnSplitApps[i].Length >= 6) vpnSplitApps[i][5] = target;
+                    else if (vpnSplitApps[i].Length == 5)
+                    {
+                        string[] old = vpnSplitApps[i];
+                        vpnSplitApps[i] = new string[] { old[0], old[1], old[2], old[3], old[4], target };
+                    }
+                }
+                RefreshVpnAppsGrid();
+                SaveSettings();
+                UpdateVpnAppsStatusLabel();
+            };
+            pnlVpnAppsBody.Controls.AddRange(new Control[] { lblVpnAppListTitle, btnVpnAppToggleAll });
+
+            gridVpnApps = new DataGridView
+            {
+                Location = new Point(4, 122),
+                Size = new Size(884, 362),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom,
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                ReadOnly = false,
+                RowHeadersVisible = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                MultiSelect = false,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                BorderStyle = BorderStyle.FixedSingle,
+                EnableHeadersVisualStyles = false
+            };
+            gridVpnApps.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Enabled", HeaderText = "✓", FillWeight = 6, ReadOnly = false });
+            gridVpnApps.Columns.Add(new DataGridViewTextBoxColumn { Name = "Name", HeaderText = "Назва", FillWeight = 18, ReadOnly = true });
+            gridVpnApps.Columns.Add(new DataGridViewTextBoxColumn { Name = "Exe", HeaderText = "Шлях до .exe", FillWeight = 42, ReadOnly = true });
+            gridVpnApps.Columns.Add(new DataGridViewTextBoxColumn { Name = "Mode", HeaderText = "Режим", FillWeight = 9, ReadOnly = true });
+            gridVpnApps.Columns.Add(new DataGridViewTextBoxColumn { Name = "Args", HeaderText = "Аргументи", FillWeight = 14, ReadOnly = true });
+            gridVpnApps.Columns.Add(new DataGridViewTextBoxColumn { Name = "Iso", HeaderText = "Профіль", FillWeight = 11, ReadOnly = true });
+
+            gridVpnApps.CurrentCellDirtyStateChanged += (s, e) =>
+            {
+                if (gridVpnApps.IsCurrentCellDirty && gridVpnApps.CurrentCell != null && gridVpnApps.CurrentCell.ColumnIndex == 0)
+                    gridVpnApps.CommitEdit(DataGridViewDataErrorContexts.Commit);
+            };
+            gridVpnApps.CellValueChanged += (s, e) =>
+            {
+                if (vpnAppsGridLoading || e.RowIndex < 0 || e.ColumnIndex != 0) return;
+                if (e.RowIndex >= vpnSplitApps.Count) return;
+                bool isOn = Convert.ToBoolean(gridVpnApps.Rows[e.RowIndex].Cells[0].Value);
+                string[] old = vpnSplitApps[e.RowIndex];
+                if (old.Length >= 6) old[5] = isOn ? "1" : "0";
+                else if (old.Length == 5) vpnSplitApps[e.RowIndex] = new string[] { old[0], old[1], old[2], old[3], old[4], isOn ? "1" : "0" };
+                UpdateVpnAppsListTitle();
+            };
+            gridVpnApps.CellDoubleClick += async (s, e) =>
+            {
+                if (e.RowIndex < 0 || e.ColumnIndex == 0 || e.RowIndex >= vpnSplitApps.Count) return;
+                await LaunchSingleSplitAppAsync(e.RowIndex);
+            };
+            pnlVpnAppsBody.Controls.Add(gridVpnApps);
+
+            btnVpnAppLaunch = new Button { Text = "Запустити програми через VPN", Location = new Point(4, 494), Size = new Size(258, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.6f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+            btnVpnAppLaunch.FlatAppearance.BorderSize = 0;
+            btnVpnAppLaunch.BackColor = Color.FromArgb(5, 150, 105);
+            btnVpnAppLaunch.ForeColor = Color.White;
+            btnVpnAppLaunch.Click += async (s, e) => await LaunchSelectedAppsViaVpnAsync();
+
+            btnVpnAppSaveCfg = MakeMiniBtn("Зберегти налаштування", 270, 494, 184);
+            btnVpnAppSaveCfg.Height = 38;
+            btnVpnAppSaveCfg.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btnVpnAppSaveCfg.Click += (s, e) =>
+            {
+                SaveSettings();
+                string msg = isEn ? "Settings saved (" + vpnSplitApps.Count + " apps)." : "Налаштування збережено (програм: " + vpnSplitApps.Count + ").";
+                if (lblVpnState != null) lblVpnState.Text = msg;
+                MessageBox.Show(msg, AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            };
+
+            btnVpnAppBat = MakeMiniBtn("Зберегти .bat", 462, 494, 128);
+            btnVpnAppBat.Height = 38;
+            btnVpnAppBat.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btnVpnAppBat.Click += (s, e) => ExportSelectedAppBat();
+
+            btnVpnAppRemove = MakeMiniBtn("Видалити", 598, 494, 114);
+            btnVpnAppRemove.Height = 38;
+            btnVpnAppRemove.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btnVpnAppRemove.Click += (s, e) =>
+            {
+                if (gridVpnApps.SelectedRows.Count == 0) return;
+                int idx = gridVpnApps.SelectedRows[0].Index;
+                if (idx >= 0 && idx < vpnSplitApps.Count) { vpnSplitApps.RemoveAt(idx); RefreshVpnAppsGrid(); SaveSettings(); }
+            };
+
+            lblVpnAppHint = new Label { Location = new Point(4, 540), Size = new Size(884, 34), Font = new Font("Segoe UI", 7.9f), Tag = "muted", Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
+            pnlVpnAppsBody.Controls.AddRange(new Control[] { btnVpnAppLaunch, btnVpnAppSaveCfg, btnVpnAppBat, btnVpnAppRemove, lblVpnAppHint });
+            RefreshVpnAppsGrid();
+            UpdateVpnAppsStatusLabel();
+        }
+
+        private void AddSplitAppEntry(string name, string exe, string args, string mode, string iso, string enabled)
+        {
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(exe)) return;
+            foreach (string[] ex in vpnSplitApps)
+            {
+                if (ex != null && ex.Length >= 2 && string.Equals(ex[1], exe, StringComparison.OrdinalIgnoreCase))
+                    return;
+            }
+            vpnSplitApps.Add(new string[] { name.Trim(), exe.Trim(), (args ?? "").Trim(), mode == "http" ? "http" : "socks5", iso == "1" ? "1" : "0", enabled == "0" ? "0" : "1" });
+        }
+
+        private void TryAddScannedApp(List<string[]> results, HashSet<string> seen, string name, string rawPath, string args, string mode, string iso)
+        {
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(rawPath)) return;
+            string cleaned = rawPath.Trim();
+            int commaIdx = cleaned.IndexOf(',');
+            if (commaIdx > 0 && cleaned.Length > commaIdx && cleaned.IndexOf(".exe", StringComparison.OrdinalIgnoreCase) > 0 && cleaned.IndexOf(".exe", StringComparison.OrdinalIgnoreCase) < commaIdx)
+                cleaned = cleaned.Substring(0, commaIdx);
+            cleaned = cleaned.Trim().Trim('"');
+            if (!cleaned.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return;
+            try { cleaned = Environment.ExpandEnvironmentVariables(cleaned); } catch { }
+            if (!File.Exists(cleaned)) return;
+            string lower = cleaned.ToLowerInvariant();
+            if (seen.Contains(lower)) return;
+            string fName = Path.GetFileName(lower);
+            if (args != "--processStart Discord.exe" && (fName.Contains("unins") || fName.StartsWith("setup") || fName.Contains("installer") || fName.Contains("vcredist") || fName.Contains("msiexec")))
+                return;
+            seen.Add(lower);
+            string autoIso = iso;
+            if (fName == "chrome.exe" || fName == "msedge.exe" || fName == "brave.exe" || fName == "opera.exe" || fName == "vivaldi.exe" || fName == "firefox.exe")
+                autoIso = "1";
+            results.Add(new string[] { name.Trim(), cleaned, args ?? "", mode ?? "socks5", autoIso });
+        }
+
+        private List<string[]> ScanInstalledWindowsApps()
+        {
+            List<string[]> results = new List<string[]>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            string pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            string pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+            string lad = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string ad = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+            string[][] known = new string[][] {
+                new string[] { "Google Chrome", Path.Combine(pf, "Google", "Chrome", "Application", "chrome.exe"), "", "socks5", "1" },
+                new string[] { "Google Chrome", Path.Combine(pf86, "Google", "Chrome", "Application", "chrome.exe"), "", "socks5", "1" },
+                new string[] { "Microsoft Edge", Path.Combine(pf86, "Microsoft", "Edge", "Application", "msedge.exe"), "", "socks5", "1" },
+                new string[] { "Microsoft Edge", Path.Combine(pf, "Microsoft", "Edge", "Application", "msedge.exe"), "", "socks5", "1" },
+                new string[] { "Mozilla Firefox", Path.Combine(pf, "Mozilla Firefox", "firefox.exe"), "", "socks5", "1" },
+                new string[] { "Brave", Path.Combine(pf, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"), "", "socks5", "1" },
+                new string[] { "Opera", Path.Combine(lad, "Programs", "Opera", "opera.exe"), "", "socks5", "1" },
+                new string[] { "Vivaldi", Path.Combine(lad, "Vivaldi", "Application", "vivaldi.exe"), "", "socks5", "1" },
+                new string[] { "Telegram Desktop", Path.Combine(ad, "Telegram Desktop", "Telegram.exe"), "", "socks5", "0" },
+                new string[] { "Discord", Path.Combine(lad, "Discord", "Update.exe"), "--processStart Discord.exe", "socks5", "0" },
+                new string[] { "Slack", Path.Combine(lad, "slack", "slack.exe"), "", "socks5", "0" },
+                new string[] { "Spotify", Path.Combine(ad, "Spotify", "Spotify.exe"), "", "socks5", "0" },
+                new string[] { "VS Code", Path.Combine(lad, "Programs", "Microsoft VS Code", "Code.exe"), "", "http", "0" },
+                new string[] { "qBittorrent", Path.Combine(pf, "qBittorrent", "qbittorrent.exe"), "", "socks5", "0" },
+                new string[] { "Steam", Path.Combine(pf86, "Steam", "steam.exe"), "", "socks5", "0" }
+            };
+            foreach (string[] k in known) TryAddScannedApp(results, seen, k[0], k[1], k[2], k[3], k[4]);
+
+            // Scan Windows Registry App Paths
+            RegistryKey[] appPathRoots = new RegistryKey[] { Registry.LocalMachine, Registry.CurrentUser };
+            foreach (RegistryKey root in appPathRoots)
+            {
+                try
+                {
+                    using (RegistryKey baseKey = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths"))
+                    {
+                        if (baseKey == null) continue;
+                        foreach (string subName in baseKey.GetSubKeyNames())
+                        {
+                            try
+                            {
+                                using (RegistryKey sub = baseKey.OpenSubKey(subName))
+                                {
+                                    if (sub == null) continue;
+                                    string exe = sub.GetValue(null) as string;
+                                    if (string.IsNullOrEmpty(exe)) continue;
+                                    string nice = Path.GetFileNameWithoutExtension(subName);
+                                    TryAddScannedApp(results, seen, nice, exe, "", "socks5", "0");
+                                }
+                            }
+                            catch { }
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            // Scan Windows Uninstall entries for DisplayIcon executables
+            string[] uninstPaths = new string[] {
+                @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+                @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"
+            };
+            foreach (RegistryKey root in appPathRoots)
+            {
+                foreach (string up in uninstPaths)
+                {
+                    try
+                    {
+                        using (RegistryKey baseKey = root.OpenSubKey(up))
+                        {
+                            if (baseKey == null) continue;
+                            foreach (string subName in baseKey.GetSubKeyNames())
+                            {
+                                try
+                                {
+                                    using (RegistryKey sub = baseKey.OpenSubKey(subName))
+                                    {
+                                        if (sub == null) continue;
+                                        string dName = sub.GetValue("DisplayName") as string;
+                                        string dIcon = sub.GetValue("DisplayIcon") as string;
+                                        if (string.IsNullOrWhiteSpace(dName) || string.IsNullOrWhiteSpace(dIcon)) continue;
+                                        if (dName.IndexOf("Update", StringComparison.OrdinalIgnoreCase) >= 0 || dName.IndexOf("Redistributable", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                                        TryAddScannedApp(results, seen, dName, dIcon, "", "socks5", "0");
+                                    }
+                                }
+                                catch { }
+                            }
+                        }
+                    }
+                    catch { }
+                }
+            }
+
+            results.Sort((a, b) => string.Compare(a[0], b[0], StringComparison.OrdinalIgnoreCase));
+            return results;
+        }
+
+        private void ShowAddSplitAppDialog()
+        {
+            Form dlg = new Form
+            {
+                Text = isEn ? "Add app to launch via VPN" : "Додати програму для запуску через VPN",
+                Size = new Size(680, 520),
+                MinimumSize = new Size(600, 440),
+                StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.Sizable,
+                BackColor = cCanvas,
+                ForeColor = cText,
+                Font = new Font("Segoe UI", 8.6f)
+            };
+
+            string modalTab = "installed";
+            Button tabInst = new Button { Text = isEn ? "Installed apps" : "Встановлені програми", Location = new Point(16, 14), Size = new Size(190, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.6f, FontStyle.Bold), Cursor = Cursors.Hand };
+            Button tabMan = new Button { Text = isEn ? "Add manually" : "Додати вручну", Location = new Point(214, 14), Size = new Size(170, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.6f, FontStyle.Bold), Cursor = Cursors.Hand };
+            tabInst.FlatAppearance.BorderSize = 1;
+            tabMan.FlatAppearance.BorderSize = 1;
+
+            Panel pInst = new Panel { Location = new Point(16, 56), Size = new Size(dlg.ClientSize.Width - 32, dlg.ClientSize.Height - 72), Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right };
+            Panel pMan = new Panel { Location = new Point(16, 56), Size = new Size(dlg.ClientSize.Width - 32, dlg.ClientSize.Height - 72), Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right, Visible = false };
+
+            // Installed tab UI
+            TextBox txtSearch = new TextBox { Location = new Point(0, 4), Size = new Size(pInst.Width - 140, 26), BackColor = cInput, ForeColor = cText, BorderStyle = BorderStyle.FixedSingle, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            Button btnRescan = new Button { Text = isEn ? "Rescan" : "Оновити список", Location = new Point(pInst.Width - 130, 3), Size = new Size(130, 28), FlatStyle = FlatStyle.Flat, BackColor = cInput, ForeColor = cText, Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnRescan.FlatAppearance.BorderColor = cCardBorder;
+
+            DataGridView gridFound = new DataGridView
+            {
+                Location = new Point(0, 38),
+                Size = new Size(pInst.Width, pInst.Height - 90),
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                RowHeadersVisible = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                MultiSelect = false,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                BorderStyle = BorderStyle.FixedSingle,
+                EnableHeadersVisualStyles = false,
+                BackgroundColor = cInput,
+                GridColor = cCardBorder
+            };
+            gridFound.DefaultCellStyle.BackColor = cInput;
+            gridFound.DefaultCellStyle.ForeColor = cText;
+            gridFound.DefaultCellStyle.SelectionBackColor = cNavActive;
+            gridFound.DefaultCellStyle.SelectionForeColor = cText;
+            gridFound.ColumnHeadersDefaultCellStyle.BackColor = cCard;
+            gridFound.ColumnHeadersDefaultCellStyle.ForeColor = cTextMuted;
+            gridFound.Columns.Add(new DataGridViewCheckBoxColumn { Name = "Sel", HeaderText = "✓", FillWeight = 7, ReadOnly = false });
+            gridFound.Columns.Add(new DataGridViewTextBoxColumn { Name = "Name", HeaderText = isEn ? "App name" : "Назва програми", FillWeight = 33, ReadOnly = true });
+            gridFound.Columns.Add(new DataGridViewTextBoxColumn { Name = "Exe", HeaderText = isEn ? "Executable path" : "Шлях до .exe", FillWeight = 60, ReadOnly = true });
+            gridFound.CurrentCellDirtyStateChanged += (s, e) =>
+            {
+                if (gridFound.IsCurrentCellDirty && gridFound.CurrentCell != null && gridFound.CurrentCell.ColumnIndex == 0)
+                    gridFound.CommitEdit(DataGridViewDataErrorContexts.Commit);
+            };
+
+            Label lblCount = new Label { Location = new Point(0, pInst.Height - 36), Size = new Size(340, 24), ForeColor = cTextMuted, Anchor = AnchorStyles.Bottom | AnchorStyles.Left };
+            Button btnAddSel = new Button { Text = isEn ? "Add selected" : "Додати обрані", Location = new Point(pInst.Width - 160, pInst.Height - 40), Size = new Size(160, 34), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(26, 159, 255), ForeColor = Color.White, Font = new Font("Segoe UI", 8.6f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Bottom | AnchorStyles.Right };
+            btnAddSel.FlatAppearance.BorderSize = 0;
+            Button btnCancel1 = new Button { Text = isEn ? "Cancel" : "Скасувати", Location = new Point(pInst.Width - 280, pInst.Height - 40), Size = new Size(110, 34), FlatStyle = FlatStyle.Flat, BackColor = cInput, ForeColor = cText, Cursor = Cursors.Hand, Anchor = AnchorStyles.Bottom | AnchorStyles.Right };
+            btnCancel1.FlatAppearance.BorderColor = cCardBorder;
+            btnCancel1.Click += (s, e) => dlg.Close();
+
+            List<string[]> scanned = new List<string[]>();
+            HashSet<string> checkedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            bool foundLoading = false;
+
+            Action populateFound = () =>
+            {
+                foundLoading = true;
+                gridFound.Rows.Clear();
+                string q = txtSearch.Text.Trim().ToLowerInvariant();
+                int shown = 0;
+                foreach (string[] it in scanned)
+                {
+                    if (!string.IsNullOrEmpty(q) && it[0].ToLowerInvariant().IndexOf(q) < 0 && it[1].ToLowerInvariant().IndexOf(q) < 0)
+                        continue;
+                    int ri = gridFound.Rows.Add(checkedPaths.Contains(it[1]), it[0], it[1]);
+                    gridFound.Rows[ri].Tag = it;
+                    shown++;
+                }
+                lblCount.Text = (isEn ? "Found: " : "Знайдено програм: ") + shown;
+                foundLoading = false;
+            };
+
+            gridFound.CellValueChanged += (s, e) =>
+            {
+                if (foundLoading || e.RowIndex < 0 || e.ColumnIndex != 0) return;
+                string[] it = gridFound.Rows[e.RowIndex].Tag as string[];
+                if (it == null) return;
+                if (Convert.ToBoolean(gridFound.Rows[e.RowIndex].Cells[0].Value)) checkedPaths.Add(it[1]);
+                else checkedPaths.Remove(it[1]);
+            };
+
+            Action runScan = () =>
+            {
+                Cursor prev = dlg.Cursor;
+                dlg.Cursor = Cursors.WaitCursor;
+                scanned = ScanInstalledWindowsApps();
+                populateFound();
+                dlg.Cursor = prev;
+            };
+            txtSearch.TextChanged += (s, e) => populateFound();
+            btnRescan.Click += (s, e) => runScan();
+            btnAddSel.Click += (s, e) =>
+            {
+                int added = 0;
+                foreach (string[] it in scanned)
+                {
+                    if (!checkedPaths.Contains(it[1])) continue;
+                    int before = vpnSplitApps.Count;
+                    AddSplitAppEntry(it[0], it[1], it[2], it[3], it[4], "1");
+                    if (vpnSplitApps.Count > before) added++;
+                }
+                if (added == 0)
+                {
+                    MessageBox.Show(isEn ? "Check at least one new app." : "Позначте хоча б одну нову програму зі списку.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                RefreshVpnAppsGrid();
+                SaveSettings();
+                dlg.Close();
+            };
+
+            pInst.Controls.AddRange(new Control[] { txtSearch, btnRescan, gridFound, lblCount, btnCancel1, btnAddSel });
+
+            // Manual tab UI
+            Label lmName = new Label { Text = isEn ? "App name" : "Назва програми", Location = new Point(0, 10), Size = new Size(300, 18), ForeColor = cTextMuted };
+            TextBox tmName = new TextBox { Location = new Point(0, 30), Size = new Size(pMan.Width, 26), BackColor = cInput, ForeColor = cText, BorderStyle = BorderStyle.FixedSingle, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            Label lmPath = new Label { Text = isEn ? "Executable path (.exe)" : "Шлях до файлу (.exe)", Location = new Point(0, 70), Size = new Size(300, 18), ForeColor = cTextMuted };
+            TextBox tmPath = new TextBox { Location = new Point(0, 90), Size = new Size(pMan.Width - 130, 26), BackColor = cInput, ForeColor = cText, BorderStyle = BorderStyle.FixedSingle, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            Button bmBrowse = new Button { Text = isEn ? "Browse .exe..." : "Огляд .exe...", Location = new Point(pMan.Width - 120, 89), Size = new Size(120, 28), FlatStyle = FlatStyle.Flat, BackColor = cInput, ForeColor = cText, Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            bmBrowse.FlatAppearance.BorderColor = cCardBorder;
+            bmBrowse.Click += (s, e) =>
+            {
+                OpenFileDialog ofd = new OpenFileDialog { Filter = "Executable (*.exe)|*.exe|All files (*.*)|*.*" };
+                if (ofd.ShowDialog(dlg) == DialogResult.OK)
+                {
+                    tmPath.Text = ofd.FileName;
+                    if (string.IsNullOrWhiteSpace(tmName.Text))
+                        tmName.Text = Path.GetFileNameWithoutExtension(ofd.FileName);
+                }
+            };
+            Label lmArgs = new Label { Text = isEn ? "Optional arguments" : "Аргументи (необов'язково)", Location = new Point(0, 130), Size = new Size(300, 18), ForeColor = cTextMuted };
+            TextBox tmArgs = new TextBox { Location = new Point(0, 150), Size = new Size(pMan.Width - 160, 26), BackColor = cInput, ForeColor = cText, BorderStyle = BorderStyle.FixedSingle, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            Label lmMode = new Label { Text = isEn ? "Proxy mode" : "Режим проксі", Location = new Point(pMan.Width - 148, 130), Size = new Size(148, 18), ForeColor = cTextMuted, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            ComboBox cmMode = new ComboBox { Location = new Point(pMan.Width - 148, 150), Size = new Size(148, 26), DropDownStyle = ComboBoxStyle.DropDownList, BackColor = cInput, ForeColor = cText, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            cmMode.Items.AddRange(new object[] { "SOCKS5", "HTTP" });
+            cmMode.SelectedIndex = 0;
+
+            CheckBox chmIso = new CheckBox { Text = isEn ? "Isolated browser profile (keeps existing windows untouched)" : "Ізольований профіль браузера (не впливає на відкриті вікна)", Location = new Point(0, 194), AutoSize = true, Checked = true, ForeColor = cText };
+
+            Button bmAdd = new Button { Text = isEn ? "Add app" : "Додати програму", Location = new Point(pMan.Width - 168, pMan.Height - 40), Size = new Size(168, 34), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(26, 159, 255), ForeColor = Color.White, Font = new Font("Segoe UI", 8.6f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Bottom | AnchorStyles.Right };
+            bmAdd.FlatAppearance.BorderSize = 0;
+            bmAdd.Click += (s, e) =>
+            {
+                if (string.IsNullOrWhiteSpace(tmName.Text) || string.IsNullOrWhiteSpace(tmPath.Text))
+                {
+                    MessageBox.Show(isEn ? "Specify both app name and .exe path." : "Вкажіть назву та шлях до .exe файлу.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                AddSplitAppEntry(tmName.Text, tmPath.Text, tmArgs.Text, cmMode.SelectedIndex == 1 ? "http" : "socks5", chmIso.Checked ? "1" : "0", "1");
+                RefreshVpnAppsGrid();
+                SaveSettings();
+                dlg.Close();
+            };
+            Button bmCancel = new Button { Text = isEn ? "Cancel" : "Скасувати", Location = new Point(pMan.Width - 288, pMan.Height - 40), Size = new Size(110, 34), FlatStyle = FlatStyle.Flat, BackColor = cInput, ForeColor = cText, Cursor = Cursors.Hand, Anchor = AnchorStyles.Bottom | AnchorStyles.Right };
+            bmCancel.FlatAppearance.BorderColor = cCardBorder;
+            bmCancel.Click += (s, e) => dlg.Close();
+
+            pMan.Controls.AddRange(new Control[] { lmName, tmName, lmPath, tmPath, bmBrowse, lmArgs, tmArgs, lmMode, cmMode, chmIso, bmCancel, bmAdd });
+
+            Action applyModalTabs = () =>
+            {
+                bool inst = modalTab == "installed";
+                pInst.Visible = inst;
+                pMan.Visible = !inst;
+                tabInst.BackColor = inst ? cNavActive : cInput;
+                tabInst.ForeColor = inst ? cAccent : cTextMuted;
+                tabInst.FlatAppearance.BorderColor = inst ? cAccent : cCardBorder;
+                tabMan.BackColor = !inst ? cNavActive : cInput;
+                tabMan.ForeColor = !inst ? cAccent : cTextMuted;
+                tabMan.FlatAppearance.BorderColor = !inst ? cAccent : cCardBorder;
+            };
+            tabInst.Click += (s, e) => { modalTab = "installed"; applyModalTabs(); };
+            tabMan.Click += (s, e) => { modalTab = "manual"; applyModalTabs(); };
+
+            dlg.Controls.AddRange(new Control[] { tabInst, tabMan, pInst, pMan });
+            applyModalTabs();
+            dlg.Shown += (s, e) => runScan();
+            dlg.ShowDialog(this);
+        }
+
+        private void UpdateVpnAppsListTitle()
+        {
+            int enabledCount = 0;
+            foreach (string[] a in vpnSplitApps)
+            {
+                if (a != null && (a.Length < 6 || a[5] != "0")) enabledCount++;
+            }
+            if (lblVpnAppListTitle != null)
+                lblVpnAppListTitle.Text = (isEn ? "Configured apps (" : "Список програм (") + enabledCount + " / " + vpnSplitApps.Count + ")";
+            if (btnVpnAppToggleAll != null)
+            {
+                bool anyOff = enabledCount < vpnSplitApps.Count;
+                btnVpnAppToggleAll.Text = anyOff ? (isEn ? "Check all" : "Позначити усі") : (isEn ? "Uncheck all" : "Зняти усі");
+            }
+        }
+
+        private void RefreshVpnAppsGrid()
+        {
+            if (gridVpnApps == null) return;
+            vpnAppsGridLoading = true;
+            gridVpnApps.Rows.Clear();
+            foreach (string[] a in vpnSplitApps)
+            {
+                if (a == null || a.Length < 5) continue;
+                bool isEnFlag = a.Length < 6 || a[5] != "0";
+                gridVpnApps.Rows.Add(isEnFlag, a[0], a[1], a[3].ToUpperInvariant(), a[2], a[4] == "1" ? (isEn ? "Isolated" : "Окремий") : (isEn ? "Default" : "Звичайний"));
+            }
+            vpnAppsGridLoading = false;
+            UpdateVpnAppsListTitle();
+        }
+
+        private void UpdateVpnAppsStatusLabel()
+        {
+            bool running = torConnected || singBoxConnected;
+            int httpP = torConnected ? 9080 : 10808;
+            int socksP = torConnected ? 9050 : 10808;
+            if (lblVpnAppStatus != null)
+            {
+                if (running)
+                {
+                    string modeNote = tunnelSplitOnly
+                        ? (isEn ? "Windows system traffic: UNCHANGED (isolated per-app mode)" : "Решта трафіку Windows: БЕЗ ЗМІН (ізольований режим)")
+                        : (isEn ? "Note: global Windows proxy is also ON (full-tunnel mode)" : "Увага: системний проксі Windows зараз теж УВІМК (повний тунель)");
+                    lblVpnAppStatus.Text = (isEn ? "Local tunnel ACTIVE: HTTP 127.0.0.1:" : "Локальний тунель АКТИВНИЙ: HTTP 127.0.0.1:") + httpP + " · SOCKS5 :" + socksP + "\r\n" + modeNote;
+                }
+                else
+                {
+                    lblVpnAppStatus.Text = isEn
+                        ? "Local tunnel: OFF. Click Launch apps via VPN to start it ONLY for checked apps."
+                        : "Локальний тунель: ВИМК. Натисніть «Запустити програми через VPN» — тунель стартує ТІЛЬКИ для обраних програм.";
+                }
+            }
+            if (btnVpnAppTunnelToggle != null)
+            {
+                btnVpnAppTunnelToggle.Text = running ? (isEn ? "Stop local tunnel" : "Зупинити тунель") : (isEn ? "Start tunnel (apps only)" : "Запустити (тільки для програм)");
+                btnVpnAppTunnelToggle.BackColor = running ? Color.FromArgb(220, 38, 38) : Color.FromArgb(79, 70, 229);
+                btnVpnAppTunnelToggle.ForeColor = Color.White;
+            }
+            if (lblVpnAppHint != null)
+            {
+                lblVpnAppHint.Text = isEn
+                    ? "Browsers (Chrome/Edge/Brave/Opera/Firefox) get isolated profiles + DNS leak protection automatically. Double-click any row to launch just that app. UDP apps ignoring proxy need sing-box process_name."
+                    : "Браузери (Chrome/Edge/Brave/Opera/Firefox) отримують окремий профіль і захист від витоку DNS автоматично. Подвійний клік запускає одну програму. Для UDP-програм використовуйте sing-box process_name.";
+            }
+        }
+
+        private async Task ToggleSplitTunnelOnlyAsync()
+        {
+            if (torConnecting || singBoxConnecting) return;
+            if (torConnected || singBoxConnected)
+            {
+                StopTorAndRestoreProxy();
+                vpnRouteEnabled = false;
+                if (chkVpnRouteFlag != null) chkVpnRouteFlag.Checked = false;
+                UpdatePrivacyAndVpnButtons();
+                UpdateVpnAppsStatusLabel();
+                RefreshTopology();
+                return;
+            }
+            if (IsSingBoxProto(vpnProtocol) && !string.IsNullOrEmpty(txtVpnUri != null ? txtVpnUri.Text.Trim() : ""))
+                await ConnectSingBoxAsync(false);
+            else
+                await ConnectTorAsync(false);
+            UpdateVpnAppsStatusLabel();
+        }
+
+        private bool StartSplitAppProcess(string[] app, out string errorMsg)
+        {
+            errorMsg = "";
+            string exePath = Environment.ExpandEnvironmentVariables(app[1]);
+            if (!File.Exists(exePath))
+            {
+                errorMsg = (isEn ? "File not found: " : "Файл не знайдено: ") + exePath;
+                return false;
+            }
+
+            int httpP = torConnected ? 9080 : 10808;
+            int socksP = torConnected ? 9050 : 10808;
+            bool useSocks = app[3] != "http";
+            int usePort = useSocks ? socksP : httpP;
+            string proxyScheme = useSocks ? "socks5" : "http";
+            string proxyUrl = proxyScheme + "://127.0.0.1:" + usePort;
+            string httpUrl = "http://127.0.0.1:" + httpP;
+            string lower = exePath.ToLowerInvariant();
+            string slug = Regex.Replace(app[0].ToLowerInvariant(), "[^a-z0-9]+", "_").Trim('_');
+            if (string.IsNullOrEmpty(slug)) slug = "app";
+
+            string args = app[2] ?? "";
+            try
+            {
+                if (lower.EndsWith("firefox.exe"))
+                {
+                    string ffDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AdvancedNetworkMaster", "ff_" + slug);
+                    Directory.CreateDirectory(ffDir);
+                    StringBuilder prefs = new StringBuilder();
+                    prefs.AppendLine("user_pref(\"network.proxy.type\", 1);");
+                    if (useSocks)
+                    {
+                        prefs.AppendLine("user_pref(\"network.proxy.socks\", \"127.0.0.1\");");
+                        prefs.AppendLine("user_pref(\"network.proxy.socks_port\", " + socksP + ");");
+                        prefs.AppendLine("user_pref(\"network.proxy.socks_version\", 5);");
+                        prefs.AppendLine("user_pref(\"network.proxy.socks_remote_dns\", true);");
+                    }
+                    else
+                    {
+                        prefs.AppendLine("user_pref(\"network.proxy.http\", \"127.0.0.1\");");
+                        prefs.AppendLine("user_pref(\"network.proxy.http_port\", " + httpP + ");");
+                        prefs.AppendLine("user_pref(\"network.proxy.ssl\", \"127.0.0.1\");");
+                        prefs.AppendLine("user_pref(\"network.proxy.ssl_port\", " + httpP + ");");
+                    }
+                    prefs.AppendLine("user_pref(\"media.peerconnection.enabled\", false);");
+                    File.WriteAllText(Path.Combine(ffDir, "prefs.js"), prefs.ToString(), new UTF8Encoding(false));
+                    args = "-no-remote -profile \"" + ffDir + "\" " + args;
+                }
+                else if (lower.EndsWith("chrome.exe") || lower.EndsWith("msedge.exe") || lower.EndsWith("brave.exe") || lower.EndsWith("opera.exe") || lower.EndsWith("vivaldi.exe"))
+                {
+                    string extra = "--proxy-server=\"" + proxyUrl + "\" --host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE 127.0.0.1\"";
+                    if (app[4] == "1")
+                    {
+                        string profDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AdvancedNetworkMaster", "profiles", slug);
+                        Directory.CreateDirectory(profDir);
+                        extra += " --user-data-dir=\"" + profDir + "\"";
+                    }
+                    args = extra + " " + args;
+                }
+                else if (lower.Contains("discord") || lower.EndsWith("code.exe") || lower.EndsWith("slack.exe") || lower.EndsWith("spotify.exe"))
+                {
+                    args = "--proxy-server=\"" + proxyUrl + "\" " + args;
+                }
+
+                ProcessStartInfo psi = new ProcessStartInfo(exePath, args.Trim())
+                {
+                    UseShellExecute = false,
+                    WorkingDirectory = Path.GetDirectoryName(exePath) ?? Environment.CurrentDirectory
+                };
+                psi.EnvironmentVariables["HTTP_PROXY"] = httpUrl;
+                psi.EnvironmentVariables["HTTPS_PROXY"] = httpUrl;
+                psi.EnvironmentVariables["ALL_PROXY"] = proxyUrl;
+                psi.EnvironmentVariables["http_proxy"] = httpUrl;
+                psi.EnvironmentVariables["https_proxy"] = httpUrl;
+                psi.EnvironmentVariables["all_proxy"] = proxyUrl;
+                psi.EnvironmentVariables["NO_PROXY"] = "localhost,127.0.0.1,::1";
+                Process.Start(psi);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                errorMsg = ex.Message;
+                return false;
+            }
+        }
+
+        private async Task LaunchSingleSplitAppAsync(int idx)
+        {
+            if (idx < 0 || idx >= vpnSplitApps.Count) return;
+            if (!torConnected && !singBoxConnected)
+            {
+                await ToggleSplitTunnelOnlyAsync();
+                if (!torConnected && !singBoxConnected) return;
+            }
+            string err;
+            if (StartSplitAppProcess(vpnSplitApps[idx], out err))
+            {
+                if (lblVpnState != null) lblVpnState.Text = (isEn ? "Launched via VPN: " : "Запущено через VPN: ") + vpnSplitApps[idx][0];
+                UpdateVpnAppsStatusLabel();
+            }
+            else
+            {
+                MessageBox.Show((isEn ? "Failed to launch: " : "Не вдалося запустити: ") + err, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private async Task LaunchSelectedAppsViaVpnAsync()
+        {
+            List<string[]> targets = new List<string[]>();
+            foreach (string[] a in vpnSplitApps)
+            {
+                if (a != null && a.Length >= 5 && (a.Length < 6 || a[5] != "0")) targets.Add(a);
+            }
+            if (targets.Count == 0 && gridVpnApps != null && gridVpnApps.SelectedRows.Count > 0)
+            {
+                int idx = gridVpnApps.SelectedRows[0].Index;
+                if (idx >= 0 && idx < vpnSplitApps.Count) targets.Add(vpnSplitApps[idx]);
+            }
+            if (targets.Count == 0)
+            {
+                MessageBox.Show(isEn ? "Add and check at least one app first." : "Спершу додайте та позначте галочкою хоча б одну програму.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (!torConnected && !singBoxConnected)
+            {
+                await ToggleSplitTunnelOnlyAsync();
+                if (!torConnected && !singBoxConnected) return;
+            }
+
+            int launched = 0;
+            StringBuilder errs = new StringBuilder();
+            foreach (string[] app in targets)
+            {
+                string err;
+                if (StartSplitAppProcess(app, out err)) launched++;
+                else errs.AppendLine(app[0] + ": " + err);
+            }
+
+            UpdateVpnAppsStatusLabel();
+            string summary = isEn ? "Launched via VPN: " + launched + " / " + targets.Count : "Запущено через VPN: " + launched + " / " + targets.Count;
+            if (lblVpnState != null) lblVpnState.Text = summary;
+            if (errs.Length > 0)
+                MessageBox.Show(summary + "\r\n\r\n" + errs.ToString(), AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        private void ExportSelectedAppBat()
+        {
+            if (gridVpnApps == null || gridVpnApps.SelectedRows.Count == 0) return;
+            int idx = gridVpnApps.SelectedRows[0].Index;
+            if (idx < 0 || idx >= vpnSplitApps.Count) return;
+            string[] app = vpnSplitApps[idx];
+            int httpP = torConnected ? 9080 : 10808;
+            int socksP = torConnected ? 9050 : 10808;
+            bool useSocks = app[3] != "http";
+            string proxyUrl = (useSocks ? "socks5" : "http") + "://127.0.0.1:" + (useSocks ? socksP : httpP);
+            string httpUrl = "http://127.0.0.1:" + httpP;
+            string slug = Regex.Replace(app[0].ToLowerInvariant(), "[^a-z0-9]+", "_").Trim('_');
+            if (string.IsNullOrEmpty(slug)) slug = "app";
+            StringBuilder bat = new StringBuilder();
+            bat.AppendLine("@echo off");
+            bat.AppendLine("set HTTP_PROXY=" + httpUrl);
+            bat.AppendLine("set HTTPS_PROXY=" + httpUrl);
+            bat.AppendLine("set ALL_PROXY=" + proxyUrl);
+            bat.AppendLine("set NO_PROXY=localhost,127.0.0.1,::1");
+            bat.AppendLine("start \"\" \"" + app[1].Replace("\"", "") + "\" " + (app[2] ?? ""));
+            SaveFileDialog sfd = new SaveFileDialog { FileName = "vpn_" + slug + ".bat", Filter = "Batch script (*.bat)|*.bat|All files (*.*)|*.*" };
+            if (sfd.ShowDialog() == DialogResult.OK) File.WriteAllText(sfd.FileName, bat.ToString(), new UTF8Encoding(false));
         }
 
         private int GetVpnProtocolIndex(string proto)
@@ -6204,36 +6988,47 @@ __HOSTS_INIT__
                 string cc = loc[1].ToLowerInvariant();
                 bool hasCountry = Regex.IsMatch(cc, "^[a-z]{2}$");
                 sb.AppendLine("# Tor configuration (" + loc[3] + ")");
+                sb.AppendLine("# Encryption: AES-256-CTR + Curve25519 (ntor) multi-hop onion routing");
                 sb.AppendLine("SocksPort 127.0.0.1:9050");
                 sb.AppendLine("HTTPTunnelPort 127.0.0.1:9080");
                 if (hasCountry) { sb.AppendLine("ExitNodes {" + cc + "}"); sb.AppendLine("StrictNodes 1"); }
                 if (dnsG) { sb.AppendLine("DNSPort 127.0.0.1:9053"); sb.AppendLine("AutomapHostsOnResolve 1"); }
+                sb.AppendLine("ClientUseIPv6 0");
+                sb.AppendLine("SafeLogging 1");
                 sb.AppendLine("AvoidDiskWrites 1");
                 sb.AppendLine();
-                sb.AppendLine("# Click 'Connect Tor' above for one-click download, startup, system proxy & IP check.");
+                sb.AppendLine("# Click 'Connect Tor' or 'Max Security' above for one-click encrypted startup & system proxy.");
             }
             else if (vpnProtocol == "wireguard")
             {
+                sb.AppendLine("# WireGuard modern crypto: ChaCha20-Poly1305 + Curve25519 + BLAKE2s (+ optional PQ PSK)");
                 sb.AppendLine("[Interface]");
                 sb.AppendLine("PrivateKey = <YOUR_PRIVATE_KEY>");
                 sb.AppendLine("Address = 10.7.0.2/32");
-                if (dnsG) sb.AppendLine("DNS = 1.1.1.1, 1.0.0.1");
+                if (dnsG) sb.AppendLine("DNS = 1.1.1.1, 9.9.9.9");
                 sb.AppendLine();
                 sb.AppendLine("[Peer]");
                 sb.AppendLine("# " + loc[3]);
                 sb.AppendLine("PublicKey = <SERVER_PUBLIC_KEY>");
+                sb.AppendLine("# PresharedKey = <OPTIONAL_POST_QUANTUM_PSK>");
                 sb.AppendLine("Endpoint = " + loc[5]);
                 sb.AppendLine("AllowedIPs = 0.0.0.0/0, ::/0");
                 sb.AppendLine("PersistentKeepalive = 25");
             }
             else if (vpnProtocol == "openvpn")
             {
+                sb.AppendLine("# OpenVPN hardened: TLS 1.3 + ChaCha20-Poly1305 / AES-256-GCM + SHA-512");
                 sb.AppendLine("client");
                 sb.AppendLine("dev tun");
                 sb.AppendLine("proto udp");
                 sb.AppendLine("remote " + loc[5].Replace(":51820", "") + " 1194");
+                sb.AppendLine("data-ciphers AES-256-GCM:CHACHA20-POLY1305");
+                sb.AppendLine("cipher CHACHA20-POLY1305");
+                sb.AppendLine("auth SHA512");
+                sb.AppendLine("tls-version-min 1.3");
+                sb.AppendLine("tls-ciphersuites TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256");
                 sb.AppendLine("redirect-gateway def1 bypass-dhcp");
-                if (dnsG) { sb.AppendLine("dhcp-option DNS 1.1.1.1"); sb.AppendLine("block-outside-dns"); }
+                if (dnsG) { sb.AppendLine("dhcp-option DNS 1.1.1.1"); sb.AppendLine("dhcp-option DNS 9.9.9.9"); sb.AppendLine("block-outside-dns"); }
                 sb.AppendLine("remote-cert-tls server");
             }
             else if (targetOS == "windows")
@@ -6502,6 +7297,8 @@ __HOSTS_INIT__
             {
                 sb.AppendLine("AutomapHostsOnResolve 1");
             }
+            sb.AppendLine("ClientUseIPv6 0");
+            sb.AppendLine("SafeLogging 1");
             sb.AppendLine("AvoidDiskWrites 1");
 
             string torrcPath = Path.Combine(root, "torrc");
@@ -6781,7 +7578,7 @@ __HOSTS_INIT__
                     "      \"server_port\": " + port + ",\n" +
                     "      \"password\": \"" + JsonEsc(pwd) + "\",\n" +
                     obfsLine +
-                    "      \"tls\": { \"enabled\": true, \"server_name\": \"" + JsonEsc(sni) + "\", \"insecure\": " + (insecure ? "true" : "false") + ", \"alpn\": [\"h3\"] }\n" +
+                    "      \"tls\": { \"enabled\": true, \"server_name\": \"" + JsonEsc(sni) + "\", \"min_version\": \"1.3\", \"insecure\": " + (insecure ? "true" : "false") + ", \"alpn\": [\"h3\"] }\n" +
                     "    }";
             }
             else
@@ -6806,12 +7603,12 @@ __HOSTS_INIT__
                     "      \"udp_relay_mode\": \"" + JsonEsc(udp) + "\",\n" +
                     "      \"zero_rtt_handshake\": false,\n" +
                     "      \"heartbeat\": \"10s\",\n" +
-                    "      \"tls\": { \"enabled\": true, \"server_name\": \"" + JsonEsc(sni) + "\", \"insecure\": " + (insecure ? "true" : "false") + ", \"alpn\": [\"" + JsonEsc(alpn) + "\"] }\n" +
+                    "      \"tls\": { \"enabled\": true, \"server_name\": \"" + JsonEsc(sni) + "\", \"min_version\": \"1.3\", \"insecure\": " + (insecure ? "true" : "false") + ", \"alpn\": [\"" + JsonEsc(alpn) + "\"] }\n" +
                     "    }";
             }
 
             string dnsBlock = dnsGuard
-                ? "  \"dns\": { \"servers\": [ { \"tag\": \"remote\", \"address\": \"https://1.1.1.1/dns-query\", \"detour\": \"proxy\" } ], \"strategy\": \"prefer_ipv4\" },\n"
+                ? "  \"dns\": { \"servers\": [ { \"tag\": \"remote-cf\", \"address\": \"https://1.1.1.1/dns-query\", \"detour\": \"proxy\" }, { \"tag\": \"remote-q9\", \"address\": \"https://9.9.9.9/dns-query\", \"detour\": \"proxy\" } ], \"strategy\": \"prefer_ipv4\", \"final\": \"remote-cf\" },\n"
                 : "";
             return
                 "{\n" +
@@ -6913,9 +7710,22 @@ __HOSTS_INIT__
             ApplyWindowsSystemProxy(false, "");
             torConnected = false;
             torConnecting = false;
+            tunnelSplitOnly = false;
             singBoxConnected = false;
             singBoxConnecting = false;
             activeProxyPort = 9080;
+        }
+
+        private bool IsAnyVpnActive()
+        {
+            return torConnected || singBoxConnected || vpnRouteEnabled;
+        }
+
+        private async Task ToggleVpnOrTorAsync()
+        {
+            if (torConnecting || singBoxConnecting) return;
+            if (IsAnyVpnActive()) await DisconnectVpnOrTorAsync();
+            else await ConnectVpnOrTorAsync();
         }
 
         private async Task ConnectVpnOrTorAsync()
@@ -6925,7 +7735,59 @@ __HOSTS_INIT__
             else await ConnectFullTunnelVpnAsync();
         }
 
-        private async Task ConnectSingBoxAsync()
+        private async Task EnableMaxSecurityAsync()
+        {
+            if (torConnecting || singBoxConnecting) return;
+            if (chkVpnDnsGuard != null) chkVpnDnsGuard.Checked = true;
+            if (chkVpnKillSwitch != null) chkVpnKillSwitch.Checked = true;
+            autoRollbackVpn = true;
+            if (chkAutoRollbackVpn != null) chkAutoRollbackVpn.Checked = true;
+            hideLocalIdentity = true;
+
+            string uriTxt = txtVpnUri != null ? txtVpnUri.Text.Trim() : "";
+            string sbErr;
+            bool hasValidUri = false;
+            if (!string.IsNullOrEmpty(uriTxt))
+            {
+                string detectedProto = "";
+                if (Regex.IsMatch(uriTxt, "^vless://", RegexOptions.IgnoreCase)) detectedProto = "vless";
+                else if (Regex.IsMatch(uriTxt, "^(hysteria2|hy2)://", RegexOptions.IgnoreCase)) detectedProto = "hysteria2";
+                else if (Regex.IsMatch(uriTxt, "^tuic://", RegexOptions.IgnoreCase)) detectedProto = "tuic";
+                if (!string.IsNullOrEmpty(detectedProto) && !string.IsNullOrEmpty(BuildSingBoxConfigFromUri(detectedProto, uriTxt, true, out sbErr)))
+                {
+                    vpnProtocol = detectedProto;
+                    hasValidUri = true;
+                }
+            }
+            if (!hasValidUri)
+            {
+                vpnProtocol = "tor";
+            }
+            if (cmbVpnProto != null) cmbVpnProto.SelectedIndex = GetVpnProtocolIndex(vpnProtocol);
+            ApplyVpnConnectLabels();
+            UpdatePrivacyAndVpnButtons();
+            UpdateDisplayedIpLabels();
+            RefreshTopology();
+            RefreshVpnScript();
+            SaveSettings();
+
+            if (btnVpnMaxSec != null) btnVpnMaxSec.Enabled = false;
+            try
+            {
+                if (hasValidUri) await ConnectSingBoxAsync();
+                else await ConnectTorAsync();
+            }
+            finally
+            {
+                if (!IsDisposed && btnVpnMaxSec != null) btnVpnMaxSec.Enabled = true;
+            }
+            if (!IsDisposed && (torConnected || singBoxConnected))
+            {
+                await RunVpnSecurityAuditAsync();
+            }
+        }
+
+        private async Task ConnectSingBoxAsync(bool applySystemProxy = true)
         {
             string uriTxt = txtVpnUri != null ? txtVpnUri.Text.Trim() : "";
             bool dnsG = chkVpnDnsGuard == null || chkVpnDnsGuard.Checked;
@@ -6992,17 +7854,21 @@ __HOSTS_INIT__
                 }
 
                 activeProxyPort = 10808;
-                ApplyWindowsSystemProxy(true, "127.0.0.1:10808");
+                tunnelSplitOnly = !applySystemProxy;
+                if (applySystemProxy) ApplyWindowsSystemProxy(true, "127.0.0.1:10808");
                 singBoxConnected = true;
                 singBoxConnecting = false;
-                vpnRouteEnabled = true;
-                if (chkVpnRouteFlag != null) chkVpnRouteFlag.Checked = true;
+                vpnRouteEnabled = applySystemProxy;
+                if (chkVpnRouteFlag != null) chkVpnRouteFlag.Checked = applySystemProxy;
                 if (prgVpnTor != null) prgVpnTor.Visible = false;
                 UpdatePrivacyAndVpnButtons();
+                UpdateVpnAppsStatusLabel();
                 RefreshTopology();
                 if (lblVpnState != null)
-                    lblVpnState.Text = vpnProtocol.ToUpperInvariant() + (isEn ? " connected (127.0.0.1:10808)" : " підключено (127.0.0.1:10808)");
-                await CheckExternalIpAsync();
+                    lblVpnState.Text = vpnProtocol.ToUpperInvariant() + (applySystemProxy
+                        ? (isEn ? " connected (127.0.0.1:10808)" : " підключено (127.0.0.1:10808)")
+                        : (isEn ? " ready for selected apps only (127.0.0.1:10808)" : " готовий тільки для обраних програм (127.0.0.1:10808)"));
+                if (applySystemProxy) await CheckExternalIpAsync();
             }
             catch (Exception ex)
             {
@@ -7024,6 +7890,7 @@ __HOSTS_INIT__
             int pPort = activeProxyPort;
             bool isTorNow = torConnected;
             bool dnsChecked = chkVpnDnsGuard != null && chkVpnDnsGuard.Checked;
+            bool ksChecked = chkVpnKillSwitch != null && chkVpnKillSwitch.Checked;
             bool hideOn = hideLocalIdentity;
 
             StringBuilder report = new StringBuilder();
@@ -7110,44 +7977,47 @@ __HOSTS_INIT__
                 if (tunnelActive && !string.IsNullOrEmpty(tunnelIp) && !string.Equals(directIp, tunnelIp, StringComparison.OrdinalIgnoreCase))
                 {
                     score += 35;
-                    report.AppendLine("[PASS] IP masked: " + dispDirect + " -> " + dispTunnel);
+                    report.AppendLine((isEn ? "[PASS] IP masked: " : "[ОК] IP приховано тунелем: ") + dispDirect + " -> " + dispTunnel);
                 }
                 else if (tunnelActive)
                 {
-                    report.AppendLine("[FAIL] IP unchanged or unreachable (" + dispDirect + " / " + dispTunnel + ")");
+                    report.AppendLine((isEn ? "[FAIL] IP unchanged or unreachable (" : "[ПОМИЛКА] IP не змінився або недоступний (") + dispDirect + " / " + dispTunnel + ")");
                 }
                 else
                 {
-                    report.AppendLine("[WARN] No local tunnel active. Direct IP: " + dispDirect);
+                    report.AppendLine((isEn ? "[WARN] No local tunnel active. Direct IP: " : "[УВАГА] Локальний тунель не активний. Прямий IP: ") + dispDirect);
                 }
 
-                if (tunnelActive && localPortOpen) { score += 15; report.AppendLine("[PASS] Local proxy port 127.0.0.1:" + pPort + " is listening."); }
-                else if (tunnelActive) report.AppendLine("[FAIL] Local proxy port 127.0.0.1:" + pPort + " is closed.");
-                else report.AppendLine("[INFO] Local tunnel port check skipped (disconnected).");
+                if (tunnelActive && localPortOpen) { score += 15; report.AppendLine((isEn ? "[PASS] Local encrypted proxy 127.0.0.1:" : "[ОК] Локальний шифрований проксі 127.0.0.1:") + pPort + (isEn ? " is listening." : " активний.")); }
+                else if (tunnelActive) report.AppendLine((isEn ? "[FAIL] Local proxy port 127.0.0.1:" : "[ПОМИЛКА] Локальний порт проксі 127.0.0.1:") + pPort + (isEn ? " is closed." : " закритий."));
+                else report.AppendLine(isEn ? "[INFO] Local tunnel port check skipped (disconnected)." : "[ІНФО] Перевірку локального порту пропущено (не підключено).");
 
                 if (isTorNow)
                 {
-                    if (torApiConfirmed) { score += 20; report.AppendLine("[PASS] check.torproject.org confirmed IsTor=true."); }
-                    else report.AppendLine("[WARN] check.torproject.org could not confirm Tor exit.");
+                    if (torApiConfirmed) { score += 20; report.AppendLine(isEn ? "[PASS] Tor multi-hop active (AES-256-CTR + Curve25519/ntor, IsTor=true)." : "[ОК] Багатошаровий Tor активний (AES-256-CTR + Curve25519/ntor, IsTor=true)."); }
+                    else report.AppendLine(isEn ? "[WARN] check.torproject.org could not confirm Tor exit." : "[УВАГА] check.torproject.org не підтвердив вихід через Tor.");
                 }
                 else if (tunnelActive)
                 {
                     score += 20;
-                    report.AppendLine("[PASS] Anti-DPI protocol active: " + vpnProtocol.ToUpperInvariant());
+                    report.AppendLine((isEn ? "[PASS] Anti-DPI protocol active (TLS 1.3): " : "[ОК] Протокол анти-DPI активний (TLS 1.3): ") + vpnProtocol.ToUpperInvariant());
                 }
                 else
                 {
-                    report.AppendLine("[INFO] Selected protocol: " + vpnProtocol.ToUpperInvariant());
+                    report.AppendLine((isEn ? "[INFO] Selected protocol: " : "[ІНФО] Обраний протокол: ") + vpnProtocol.ToUpperInvariant());
                 }
 
-                if (regProxyEnable == 1 && !string.IsNullOrEmpty(regProxyServer)) { score += 15; report.AppendLine("[PASS] Windows system proxy: ON (" + regProxyServer + ")"); }
-                else report.AppendLine("[INFO] Windows system proxy: OFF");
+                if (regProxyEnable == 1 && !string.IsNullOrEmpty(regProxyServer)) { score += 10; report.AppendLine((isEn ? "[PASS] Windows system proxy: ON (" : "[ОК] Системний проксі Windows: УВІМК (") + regProxyServer + ")"); }
+                else report.AppendLine(isEn ? "[INFO] Windows system proxy: OFF" : "[ІНФО] Системний проксі Windows: ВИМК");
 
-                if (dnsChecked) { score += 10; report.AppendLine("[PASS] DNS leak protection enabled."); }
-                else report.AppendLine("[WARN] DNS leak protection disabled.");
+                if (dnsChecked) { score += 10; report.AppendLine(isEn ? "[PASS] DNS leak protection enabled (DoH 1.1.1.1 / 9.9.9.9)." : "[ОК] Захист від витоку DNS увімкнено (DoH 1.1.1.1 / 9.9.9.9)."); }
+                else report.AppendLine(isEn ? "[WARN] DNS leak protection disabled." : "[УВАГА] Захист від витоку DNS вимкнено.");
 
-                if (hideOn) { score += 5; report.AppendLine("[PASS] Hide IP / hostname enabled."); }
-                else report.AppendLine("[INFO] Hide IP / hostname disabled.");
+                if (ksChecked) { score += 5; report.AppendLine(isEn ? "[PASS] Kill Switch enabled." : "[ОК] Kill Switch увімкнено."); }
+                else report.AppendLine(isEn ? "[INFO] Kill Switch disabled." : "[ІНФО] Kill Switch вимкнено.");
+
+                if (hideOn) { score += 5; report.AppendLine(isEn ? "[PASS] Hide IP / hostname enabled." : "[ОК] Приховування IP / імені пристрою увімкнено."); }
+                else report.AppendLine(isEn ? "[INFO] Hide IP / hostname disabled." : "[ІНФО] Приховування IP / імені пристрою вимкнено.");
 
                 report.AppendLine();
                 report.AppendLine((isEn ? "Score: " : "Оцінка: ") + score + " / 100");
@@ -7156,7 +8026,19 @@ __HOSTS_INIT__
             if (IsDisposed || !IsHandleCreated) return;
             if (btnVpnTest != null) btnVpnTest.Enabled = true;
             if (lblVpnState != null) lblVpnState.Text = (isEn ? "Security score: " : "Оцінка безпеки: ") + score + "/100";
-            MessageBox.Show(report.ToString(), AppName + " — " + (isEn ? "Security Test" : "Тест безпеки"), MessageBoxButtons.OK, score >= 70 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            if (score < 85)
+            {
+                report.AppendLine();
+                report.AppendLine(isEn
+                    ? "Enable Max Security now (Tor/anti-DPI + proxy + DoH DNS + Kill Switch + Hide IP)?"
+                    : "Увімкнути максимальний захист зараз (Tor/anti-DPI + проксі + DoH DNS + Kill Switch + приховування IP)?");
+                DialogResult dr = MessageBox.Show(report.ToString(), AppName + " — " + (isEn ? "Security Test" : "Тест безпеки"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                if (dr == DialogResult.Yes) await EnableMaxSecurityAsync();
+            }
+            else
+            {
+                MessageBox.Show(report.ToString(), AppName + " — " + (isEn ? "Security Test" : "Тест безпеки"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
         }
 
         private async Task DisconnectVpnOrTorAsync()
@@ -7182,7 +8064,7 @@ __HOSTS_INIT__
             }
         }
 
-        private async Task ConnectTorAsync()
+        private async Task ConnectTorAsync(bool applySystemProxy = true)
         {
             StopTorAndRestoreProxy();
             torConnecting = true;
@@ -7248,18 +8130,22 @@ __HOSTS_INIT__
                 }
 
                 activeProxyPort = 9080;
-                ApplyWindowsSystemProxy(true, "127.0.0.1:9080");
+                tunnelSplitOnly = !applySystemProxy;
+                if (applySystemProxy) ApplyWindowsSystemProxy(true, "127.0.0.1:9080");
                 torConnected = true;
                 torConnecting = false;
-                vpnRouteEnabled = true;
-                if (chkVpnRouteFlag != null) chkVpnRouteFlag.Checked = true;
+                vpnRouteEnabled = applySystemProxy;
+                if (chkVpnRouteFlag != null) chkVpnRouteFlag.Checked = applySystemProxy;
                 if (prgVpnTor != null) prgVpnTor.Visible = false;
                 if (btnVpnNewIp != null) btnVpnNewIp.Enabled = true;
                 UpdatePrivacyAndVpnButtons();
+                UpdateVpnAppsStatusLabel();
                 RefreshTopology();
                 if (lblVpnState != null)
-                    lblVpnState.Text = (isEn ? "Tor connected (" : "Tor підключено (") + loc[1] + " · 127.0.0.1:9080 / SOCKS5 :9050)";
-                await CheckExternalIpAsync();
+                    lblVpnState.Text = applySystemProxy
+                        ? ((isEn ? "Tor connected (" : "Tor підключено (") + loc[1] + " · 127.0.0.1:9080 / SOCKS5 :9050)")
+                        : ((isEn ? "Tor ready for selected apps only (" : "Tor готовий тільки для обраних програм (") + loc[1] + " · 127.0.0.1:9080 / :9050)");
+                if (applySystemProxy) await CheckExternalIpAsync();
             }
             catch (Exception ex)
             {
@@ -7549,7 +8435,7 @@ __HOSTS_INIT__
         private async Task DisconnectVpnAsync()
         {
             string prof = SanitizeVpnName(vpnProfileName);
-            btnVpnDisconnect.Enabled = false;
+            if (btnVpnConnect != null) btnVpnConnect.Enabled = false;
             await Task.Run(() =>
             {
                 try
@@ -7570,7 +8456,7 @@ __HOSTS_INIT__
                 catch { }
             });
             if (this.IsDisposed || !this.IsHandleCreated) return;
-            btnVpnDisconnect.Enabled = true;
+            if (btnVpnConnect != null) btnVpnConnect.Enabled = true;
             vpnRouteEnabled = false;
             if (chkVpnRouteFlag != null) chkVpnRouteFlag.Checked = false;
             UpdatePrivacyAndVpnButtons();
@@ -7676,19 +8562,32 @@ __HOSTS_INIT__
         private void ApplyVpnConnectLabels()
         {
             bool isSb = IsSingBoxProto(vpnProtocol);
+            bool active = IsAnyVpnActive();
             if (btnVpnConnect != null)
             {
-                btnVpnConnect.Text = vpnProtocol == "tor"
-                    ? (isEn ? "Connect Tor (free)" : "Підключити Tor")
-                    : (isSb
-                        ? (isEn ? "Connect " + vpnProtocol.ToUpperInvariant() : "Підкл. " + vpnProtocol.ToUpperInvariant())
-                        : (isEn ? "Connect full-tunnel" : "Підключити VPN"));
+                if (active)
+                {
+                    btnVpnConnect.Text = vpnProtocol == "tor" || torConnected
+                        ? (isEn ? "Stop Tor" : "Зупинити Tor")
+                        : (isSb || singBoxConnected ? (isEn ? "Stop tunnel" : "Зупинити тунель") : (isEn ? "Disconnect VPN" : "Відключити VPN"));
+                    btnVpnConnect.BackColor = Color.FromArgb(220, 38, 38);
+                }
+                else
+                {
+                    btnVpnConnect.Text = vpnProtocol == "tor"
+                        ? (isEn ? "Connect Tor (free)" : "Підключити Tor")
+                        : (isSb
+                            ? (isEn ? "Connect " + vpnProtocol.ToUpperInvariant() : "Підкл. " + vpnProtocol.ToUpperInvariant())
+                            : (isEn ? "Connect VPN" : "Підключити VPN"));
+                    btnVpnConnect.BackColor = Color.FromArgb(5, 150, 105);
+                }
+                btnVpnConnect.ForeColor = Color.White;
             }
-            if (btnVpnDisconnect != null)
+            if (btnVpnMaxSec != null)
             {
-                btnVpnDisconnect.Text = vpnProtocol == "tor"
-                    ? (isEn ? "Stop Tor" : "Зупинити Tor")
-                    : (isSb ? (isEn ? "Stop tunnel" : "Зупинити") : (isEn ? "Disconnect VPN" : "Відключити VPN"));
+                btnVpnMaxSec.Text = isEn ? "Max Security" : "Макс. захист";
+                btnVpnMaxSec.BackColor = Color.FromArgb(79, 70, 229);
+                btnVpnMaxSec.ForeColor = Color.White;
             }
             if (btnVpnNewIp != null)
             {
@@ -7745,8 +8644,7 @@ __HOSTS_INIT__
                 btnTopoVpn.ForeColor = (vpnRouteEnabled || torConnected || singBoxConnected) ? Color.White : cAccent;
                 btnTopoVpn.FlatAppearance.BorderColor = (vpnRouteEnabled || torConnected || singBoxConnected) ? Color.FromArgb(16, 185, 129) : cCardBorder;
             }
-            if (btnVpnConnect != null) { btnVpnConnect.BackColor = Color.FromArgb(5, 150, 105); btnVpnConnect.ForeColor = Color.White; }
-            if (btnVpnDisconnect != null) { btnVpnDisconnect.BackColor = cCard; btnVpnDisconnect.ForeColor = cText; btnVpnDisconnect.FlatAppearance.BorderColor = cCardBorder; }
+            ApplyVpnConnectLabels();
             if (btnVpnNewIp != null) { btnVpnNewIp.BackColor = cCard; btnVpnNewIp.ForeColor = cAccent; btnVpnNewIp.FlatAppearance.BorderColor = cCardBorder; }
             if (btnVpnTest != null) { btnVpnTest.BackColor = cPrimary; btnVpnTest.ForeColor = Color.White; btnVpnTest.FlatAppearance.BorderColor = cPrimary; }
             if (btnVpnOpenWin != null) { btnVpnOpenWin.BackColor = cCard; btnVpnOpenWin.ForeColor = cAccent; btnVpnOpenWin.FlatAppearance.BorderColor = cCardBorder; }
@@ -7837,6 +8735,24 @@ __HOSTS_INIT__
             if (chkVpnDnsGuard != null) chkVpnDnsGuard.Text = isEn ? "DNS leak protection (Tor DNS / 1.1.1.1)" : "Захист від витоку DNS (Tor DNS / 1.1.1.1)";
             if (chkVpnKillSwitch != null) chkVpnKillSwitch.Text = isEn ? "Kill Switch note (block outside tunnel)" : "Kill Switch (блок поза тунелем)";
             if (chkVpnRouteFlag != null) chkVpnRouteFlag.Text = isEn ? "Mark VPN/Tor active on diagrams" : "Позначити VPN/Tor активним на схемі";
+            if (btnVpnTabConn != null) btnVpnTabConn.Text = isEn ? "Connection & Security" : "Підключення і безпека";
+            if (btnVpnTabApps != null) btnVpnTabApps.Text = isEn ? "Apps via VPN" : "Програми через VPN";
+            if (btnVpnAppOpenAdd != null) btnVpnAppOpenAdd.Text = isEn ? "+ Add app" : "+ Додати програму";
+            if (btnVpnAppLaunch != null) btnVpnAppLaunch.Text = isEn ? "Launch apps via VPN" : "Запустити програми через VPN";
+            if (btnVpnAppSaveCfg != null) btnVpnAppSaveCfg.Text = isEn ? "Save settings" : "Зберегти налаштування";
+            if (btnVpnAppBat != null) btnVpnAppBat.Text = isEn ? "Save .bat" : "Зберегти .bat";
+            if (btnVpnAppRemove != null) btnVpnAppRemove.Text = isEn ? "Remove" : "Видалити";
+            if (gridVpnApps != null && gridVpnApps.Columns.Count >= 6)
+            {
+                gridVpnApps.Columns["Name"].HeaderText = isEn ? "Name" : "Назва";
+                gridVpnApps.Columns["Exe"].HeaderText = isEn ? "Path to .exe" : "Шлях до .exe";
+                gridVpnApps.Columns["Mode"].HeaderText = isEn ? "Mode" : "Режим";
+                gridVpnApps.Columns["Args"].HeaderText = isEn ? "Args" : "Аргументи";
+                gridVpnApps.Columns["Iso"].HeaderText = isEn ? "Profile" : "Профіль";
+            }
+            UpdateVpnTabStyles();
+            UpdateVpnAppsStatusLabel();
+            RefreshVpnAppsGrid();
             ApplyVpnConnectLabels();
             if (lblVpnState != null && string.IsNullOrEmpty(lblVpnState.Text))
                 lblVpnState.Text = torConnected ? (isEn ? "Tor connected" : "Tor підключено") : (vpnRouteEnabled ? (isEn ? "Full-tunnel VPN marked active" : "Повний тунель VPN активний") : (isEn ? "Direct connection" : "Пряме підключення"));

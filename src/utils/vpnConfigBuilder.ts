@@ -182,8 +182,12 @@ export function buildSingBoxVlessConfig(p: VlessRealityParams, dnsGuard: boolean
     log: { level: 'warn' },
     dns: dnsGuard
       ? {
-          servers: [{ tag: 'remote', address: 'https://1.1.1.1/dns-query', detour: 'proxy' }],
+          servers: [
+            { tag: 'remote-cf', address: 'https://1.1.1.1/dns-query', detour: 'proxy' },
+            { tag: 'remote-q9', address: 'https://9.9.9.9/dns-query', detour: 'proxy' },
+          ],
           strategy: 'prefer_ipv4',
+          final: 'remote-cf',
         }
       : undefined,
     inbounds: [
@@ -279,6 +283,7 @@ export function buildSingBoxHysteria2Config(p: Hysteria2Params, dnsGuard: boolea
     tls: {
       enabled: true,
       server_name: p.sni.trim() || server,
+      min_version: '1.3',
       insecure: p.insecure,
       alpn: ['h3'],
     },
@@ -290,8 +295,12 @@ export function buildSingBoxHysteria2Config(p: Hysteria2Params, dnsGuard: boolea
     log: { level: 'warn' },
     dns: dnsGuard
       ? {
-          servers: [{ tag: 'remote', address: 'https://1.1.1.1/dns-query', detour: 'proxy' }],
+          servers: [
+            { tag: 'remote-cf', address: 'https://1.1.1.1/dns-query', detour: 'proxy' },
+            { tag: 'remote-q9', address: 'https://9.9.9.9/dns-query', detour: 'proxy' },
+          ],
           strategy: 'prefer_ipv4',
+          final: 'remote-cf',
         }
       : undefined,
     inbounds: [{ type: 'mixed', tag: 'mixed-in', listen: '127.0.0.1', listen_port: 10808 }],
@@ -336,8 +345,12 @@ export function buildSingBoxTuicConfig(p: TuicParams, dnsGuard: boolean): string
     log: { level: 'warn' },
     dns: dnsGuard
       ? {
-          servers: [{ tag: 'remote', address: 'https://1.1.1.1/dns-query', detour: 'proxy' }],
+          servers: [
+            { tag: 'remote-cf', address: 'https://1.1.1.1/dns-query', detour: 'proxy' },
+            { tag: 'remote-q9', address: 'https://9.9.9.9/dns-query', detour: 'proxy' },
+          ],
           strategy: 'prefer_ipv4',
+          final: 'remote-cf',
         }
       : undefined,
     inbounds: [{ type: 'mixed', tag: 'mixed-in', listen: '127.0.0.1', listen_port: 10808 }],
@@ -356,6 +369,7 @@ export function buildSingBoxTuicConfig(p: TuicParams, dnsGuard: boolean): string
         tls: {
           enabled: true,
           server_name: p.sni.trim() || server,
+          min_version: '1.3',
           insecure: p.insecure,
           alpn: [p.alpn.trim() || 'h3'],
         },

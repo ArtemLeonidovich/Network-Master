@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  AppWindow,
   Check,
   CheckCircle2,
   Copy,
@@ -10,6 +11,7 @@ import {
   Globe,
   Info,
   Link2,
+  Lock,
   RefreshCw,
   Search,
   Shield,
@@ -35,6 +37,7 @@ import {
   parseTuicUri,
   parseVlessUri,
 } from '../utils/vpnConfigBuilder';
+import { VpnAppsTab } from './VpnAppsTab';
 
 export type VpnProtocol =
   | 'tor'
@@ -324,6 +327,22 @@ export function VpnView({
   const [copiedKey, setCopiedKey] = useState('');
   const [dnsGuard, setDnsGuard] = useState(true);
   const [killSwitch, setKillSwitch] = useState(false);
+  const [maxSecTrigger, setMaxSecTrigger] = useState(0);
+  const [activeVpnTab, setActiveVpnTab] = useState<'connection' | 'apps'>(() => {
+    try {
+      return localStorage.getItem('anm_vpn_tab') === 'apps' ? 'apps' : 'connection';
+    } catch {
+      return 'connection';
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('anm_vpn_tab', activeVpnTab);
+    } catch {
+      // ignore storage errors
+    }
+  }, [activeVpnTab]);
 
   // Real public VPNGate servers directory
   interface PublicVpnServer {
@@ -724,6 +743,30 @@ export function VpnView({
     }
   };
 
+  const enableMaxSecurity = () => {
+    setDnsGuard(true);
+    setKillSwitch(true);
+    onHideLocalIdentityChange(true);
+    onVpnRouteEnabledChange(true);
+    if (vless.server.trim() && vless.uuid.trim() && vless.publicKey.trim()) {
+      onVpnProtocolChange('vless');
+    } else if (hysteria2.server.trim() && hysteria2.password.trim()) {
+      onVpnProtocolChange('hysteria2');
+    } else if (tuic.server.trim() && tuic.uuid.trim() && tuic.password.trim()) {
+      onVpnProtocolChange('tuic');
+    } else if (vpnProtocol === 'os' || vpnProtocol === 'openvpn') {
+      onVpnProtocolChange('tor');
+    }
+    setMaxSecTrigger((t) => t + 1);
+  };
+
+  useEffect(() => {
+    if (maxSecTrigger > 0) {
+      void runSecurityAudit();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [maxSecTrigger]);
+
   const scripts = useMemo(() => {
     if (vpnProtocol === 'vless') {
       const config =
@@ -784,10 +827,13 @@ export function VpnView({
       const dnsLines = dnsGuard ? `DNSPort 127.0.0.1:9053\nAutomapHostsOnResolve 1\n` : '';
       const torrc =
         `# Tor configuration (${selectedLocation.countryEn})\n` +
+        `# Encryption: AES-256-CTR + Curve25519 (ntor) multi-hop onion routing\n` +
         `SocksPort 127.0.0.1:9050\n` +
         `HTTPTunnelPort 127.0.0.1:9080\n` +
         exitLines +
         dnsLines +
+        `ClientUseIPv6 0\n` +
+        `SafeLogging 1\n` +
         `AvoidDiskWrites 1`;
       const winRun =
         `# Run Tor in the background and enable Windows system HTTP proxy:\n` +
@@ -820,12 +866,13 @@ export function VpnView({
     }
 
     if (vpnProtocol === 'wireguard') {
-      const dnsLine = dnsGuard ? 'DNS = 1.1.1.1, 1.0.0.1\n' : '';
+      const dnsLine = dnsGuard ? 'DNS = 1.1.1.1, 9.9.9.9\n' : '';
       const killLine =
         killSwitch && targetOS === 'linux'
-          ? 'PostUp = iptables -I OUTPUT ! -o %i -m mark ! --mark $(wg show %i fwmark) -m addrtype ! --dst-type LOCAL -j REJECT\nPreDown = iptables -D OUTPUT ! -o %i -m mark ! --mark $(wg show %i fwmark) -m addrtype ! --dst-type LOCAL -j REJECT\n'
+          ? 'PostUp = iptables -I OUTPUT ! -o %i -m mark ! --mark $(wg show %i fwmark) -m addrtype ! --dst-type LOCAL -j REJECT; ip6tables -I OUTPUT ! -o %i -m mark ! --mark $(wg show %i fwmark) -j REJECT\nPreDown = iptables -D OUTPUT ! -o %i -m mark ! --mark $(wg show %i fwmark) -m addrtype ! --dst-type LOCAL -j REJECT; ip6tables -D OUTPUT ! -o %i -m mark ! --mark $(wg show %i fwmark) -j REJECT\n'
           : '';
       const connect =
+        `# WireGuard modern crypto: ChaCha20-Poly1305 + Curve25519 + BLAKE2s (+ optional PQ PSK)\n` +
         `[Interface]\n` +
         `# ${isUk ? 'Вставте ваш приватний ключ WireGuard' : 'Insert your WireGuard private key'}\n` +
         `PrivateKey = <YOUR_PRIVATE_KEY>\n` +
@@ -835,6 +882,7 @@ export function VpnView({
         `\n[Peer]\n` +
         `# ${selectedLocation.cityEn}, ${selectedLocation.countryEn}\n` +
         `PublicKey = <SERVER_PUBLIC_KEY>\n` +
+        `# PresharedKey = <OPTIONAL_POST_QUANTUM_PSK>\n` +
         `Endpoint = ${selectedLocation.endpointHint}\n` +
         `AllowedIPs = 0.0.0.0/0, ::/0\n` +
         `PersistentKeepalive = 25`;
@@ -851,9 +899,10 @@ export function VpnView({
 
     if (vpnProtocol === 'openvpn') {
       const dnsLines = dnsGuard
-        ? `dhcp-option DNS 1.1.1.1\nblock-outside-dns\n`
+        ? `dhcp-option DNS 1.1.1.1\ndhcp-option DNS 9.9.9.9\nblock-outside-dns\n`
         : '';
       const connect =
+        `# OpenVPN hardened config: TLS 1.3 + ChaCha20-Poly1305 / AES-256-GCM + SHA-512\n` +
         `client\n` +
         `dev tun\n` +
         `proto udp\n` +
@@ -862,10 +911,15 @@ export function VpnView({
         `nobind\n` +
         `persist-key\n` +
         `persist-tun\n` +
+        `data-ciphers AES-256-GCM:CHACHA20-POLY1305\n` +
+        `cipher CHACHA20-POLY1305\n` +
+        `auth SHA512\n` +
+        `tls-version-min 1.3\n` +
+        `tls-ciphersuites TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256\n` +
         `redirect-gateway def1 bypass-dhcp\n` +
         dnsLines +
         `remote-cert-tls server\n` +
-        `# ${isUk ? 'Додайте сертифікати <ca>, <cert>, <key> від вашого VPN-провайдера' : 'Attach <ca>, <cert>, <key> blocks from your VPN provider'}`;
+        `# ${isUk ? 'Додайте сертифікати <ca>, <cert>, <key> та <tls-crypt-v2> від вашого VPN-провайдера' : 'Attach <ca>, <cert>, <key>, and <tls-crypt-v2> blocks from your VPN provider'}`;
       const disconnect =
         targetOS === 'windows'
           ? `taskkill /IM openvpn.exe /F`
@@ -959,9 +1013,46 @@ export function VpnView({
     vpnProtocol === 'vless' || vpnProtocol === 'hysteria2' || vpnProtocol === 'tuic';
 
   return (
-    <div className="space-y-6">
-      {/* Summary row: real external IP + full-tunnel state */}
-      <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 p-5">
+    <div className="space-y-5">
+      {/* VPN section sub-tabs */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#C5D2DF] dark:border-[#3A5A75]/70 pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveVpnTab('connection')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+            activeVpnTab === 'connection'
+              ? 'border-[#1A9FFF] bg-[#DCE8F2] dark:bg-[#2A475E] text-[#1A75B8] dark:text-[#66C0F4]'
+              : 'border-[#C5D2DF] dark:border-[#3A5A75] bg-white/70 dark:bg-[#101822]/60 text-[#4F6070] dark:text-[#9CB0C2] hover:text-[#171A21] dark:hover:text-white'
+          }`}
+        >
+          <ShieldCheck className="w-3.5 h-3.5" />
+          {isUk ? 'Підключення і безпека' : 'Connection & Security'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveVpnTab('apps')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+            activeVpnTab === 'apps'
+              ? 'border-[#1A9FFF] bg-[#DCE8F2] dark:bg-[#2A475E] text-[#1A75B8] dark:text-[#66C0F4]'
+              : 'border-[#C5D2DF] dark:border-[#3A5A75] bg-white/70 dark:bg-[#101822]/60 text-[#4F6070] dark:text-[#9CB0C2] hover:text-[#171A21] dark:hover:text-white'
+          }`}
+        >
+          <AppWindow className="w-3.5 h-3.5" />
+          {isUk ? 'Програми через VPN' : 'Apps via VPN'}
+        </button>
+      </div>
+
+      {activeVpnTab === 'apps' ? (
+        <VpnAppsTab
+          lang={lang}
+          targetOS={targetOS}
+          vpnProtocol={vpnProtocol}
+          onDownload={onDownload}
+        />
+      ) : (
+        <div className="space-y-6">
+          {/* Summary row: real external IP + full-tunnel state */}
+          <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 p-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5 min-w-0">
             <div
@@ -1091,8 +1182,8 @@ export function VpnView({
               }
               className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg whitespace-nowrap transition-colors cursor-pointer ${
                 vpnRouteEnabled
-                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                  : 'steam-btn-primary'
+                  ? 'bg-red-600 hover:bg-red-700 text-white'
+                  : 'bg-emerald-600 hover:bg-emerald-700 text-white'
               }`}
             >
               {vpnRouteEnabled ? (
@@ -1102,19 +1193,19 @@ export function VpnView({
               )}
               {vpnRouteEnabled
                 ? isUk
-                  ? 'Весь трафік через VPN: ON'
-                  : 'All traffic via VPN: ON'
+                  ? 'Відключити VPN'
+                  : 'Disconnect VPN'
                 : isUk
-                  ? 'Увімкнути VPN-маршрут'
-                  : 'Enable VPN routing'}
+                  ? 'Підключити VPN'
+                  : 'Connect VPN'}
             </button>
           </div>
         </div>
 
         <p className="mt-3 pt-3 border-t border-[#D7E2EC] dark:border-[#3A5A75]/60 text-xs text-[#4F6070] dark:text-[#9CB0C2]">
           {isUk
-            ? 'Безкоштовний режим «Tor» працює без акаунта. Для обходу блокувань і DPI доступні VLESS + Reality, Hysteria 2 та TUIC v5 (через sing-box / Xray у Windows-застосунку AdvancedNetworkMaster.exe або експорт готового JSON/YAML).'
-            : 'Free "Tor" mode works with no account. For anti-DPI traffic obfuscation, VLESS + Reality, Hysteria 2, and TUIC v5 are supported (one-click via sing-box inside AdvancedNetworkMaster.exe or copy/download JSON/YAML configs).'}
+            ? 'Сучасне шифрування: VLESS + Reality (TLS 1.3 · X25519 · XTLS-Vision), Hysteria 2 (QUIC/TLS 1.3 · Salamander), TUIC v5, WireGuard (ChaCha20-Poly1305 · Curve25519) та безкоштовний Tor (AES-256-CTR · ntor). Захист DNS: DoH Cloudflare 1.1.1.1 + Quad9 9.9.9.9.'
+            : 'Modern encryption: VLESS + Reality (TLS 1.3 · X25519 · XTLS-Vision), Hysteria 2 (QUIC/TLS 1.3 · Salamander), TUIC v5, WireGuard (ChaCha20-Poly1305 · Curve25519), and free Tor (AES-256-CTR · ntor). DNS protection: DoH Cloudflare 1.1.1.1 + Quad9 9.9.9.9.'}
         </p>
       </section>
 
@@ -1132,21 +1223,31 @@ export function VpnView({
                 : 'Real browser & server checks: observed IP, TLS/HTTPS, WebRTC leak probe, proxy headers, privacy signals, and protocol strength.'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void runSecurityAudit()}
-            disabled={auditing}
-            className="steam-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg whitespace-nowrap disabled:opacity-60 cursor-pointer shrink-0"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${auditing ? 'animate-spin' : ''}`} />
-            {auditing
-              ? isUk
-                ? 'Тестування…'
-                : 'Testing…'
-              : isUk
-                ? 'Запустити тест безпеки'
-                : 'Run Security Test'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={enableMaxSecurity}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg whitespace-nowrap bg-indigo-600 hover:bg-indigo-700 text-white transition-colors cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              {isUk ? 'Максимальний захист' : 'Max Security'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void runSecurityAudit()}
+              disabled={auditing}
+              className="steam-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg whitespace-nowrap disabled:opacity-60 cursor-pointer shrink-0"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${auditing ? 'animate-spin' : ''}`} />
+              {auditing
+                ? isUk
+                  ? 'Тестування…'
+                  : 'Testing…'
+                : isUk
+                  ? 'Запустити тест безпеки'
+                  : 'Run Security Test'}
+            </button>
+          </div>
         </div>
 
         {auditError && (
@@ -2032,7 +2133,9 @@ export function VpnView({
             </pre>
           </div>
         </section>
-      </div>
+        </div>
+        </div>
+      )}
     </div>
   );
 }
