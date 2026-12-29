@@ -33,9 +33,9 @@ jobs:
           if ($content -match 'AppVersion\s*=\s*"([^"]+)"') {
             $ver = $Matches[1]
           } else {
-            $ver = "1.0.24"
+            $ver = "1.1.0"
           }
-          $exeName = "NetworkMaster v$ver.exe"
+          $exeName = "AdvancedNetworkMaster v$ver.exe"
           Write-Host "Detected version: v$ver ($exeName)"
           "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "exe_name=$exeName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
@@ -77,7 +77,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.meta.outputs.version }}
-          name: Network Master v${{ steps.meta.outputs.version }}
+          name: Advanced Network Master v${{ steps.meta.outputs.version }}
           body: Portable Windows executable (no installation required). Developed by Artem Leonidovych.
           files: "${{ steps.meta.outputs.exe_name }}"
           make_latest: "true"

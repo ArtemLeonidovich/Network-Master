@@ -365,8 +365,8 @@ export function UpdatesAndExeView({
             <div className="p-6 space-y-3">
               <p className="text-xs leading-relaxed text-[#354656] dark:text-[#DCE6F0]">
                 {isUk
-                  ? 'Network Master — утиліта для швидкого налаштування локальної мережі, діагностики пристроїв і підключення мережевих принтерів.'
-                  : 'Network Master is a utility for fast local network setup, device diagnostics, and network printer installation.'}
+                  ? 'Advanced Network Master — утиліта для швидкого налаштування локальної мережі, діагностики пристроїв і підключення мережевих принтерів.'
+                  : 'Advanced Network Master is a utility for fast local network setup, device diagnostics, and network printer installation.'}
               </p>
               <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 text-xs text-[#4F6070] dark:text-[#C7D5E0] list-disc list-inside">
                 {features.map((item) => (

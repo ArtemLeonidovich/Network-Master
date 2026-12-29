@@ -46,10 +46,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("Network Master")]
+[assembly: AssemblyTitle("Advanced Network Master")]
 [assembly: AssemblyDescription("Portable network and printer configuration utility")]
 [assembly: AssemblyCompany("Artem Leonidovych")]
-[assembly: AssemblyProduct("Network Master")]
+[assembly: AssemblyProduct("Advanced Network Master")]
 [assembly: AssemblyCopyright("Developed by Artem Leonidovych")]
 [assembly: AssemblyVersion("__APP_VERSION__.0")]
 [assembly: AssemblyFileVersion("__APP_VERSION__.0")]
@@ -1112,7 +1112,7 @@ namespace NetworkMasterPortable
             {
                 if (string.IsNullOrWhiteSpace(txtName.Text) || string.IsNullOrWhiteSpace(txtHost.Text))
                 {
-                    MessageBox.Show(isEn ? "Please fill printer name and host/IP." : "Вкажіть назву та IP-адресу принтера.", "Network Master", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(isEn ? "Please fill printer name and host/IP." : "Вкажіть назву та IP-адресу принтера.", "Advanced Network Master", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
                 int portNum;
@@ -1180,7 +1180,7 @@ namespace NetworkMasterPortable
         private string latestVersion = "";
         private string latestPublishedVersion = "";
         private string lastAutoPrefix = "";
-        private string latestExeName = "NetworkMaster v" + "__APP_VERSION__" + ".exe";
+        private string latestExeName = "AdvancedNetworkMaster v" + "__APP_VERSION__" + ".exe";
         private bool routerUnlocked = false;
         private string currentShareRoot = "";
         private string currentBrowsePath = "";
@@ -1544,8 +1544,8 @@ __HOSTS_INIT__
             };
             sidebar.Controls.Add(logoBox);
 
-            Label lblBrand = new Label { Text = AppName, Font = new Font("Segoe UI", 12f, FontStyle.Bold), Location = new Point(60, 16), AutoSize = true, Tag = "title" };
-            lblBrandSub = new Label { Text = "v" + AppVersion + " · Portable", Font = new Font("Consolas", 8f), Location = new Point(61, 38), AutoSize = true, Tag = "accent" };
+            Label lblBrand = new Label { Text = AppName, Font = new Font("Segoe UI", 9.3f, FontStyle.Bold), Location = new Point(58, 17), Size = new Size(190, 20), AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, Tag = "title" };
+            lblBrandSub = new Label { Text = "v" + AppVersion + " · Portable", Font = new Font("Consolas", 8f), Location = new Point(59, 38), AutoSize = true, Tag = "accent" };
             Label lblAuthorSide = new Label { Text = AppAuthor, Font = new Font("Segoe UI", 7.4f), Location = new Point(18, 58), AutoSize = true, Tag = "muted" };
             sidebar.Controls.AddRange(new Control[] { lblBrand, lblBrandSub, lblAuthorSide });
 
@@ -3222,11 +3222,11 @@ __HOSTS_INIT__
             if (lblAboutOverviewDesc != null)
             {
                 lblAboutOverviewDesc.Text = isEn
-                    ? "Network Master is a utility for fast local network setup, device diagnostics, and network printer installation.\r\n" +
+                    ? "Advanced Network Master is a utility for fast local network setup, device diagnostics, and network printer installation.\r\n" +
                       "• Automatic detection and configuration of IPv4, subnet mask, gateway, DNS, DHCP, and printer permissions.\r\n" +
                       "• LAN scanning (PC, Printer, Phone), interactive zoomable/pannable maps, sorting, and live Ping with distance estimates.\r\n" +
                       "• Shared SMB folder browser, router Wi-Fi/LAN settings, script generator with DHCP rollback, and saved profiles."
-                    : "Network Master — утиліта для швидкого налаштування локальної мережі, діагностики пристроїв і підключення принтерів.\r\n" +
+                    : "Advanced Network Master — утиліта для швидкого налаштування локальної мережі, діагностики пристроїв і підключення принтерів.\r\n" +
                       "• Автоматичне визначення й налаштування IPv4, маски, шлюзу, DNS, DHCP та дозволів для мережевих принтерів.\r\n" +
                       "• Сканування локальної мережі (PC, Printer, Phone), інтерактивні схеми з масштабом, сортування, Ping та відстань.\r\n" +
                       "• Огляд спільних SMB-папок, налаштування роутера, генерація скриптів із відкатом до DHCP та профілі.";
@@ -3368,7 +3368,7 @@ __HOSTS_INIT__
             appTip.SetToolTip(btnScrSave, isEn ? "Save script to disk" : "Зберегти скрипт у файл");
             appTip.SetToolTip(btnScrRun, isEn ? "Run script on this PC" : "Виконати скрипт на цьому ПК");
 
-            appTip.SetToolTip(btnCheckUpdates, isEn ? "Check for a newer version of Network Master" : "Перевірити наявність нової версії програми");
+            appTip.SetToolTip(btnCheckUpdates, isEn ? "Check for a newer version of Advanced Network Master" : "Перевірити наявність нової версії програми");
             appTip.SetToolTip(btnUpdateApp, isEn ? "Download and launch the updated version" : "Завантажити та запустити нову версію");
 
             string spTip = isEn ? "Drag vertically to resize panel" : "Потягніть угору/вниз, щоб змінити висоту";
@@ -4281,7 +4281,7 @@ __HOSTS_INIT__
                     "4. Click 'Apply Network & Printers' (run NetworkMaster.exe as Administrator) or export a script from 'Generated Script'.\r\n\r\n" +
                     "FAQ\r\n" +
                     "• Best protocol? Raw TCP/IP (9100) for classic office laser printers; IPP (631) for driverless printing.\r\n" +
-                    "• Windows Update drivers? Network Master queries Microsoft.Update.Session automatically and falls back to Microsoft IPP Class Driver.\r\n" +
+                    "• Windows Update drivers? Advanced Network Master queries Microsoft.Update.Session automatically and falls back to Microsoft IPP Class Driver.\r\n" +
                     "• How to undo? Switch 'Generated Script' to 'Rollback (DHCP)' or click 'Rollback to DHCP'.";
             }
             else
@@ -5265,7 +5265,7 @@ __HOSTS_INIT__
                         latestPublishedVersion = latest;
                         bool hasNewer = CompareSemver(latest, AppVersion) > 0;
                         latestVersion = hasNewer ? latest : "";
-                        latestExeName = "NetworkMaster v" + latest + ".exe";
+                        latestExeName = "AdvancedNetworkMaster v" + latest + ".exe";
                         if (!IsDisposed && IsHandleCreated)
                         {
                             Invoke(new Action(() =>
@@ -5370,11 +5370,11 @@ __HOSTS_INIT__
             string targetDir = Path.GetDirectoryName(Application.ExecutablePath);
             if (string.IsNullOrEmpty(targetDir)) targetDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
             string safeFileName = Regex.Replace(latestExeName, @"[^a-zA-Z0-9._ \-]", "");
-            if (!safeFileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) safeFileName = "NetworkMaster v" + latestVersion + ".exe";
+            if (!safeFileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) safeFileName = "AdvancedNetworkMaster v" + latestVersion + ".exe";
             string destPath = Path.Combine(targetDir, safeFileName);
             if (string.Equals(Path.GetFullPath(destPath), Path.GetFullPath(Application.ExecutablePath), StringComparison.OrdinalIgnoreCase))
             {
-                destPath = Path.Combine(targetDir, "NetworkMaster v" + latestVersion + " (new).exe");
+                destPath = Path.Combine(targetDir, "AdvancedNetworkMaster v" + latestVersion + " (new).exe");
             }
             bool ok = false;
             string savedPath = "";
@@ -6769,17 +6769,17 @@ __HOSTS_INIT__
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += (s, e) =>
             {
-                try { MessageBox.Show("Помилка запуску Network Master:\n" + e.Exception.Message, "Network Master", MessageBoxButtons.OK, MessageBoxIcon.Error); } catch { }
+                try { MessageBox.Show("Помилка запуску Advanced Network Master:\n" + e.Exception.Message, "Advanced Network Master", MessageBoxButtons.OK, MessageBoxIcon.Error); } catch { }
             };
             AppDomain.CurrentDomain.UnhandledException += (s, e) =>
             {
                 Exception ex = e.ExceptionObject as Exception;
                 if (ex != null)
                 {
-                    try { MessageBox.Show("Критична помилка Network Master:\n" + ex.Message, "Network Master", MessageBoxButtons.OK, MessageBoxIcon.Error); } catch { }
+                    try { MessageBox.Show("Критична помилка Advanced Network Master:\n" + ex.Message, "Advanced Network Master", MessageBoxButtons.OK, MessageBoxIcon.Error); } catch { }
                 }
             };
-            try { SetCurrentProcessExplicitAppUserModelID("ArtemLeonidovych.NetworkMaster"); } catch { }
+            try { SetCurrentProcessExplicitAppUserModelID("ArtemLeonidovych.AdvancedNetworkMaster"); } catch { }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             try
@@ -6788,7 +6788,7 @@ __HOSTS_INIT__
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Не вдалося запустити Network Master:\n" + ex.Message, "Network Master", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Не вдалося запустити Advanced Network Master:\n" + ex.Message, "Advanced Network Master", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

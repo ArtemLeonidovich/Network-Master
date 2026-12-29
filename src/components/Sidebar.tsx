@@ -136,14 +136,14 @@ export function Sidebar({
 
   const content = (
     <div className="flex flex-col h-full bg-[#F4F7FA] dark:bg-[#171A21] border-r border-[#C5D2DF] dark:border-[#2A3F54]">
-      <div className="h-16 px-5 flex items-center justify-between border-b border-[#C5D2DF] dark:border-[#2A3F54] shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="h-16 px-4 flex items-center justify-between border-b border-[#C5D2DF] dark:border-[#2A3F54] shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
           <img
-            src="/assets/aistudio/Logo_54aff2ad.png"
-            alt="Network Master logo"
-            className="w-7 h-7 rounded-md shrink-0 object-contain"
+            src="/assets/aistudio/logo_anm.png"
+            alt="Advanced Network Master logo"
+            className="w-8 h-8 rounded-lg shrink-0 object-contain"
           />
-          <span className="text-[15px] font-bold tracking-tight text-[#171A21] dark:text-white whitespace-nowrap shrink-0">
+          <span className="text-[13px] font-bold tracking-tight text-[#171A21] dark:text-white whitespace-nowrap leading-tight">
             {APP_NAME}
           </span>
         </div>

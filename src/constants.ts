@@ -1,5 +1,5 @@
-export const APP_NAME = 'Network Master';
-export const APP_VERSION = '1.0.24';
+export const APP_NAME = 'Advanced Network Master';
+export const APP_VERSION = '1.1.0';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -9,7 +9,7 @@ const UPDATE_REPO = 'Network-Master';
 export const UPDATE_CHECK_ENDPOINT = `https://api.github.com/repos/${UPDATE_OWNER}/${UPDATE_REPO}/releases/latest`;
 
 export const APP_DESCRIPTION =
-  `Network Master v${APP_VERSION} — швидке автоматичне налаштування локальної мережі та підключення мережевих принтерів. ${APP_AUTHOR}.`;
+  `${APP_NAME} v${APP_VERSION} — швидке автоматичне налаштування локальної мережі та підключення мережевих принтерів. ${APP_AUTHOR}.`;
 
 export interface ChangelogEntry {
   version: string;
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.0',
+    date: '2026-12-29',
+    changes: {
+      uk: [
+        'Програму перейменовано на «Advanced Network Master».',
+        'Версію додатку оновлено до 1.1.0 (надалі кожна зміна підвищує версію на +0.0.1).',
+        'Оновлено фірмовий логотип, favicon браузера, іконку вікна та багаторозмірну іконку Windows (.ico) з нового файлу Logo_02.png.',
+      ],
+      en: [
+        'Renamed the application to "Advanced Network Master".',
+        'Updated the app version to 1.1.0 (all subsequent changes increment by +0.0.1).',
+        'Replaced the brand logo, browser favicon, desktop window icon, and multi-resolution Windows icon (.ico) from Logo_02.png.',
+      ],
+    },
+  },
   {
     version: '1.0.24',
     date: '2026-12-29',

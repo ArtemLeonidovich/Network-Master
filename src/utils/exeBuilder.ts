@@ -328,7 +328,7 @@ $BtnExe.Add_Click({
   & $CscPath /nologo /target:winexe /optimize+ /out:"$Out" "$Tmp" /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll
   Remove-Item $Tmp -Force -ErrorAction SilentlyContinue
   if (Test-Path $Out) {
-    [System.Windows.Forms.MessageBox]::Show("Saved portable EXE: $Out", "Network Master", "OK", "Information") | Out-Null
+    [System.Windows.Forms.MessageBox]::Show("Saved portable EXE: $Out", "Advanced Network Master", "OK", "Information") | Out-Null
   }
 })
 $Form.Controls[0].Controls.Add($BtnExe)
