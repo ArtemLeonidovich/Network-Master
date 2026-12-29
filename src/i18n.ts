@@ -8,6 +8,8 @@ export const UI_TEXT = {
       printers: 'Принтери',
       devices: 'Пристрої та папки',
       router: 'Роутер',
+      vpn: 'VPN',
+      speedtest: 'Тест швидкості',
       script: 'Готовий скрипт',
       topology: 'Топологія і підмережа',
       guide: 'Інструкція',
@@ -60,6 +62,14 @@ export const UI_TEXT = {
       router: {
         title: 'Налаштування роутера',
         subtitle: 'Керування Wi-Fi, LAN/DHCP і безпекою роутера після введення логіну та паролю',
+      },
+      vpn: {
+        title: 'VPN та захист трафіку',
+        subtitle: 'Перенаправлення всього трафіку через VPN, вибір локації та приховування IP-адреси',
+      },
+      speedtest: {
+        title: 'Тест швидкості інтернету',
+        subtitle: 'Вимірювання затримки (Ping), Jitter, швидкості завантаження та відвантаження з показом вашого IP',
       },
       script: {
         title: 'Готовий скрипт автоналаштування',
@@ -261,6 +271,8 @@ export const UI_TEXT = {
       printers: 'Printers',
       devices: 'Devices & Shares',
       router: 'Router',
+      vpn: 'VPN',
+      speedtest: 'Speed Test',
       script: 'Generated Script',
       topology: 'Topology & Subnet',
       guide: 'Guide',
@@ -311,6 +323,14 @@ export const UI_TEXT = {
       router: {
         title: 'Router Configuration',
         subtitle: 'Configure Wi-Fi, LAN/DHCP, and security settings after entering the router login and password',
+      },
+      vpn: {
+        title: 'VPN & Traffic Routing',
+        subtitle: 'Route all traffic through a full-tunnel VPN, pick a location, and mask your local identity',
+      },
+      speedtest: {
+        title: 'Internet Speed Test',
+        subtitle: 'Measure live Ping, Jitter, Download, and Upload speeds alongside your current IP address',
       },
       script: {
         title: 'Ready Automation Script',

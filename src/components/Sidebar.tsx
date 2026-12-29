@@ -4,6 +4,7 @@ import {
   Download,
   FileCode2,
   FolderOpen,
+  Gauge,
   Info,
   Network,
   Pencil,
@@ -11,6 +12,7 @@ import {
   Printer,
   Radar,
   Router,
+  Shield,
   Trash2,
   Upload,
   X,
@@ -41,6 +43,8 @@ const NAV_ICONS: Array<{ id: NavSection; icon: typeof Network }> = [
   { id: 'printers', icon: Printer },
   { id: 'devices', icon: Radar },
   { id: 'router', icon: Router },
+  { id: 'vpn', icon: Shield },
+  { id: 'speedtest', icon: Gauge },
   { id: 'script', icon: FileCode2 },
   { id: 'updates', icon: Info },
 ];
@@ -82,6 +86,12 @@ export function Sidebar({
     router: isUk
       ? 'Параметри Wi-Fi, LAN/DHCP і безпеки роутера'
       : 'Configure router Wi-Fi, LAN/DHCP, and security settings',
+    vpn: isUk
+      ? 'Перенаправлення всього трафіку через VPN, вибір локації та маскування IP'
+      : 'Full-tunnel VPN routing, location picker, and IP masking',
+    speedtest: isUk
+      ? 'Графічний тест швидкості інтернету (Ping, Download, Upload) та показ вашого IP'
+      : 'Graphical speed test (Ping, Download, Upload) with current IP display',
     script: isUk
       ? 'Генерація готового скрипту налаштування або відкату до DHCP'
       : 'Generate setup or DHCP rollback automation scripts',

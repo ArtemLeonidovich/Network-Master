@@ -53,7 +53,7 @@ async function createServer() {
   const app = express();
   const port = Number(process.env.PORT) || 3000;
 
-  // Same-origin observed client exit IP endpoint (used to verify VPN routing)
+  // Same-origin observed client exit IP endpoint (used to verify VPN routing & speed test)
   app.get('/api/my-ip', (req, res) => {
     const fwd = req.headers['x-forwarded-for'];
     const raw =
@@ -64,7 +64,85 @@ async function createServer() {
           : req.socket.remoteAddress || '';
     const cleaned = raw.replace(/^::ffff:/i, '');
     res.setHeader('Cache-Control', 'no-store');
-    res.status(200).json({ ip: cleaned || 'unknown' });
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const isPrivate =
+      /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.|::1|fc|fd|fe80)/i.test(cleaned);
+    res.status(200).json({ ip: cleaned || 'unknown', isLocal: isPrivate });
+  });
+
+  // Pre-allocated incompressible payload chunk for accurate HTTP download speed testing
+  const SPEEDTEST_CHUNK = crypto.randomBytes(64 * 1024);
+  const SPEEDTEST_MIN_BYTES = 16 * 1024;
+  const SPEEDTEST_MAX_BYTES = 16 * 1024 * 1024;
+
+  app.get('/api/speedtest/ping', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.status(200).json({ ts: Date.now() });
+  });
+
+  app.get('/api/speedtest/download', (req, res) => {
+    const raw = typeof req.query.bytes === 'string' ? parseInt(req.query.bytes, 10) : 4 * 1024 * 1024;
+    const targetBytes = Number.isFinite(raw)
+      ? Math.max(SPEEDTEST_MIN_BYTES, Math.min(SPEEDTEST_MAX_BYTES, raw))
+      : 4 * 1024 * 1024;
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Content-Length', String(targetBytes));
+    res.setHeader('Cache-Control', 'no-store, no-transform');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+
+    let remaining = targetBytes;
+    let closed = false;
+    req.on('close', () => {
+      closed = true;
+    });
+
+    const pump = () => {
+      while (remaining > 0 && !closed) {
+        const size = Math.min(remaining, SPEEDTEST_CHUNK.length);
+        const slice =
+          size === SPEEDTEST_CHUNK.length ? SPEEDTEST_CHUNK : SPEEDTEST_CHUNK.subarray(0, size);
+        remaining -= size;
+        if (!res.write(slice)) {
+          res.once('drain', pump);
+          return;
+        }
+      }
+      if (!closed) res.end();
+    };
+    pump();
+  });
+
+  app.post('/api/speedtest/upload', (req, res) => {
+    const startedAt = Date.now();
+    let received = 0;
+    let exceeded = false;
+
+    req.on('data', (chunk: Buffer) => {
+      received += chunk.length;
+      if (received > SPEEDTEST_MAX_BYTES && !exceeded) {
+        exceeded = true;
+        req.destroy();
+        if (!res.headersSent) {
+          res.setHeader('Cache-Control', 'no-store');
+          res.status(413).json({ error: 'Payload exceeds speed test limit.' });
+        }
+      }
+    });
+
+    req.on('end', () => {
+      if (exceeded || res.headersSent) return;
+      const elapsedMs = Math.max(1, Date.now() - startedAt);
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.status(200).json({ bytes: received, serverMs: elapsedMs });
+    });
+
+    req.on('error', () => {
+      if (!res.headersSent) {
+        res.status(400).json({ error: 'Upload stream interrupted.' });
+      }
+    });
   });
 
   // Same-origin cached update check proxy to avoid browser CORS/rate-limit issues

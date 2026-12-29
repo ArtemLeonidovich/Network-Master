@@ -35,6 +35,8 @@ import { NetworkView } from './components/NetworkView';
 import { PrintersView } from './components/PrintersView';
 import { DevicesAndSharesView } from './components/DevicesAndSharesView';
 import { RouterView } from './components/RouterView';
+import { VpnProtocol, VpnView } from './components/VpnView';
+import { SpeedTestView } from './components/SpeedTestView';
 import { ScriptView } from './components/ScriptView';
 import { TopologyView } from './components/TopologyView';
 import { UpdatesAndExeView } from './components/UpdatesAndExeView';
@@ -65,6 +67,8 @@ interface SavedSessionPrefs {
   hideLocalIdentity?: boolean;
   vpnRouteEnabled?: boolean;
   vpnProfileName?: string;
+  vpnLocationId?: string;
+  vpnProtocol?: VpnProtocol;
 }
 
 const VALID_SECTIONS: NavSection[] = [
@@ -72,6 +76,8 @@ const VALID_SECTIONS: NavSection[] = [
   'printers',
   'devices',
   'router',
+  'vpn',
+  'speedtest',
   'script',
   'topology',
   'guide',
@@ -163,6 +169,14 @@ export default function App() {
   );
   const [vpnProfileName, setVpnProfileName] = useState<string>(() =>
     typeof initialSession.vpnProfileName === 'string' ? initialSession.vpnProfileName : ''
+  );
+  const [vpnLocationId, setVpnLocationId] = useState<string>(() =>
+    typeof initialSession.vpnLocationId === 'string' ? initialSession.vpnLocationId : 'pl-waw'
+  );
+  const [vpnProtocol, setVpnProtocol] = useState<VpnProtocol>(() =>
+    initialSession.vpnProtocol === 'wireguard' || initialSession.vpnProtocol === 'openvpn'
+      ? initialSession.vpnProtocol
+      : 'os'
   );
 
   // Dark theme by default unless user explicitly switched to light
@@ -282,6 +296,8 @@ export default function App() {
           hideLocalIdentity,
           vpnRouteEnabled,
           vpnProfileName,
+          vpnLocationId,
+          vpnProtocol,
         };
         localStorage.setItem(STORAGE_KEYS.session, JSON.stringify(sessionPayload));
         localStorage.setItem(STORAGE_KEYS.network, JSON.stringify(network));
@@ -315,6 +331,8 @@ export default function App() {
     hideLocalIdentity,
     vpnRouteEnabled,
     vpnProfileName,
+    vpnLocationId,
+    vpnProtocol,
     network,
     printers,
     profiles,
@@ -849,6 +867,32 @@ export default function App() {
 
           {section === 'router' && (
             <RouterView lang={lang} network={network} onDownload={downloadFile} />
+          )}
+
+          {section === 'vpn' && (
+            <VpnView
+              lang={lang}
+              targetOS={targetOS}
+              vpnRouteEnabled={vpnRouteEnabled}
+              onVpnRouteEnabledChange={setVpnRouteEnabled}
+              vpnProfileName={vpnProfileName}
+              onVpnProfileNameChange={setVpnProfileName}
+              vpnLocationId={vpnLocationId}
+              onVpnLocationIdChange={setVpnLocationId}
+              vpnProtocol={vpnProtocol}
+              onVpnProtocolChange={setVpnProtocol}
+              hideLocalIdentity={hideLocalIdentity}
+              onHideLocalIdentityChange={setHideLocalIdentity}
+              onDownload={downloadFile}
+            />
+          )}
+
+          {section === 'speedtest' && (
+            <SpeedTestView
+              lang={lang}
+              hideLocalIdentity={hideLocalIdentity}
+              onHideLocalIdentityChange={setHideLocalIdentity}
+            />
           )}
 
           {section === 'script' && (

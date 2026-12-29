@@ -268,6 +268,8 @@ namespace NetworkMasterPortable
         public string SelectedKey = "";
         public string SortMode = "default";
         public bool SpaceHeld = false;
+        public bool HideLocalIdentity = false;
+        public bool VpnRouteEnabled = false;
         public Dictionary<string, string> CustomNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public HashSet<string> FavoriteKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -466,17 +468,26 @@ namespace NetworkMasterPortable
             }
             string wsDist = !string.IsNullOrEmpty(WorkstationDistance) ? WorkstationDistance : EstimateDistance(wsLat, false, IsEn);
             string wsDef = IsEn ? "Workstation" : "Робоча станція";
+            string wsTitle = HideLocalIdentity
+                ? (IsEn ? "Hidden device" : "Прихований пристрій")
+                : ResolveName("workstation", wsDef);
+            string wsDispAddr = HideLocalIdentity
+                ? "•••.•••.•••.•••"
+                : (Dhcp ? (string.IsNullOrEmpty(myIp) ? "DHCP" : myIp) : myIp);
+            string wsSubTxt = HideLocalIdentity
+                ? (IsEn ? "IP & name hidden" : "IP та ім'я приховано")
+                : (Adapter + (string.IsNullOrEmpty(Workgroup) ? "" : " · " + Workgroup));
             MapItem ws = new MapItem
             {
                 Key = "workstation",
                 DefaultName = wsDef,
-                Name = ResolveName("workstation", wsDef),
+                Name = wsTitle,
                 IsFavorite = IsFavorite("workstation"),
-                Ip = myIp,
-                DisplayAddress = Dhcp ? (string.IsNullOrEmpty(myIp) ? "DHCP" : myIp) : myIp,
-                Subtitle = Adapter + (string.IsNullOrEmpty(Workgroup) ? "" : " · " + Workgroup),
+                Ip = HideLocalIdentity ? "" : myIp,
+                DisplayAddress = wsDispAddr,
+                Subtitle = wsSubTxt,
                 Kind = "workstation",
-                HasSmb = true,
+                HasSmb = !HideLocalIdentity,
                 LatencyMs = wsLat,
                 PingFail = wsFail,
                 DistanceText = wsDist
@@ -858,6 +869,23 @@ namespace NetworkMasterPortable
                     gwLine,
                     gwLat >= 0 ? Color.FromArgb(34, 197, 94) : (gwFail ? Color.FromArgb(239, 68, 68) : dotBlue),
                     SelectedKey == "router", selCol, routerFav);
+                if (VpnRouteEnabled)
+                {
+                    Rectangle vpnBadge = new Rectangle(routerRect.Left - 80, routerRect.Top + 17, 68, 26);
+                    using (GraphicsPath vp = UiDraw.RoundedRect(vpnBadge, 6))
+                    using (SolidBrush vb = new SolidBrush(Color.FromArgb(36, 16, 185, 129)))
+                    using (Pen vpen = new Pen(Color.FromArgb(16, 185, 129), 1.2f))
+                    using (Pen vline = new Pen(Color.FromArgb(16, 185, 129), 1.5f))
+                    using (SolidBrush vtb = new SolidBrush(Color.FromArgb(52, 211, 153)))
+                    {
+                        vline.DashStyle = DashStyle.Dash;
+                        g.DrawLine(vline, vpnBadge.Right, vpnBadge.Top + 13, routerRect.Left, routerRect.Top + 30);
+                        g.FillPath(vb, vp);
+                        g.DrawPath(vpen, vp);
+                        StringFormat vsf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                        g.DrawString("VPN ON", cachedMetaFont, vtb, vpnBadge, vsf);
+                    }
+                }
                 nodeHits.Add(new NodeHit
                 {
                     Bounds = routerRect,
@@ -1184,7 +1212,7 @@ __HOSTS_INIT__
         private Button btnProfSave, btnProfRename, btnProfDel;
 
         // View panels
-        private Panel pnlNetwork, pnlNetSettingsBody, pnlPrinters, pnlDevices, pnlRouter, pnlScript, pnlTopology, pnlGuide, pnlUpdates, pnlAboutOverview;
+        private Panel pnlNetwork, pnlNetSettingsBody, pnlPrinters, pnlDevices, pnlRouter, pnlVpn, pnlSpeedTest, pnlScript, pnlTopology, pnlGuide, pnlUpdates, pnlAboutOverview;
         private Panel netTabBar, netTabHost, aboutTabBar, aboutTabHost;
         private Button btnNetTabSettings, btnNetTabTopology, btnAboutTabOverview, btnAboutTabGuide;
         private string activeNetworkTab = "settings";
@@ -1290,6 +1318,44 @@ __HOSTS_INIT__
         private Label lblUpdateStatus, lblAboutOverviewTitle, lblAboutOverviewDesc, lblAboutChangelogTitle;
         private TextBox txtChangelog;
 
+        // Privacy & VPN controls
+        private bool hideLocalIdentity = false;
+        private bool vpnRouteEnabled = false;
+        private string vpnProfileName = "";
+        private string vpnLocationId = "pl-waw";
+        private string vpnProtocol = "os";
+        private string lastExternalIp = "";
+        private Button btnTopoHideId, btnTopoVpn;
+        private Label lblVpnIpTitle, lblVpnIpValue, lblVpnState, lblVpnLocTitle, lblVpnCfgTitle, lblVpnHint;
+        private Button btnVpnCheckIp, btnVpnCopyIp, btnVpnHideIp, btnVpnRefreshProfiles, btnVpnConnect, btnVpnDisconnect, btnVpnOpenWin, btnVpnCopyCmd, btnVpnSaveCmd;
+        private ComboBox cmbVpnLocation, cmbVpnProfiles, cmbVpnProto;
+        private TextBox txtVpnProfile, txtVpnScript;
+        private CheckBox chkVpnDnsGuard, chkVpnKillSwitch, chkVpnRouteFlag;
+        private string[][] vpnLocations = new string[][] {
+            new string[] { "ua-kyiv", "UA", "Україна — Київ", "Ukraine — Kyiv", "VPN-Ukraine-Kyiv", "ua-kyiv.vpn.example:51820" },
+            new string[] { "pl-waw", "PL", "Польща — Варшава", "Poland — Warsaw", "VPN-Poland-Warsaw", "pl-waw.vpn.example:51820" },
+            new string[] { "de-fra", "DE", "Німеччина — Франкфурт", "Germany — Frankfurt", "VPN-Germany-Frankfurt", "de-fra.vpn.example:51820" },
+            new string[] { "nl-ams", "NL", "Нідерланди — Амстердам", "Netherlands — Amsterdam", "VPN-Netherlands-Amsterdam", "nl-ams.vpn.example:51820" },
+            new string[] { "ch-zrh", "CH", "Швейцарія — Цюрих", "Switzerland — Zurich", "VPN-Switzerland-Zurich", "ch-zrh.vpn.example:51820" },
+            new string[] { "se-sto", "SE", "Швеція — Стокгольм", "Sweden — Stockholm", "VPN-Sweden-Stockholm", "se-sto.vpn.example:51820" },
+            new string[] { "gb-lon", "GB", "Велика Британія — Лондон", "United Kingdom — London", "VPN-UK-London", "gb-lon.vpn.example:51820" },
+            new string[] { "fr-par", "FR", "Франція — Париж", "France — Paris", "VPN-France-Paris", "fr-par.vpn.example:51820" },
+            new string[] { "cz-prg", "CZ", "Чехія — Прага", "Czechia — Prague", "VPN-Czechia-Prague", "cz-prg.vpn.example:51820" },
+            new string[] { "us-nyc", "US", "США — Нью-Йорк", "United States — New York", "VPN-US-NewYork", "us-nyc.vpn.example:51820" },
+            new string[] { "ca-yyz", "CA", "Канада — Торонто", "Canada — Toronto", "VPN-Canada-Toronto", "ca-yyz.vpn.example:51820" },
+            new string[] { "jp-tyo", "JP", "Японія — Токіо", "Japan — Tokyo", "VPN-Japan-Tokyo", "jp-tyo.vpn.example:51820" }
+        };
+
+        // Speed Test controls
+        private SpeedGaugePanel speedGauge;
+        private Label lblSpeedIpTitle, lblSpeedIpValue, lblSpeedPhase, lblSpeedPingVal, lblSpeedJitterVal, lblSpeedDlVal, lblSpeedUlVal, lblSpeedHistTitle;
+        private Button btnSpeedStart, btnSpeedCheckIp, btnSpeedCopyIp, btnSpeedHideIp, btnSpeedClearHist;
+        private ProgressBar prgSpeedTest;
+        private DataGridView gridSpeedHistory;
+        private bool speedTestRunning = false;
+        private CancellationTokenSource speedCts = null;
+        private List<string[]> speedHistory = new List<string[]>();
+
         private string AppDataDir
         {
             get
@@ -1362,6 +1428,8 @@ __HOSTS_INIT__
             BuildPrintersView();
             BuildDevicesView();
             BuildRouterView();
+            BuildVpnView();
+            BuildSpeedTestView();
             BuildScriptView();
             BuildTopologyView();
             BuildUpdatesView();
@@ -1481,7 +1549,7 @@ __HOSTS_INIT__
             Label lblAuthorSide = new Label { Text = AppAuthor, Font = new Font("Segoe UI", 7.4f), Location = new Point(18, 58), AutoSize = true, Tag = "muted" };
             sidebar.Controls.AddRange(new Control[] { lblBrand, lblBrandSub, lblAuthorSide });
 
-            string[] keys = new string[] { "network", "printers", "devices", "router", "script", "updates" };
+            string[] keys = new string[] { "network", "printers", "devices", "router", "vpn", "speedtest", "script", "updates" };
             int ny = 84;
             foreach (string k in keys)
             {
@@ -1489,7 +1557,7 @@ __HOSTS_INIT__
                 Button nb = new Button
                 {
                     Location = new Point(12, ny),
-                    Size = new Size(228, 33),
+                    Size = new Size(228, 32),
                     FlatStyle = FlatStyle.Flat,
                     TextAlign = ContentAlignment.MiddleLeft,
                     Padding = new Padding(12, 0, 8, 0),
@@ -1500,22 +1568,22 @@ __HOSTS_INIT__
                 nb.Click += (s, e) => SwitchSection(key);
                 sidebar.Controls.Add(nb);
                 navButtons[key] = nb;
-                ny += 35;
+                ny += 34;
             }
 
             // Saved profiles area at bottom
-            lblProfilesTitle = new Label { Location = new Point(18, 344), AutoSize = true, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Tag = "muted" };
-            btnProfSave = new Button { Location = new Point(14, 366), Size = new Size(116, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f) };
+            lblProfilesTitle = new Label { Location = new Point(18, 368), AutoSize = true, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Tag = "muted" };
+            btnProfSave = new Button { Location = new Point(14, 390), Size = new Size(116, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.2f) };
             btnProfSave.Click += (s, e) => SaveCurrentProfile();
-            btnProfRename = new Button { Text = "✎", Location = new Point(134, 366), Size = new Size(50, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f) };
+            btnProfRename = new Button { Text = "✎", Location = new Point(134, 390), Size = new Size(50, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.0f) };
             btnProfRename.Click += (s, e) => RenameSelectedProfile();
-            btnProfDel = new Button { Text = "✕", Location = new Point(188, 366), Size = new Size(50, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.6f) };
+            btnProfDel = new Button { Text = "✕", Location = new Point(188, 390), Size = new Size(50, 28), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.6f) };
             btnProfDel.Click += (s, e) => DeleteSelectedProfile();
 
             lstProfiles = new ListBox
             {
-                Location = new Point(14, 400),
-                Size = new Size(224, 180),
+                Location = new Point(14, 424),
+                Size = new Size(224, 156),
                 BorderStyle = BorderStyle.FixedSingle,
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left,
                 Font = new Font("Segoe UI", 8.6f)
@@ -2361,24 +2429,24 @@ __HOSTS_INIT__
             pnlTopology = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Visible = false };
             netTabHost.Controls.Add(pnlTopology);
 
-            // Two-row Ping toolbar (zero overlap): Ping All / Live All / IP + Ping / Live IP / Sort / Expand + full-width status line
-            CardPanel pingBar = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 78), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            btnTopoPingAll = new Button { Location = new Point(16, 10), Size = new Size(108, 29), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand };
+            // Two-row Ping toolbar (zero overlap): Row 1 Ping/Live/Sort/Expand; Row 2 Hide IP / VPN / Status
+            CardPanel pingBar = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 84), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            btnTopoPingAll = new Button { Location = new Point(14, 10), Size = new Size(102, 28), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnTopoPingAll.FlatAppearance.BorderSize = 0;
             btnTopoPingAll.Click += async (s, e) => await PingAllTopologyAsync();
-            prgTopoPing = new ProgressBar { Location = new Point(16, 41), Size = new Size(108, 5), Style = ProgressBarStyle.Continuous, Minimum = 0, Maximum = 100, Value = 0, Visible = false };
+            prgTopoPing = new ProgressBar { Location = new Point(14, 40), Size = new Size(102, 4), Style = ProgressBarStyle.Continuous, Minimum = 0, Maximum = 100, Value = 0, Visible = false };
 
-            btnTopoLiveAll = new Button { Location = new Point(130, 10), Size = new Size(106, 29), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnTopoLiveAll = new Button { Location = new Point(122, 10), Size = new Size(98, 28), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.0f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnTopoLiveAll.FlatAppearance.BorderSize = 1;
             btnTopoLiveAll.Click += (s, e) => ToggleLivePingAll();
 
-            txtTopoPingIp = MakeInput("", 248, 12, 122);
+            txtTopoPingIp = MakeInput("", 228, 12, 118);
             txtTopoPingIp.TextChanged += (s, e) => UpdateLivePingButtons();
-            btnTopoPingOne = MakeMiniBtn("Ping IP", 376, 11, 68);
-            btnTopoPingOne.Height = 28;
+            btnTopoPingOne = MakeMiniBtn("Ping IP", 352, 11, 66);
+            btnTopoPingOne.Height = 27;
             btnTopoPingOne.Click += async (s, e) => await PingSingleDeviceAsync(txtTopoPingIp.Text.Trim(), true);
 
-            btnTopoLiveOne = new Button { Location = new Point(450, 10), Size = new Size(88, 29), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.1f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnTopoLiveOne = new Button { Location = new Point(424, 10), Size = new Size(86, 28), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.0f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnTopoLiveOne.FlatAppearance.BorderSize = 1;
             btnTopoLiveOne.Click += (s, e) => ToggleLivePingIp(txtTopoPingIp.Text.Trim());
 
@@ -2390,9 +2458,17 @@ __HOSTS_INIT__
             btnTopoExpand = new Button { Text = "⤢", Location = new Point(840, 11), Size = new Size(28, 26), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnTopoExpand.Click += (s, e) => { topoExpanded = !topoExpanded; ApplyTopoExpandedLayout(); };
 
-            lblTopoPingStatus = new Label { Location = new Point(16, 51), Size = new Size(852, 20), AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI", 8.1f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            btnTopoHideId = new Button { Location = new Point(14, 48), Size = new Size(128, 26), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 7.9f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnTopoHideId.FlatAppearance.BorderSize = 1;
+            btnTopoHideId.Click += (s, e) => ToggleHideLocalIdentity();
 
-            pingBar.Controls.AddRange(new Control[] { btnTopoPingAll, prgTopoPing, btnTopoLiveAll, txtTopoPingIp, btnTopoPingOne, btnTopoLiveOne, lblTopoPingStatus, cmbTopoSort, btnTopoExpand });
+            btnTopoVpn = new Button { Location = new Point(148, 48), Size = new Size(102, 26), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 7.9f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnTopoVpn.FlatAppearance.BorderSize = 1;
+            btnTopoVpn.Click += (s, e) => SwitchSection("vpn");
+
+            lblTopoPingStatus = new Label { Location = new Point(260, 52), Size = new Size(608, 20), AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI", 8.1f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+
+            pingBar.Controls.AddRange(new Control[] { btnTopoPingAll, prgTopoPing, btnTopoLiveAll, txtTopoPingIp, btnTopoPingOne, btnTopoLiveOne, btnTopoHideId, btnTopoVpn, lblTopoPingStatus, cmbTopoSort, btnTopoExpand });
             pnlTopology.Controls.Add(pingBar);
 
             topoLiveTimer = new System.Windows.Forms.Timer { Interval = 1500 };
@@ -2665,7 +2741,7 @@ __HOSTS_INIT__
             if (pnlTopology == null || topoScroll == null) return;
             pnlTopology.SuspendLayout();
             int w = Math.Max(520, pnlTopology.ClientSize.Width - 12);
-            int y = 88;
+            int y = 94;
             topoScroll.SetBounds(4, y, w, topoMapHeight);
             y += topoMapHeight + 2;
             if (topoZoomBarCard != null) { topoZoomBarCard.SetBounds(4, y, w, 30); y += 32; }
@@ -2810,6 +2886,8 @@ __HOSTS_INIT__
             pnlPrinters.Visible = key == "printers";
             pnlDevices.Visible = key == "devices";
             pnlRouter.Visible = key == "router";
+            if (pnlVpn != null) pnlVpn.Visible = key == "vpn";
+            if (pnlSpeedTest != null) pnlSpeedTest.Visible = key == "speedtest";
             pnlScript.Visible = key == "script";
             pnlUpdates.Visible = key == "updates";
             UpdateNavStyles();
@@ -2820,6 +2898,8 @@ __HOSTS_INIT__
             RefreshHeaderMeta();
             if (key == "script") RefreshScript();
             if (key == "router") RefreshRouterScript();
+            if (key == "vpn") { RefreshVpnScript(); if (string.IsNullOrEmpty(lastExternalIp)) { var _ = CheckExternalIpAsync(); } }
+            if (key == "speedtest" && string.IsNullOrEmpty(lastExternalIp)) { var _ = CheckExternalIpAsync(); }
         }
 
         private void ApplyTheme()
@@ -2841,6 +2921,8 @@ __HOSTS_INIT__
             if (pnlGuide != null) pnlGuide.BackColor = cCanvas;
             if (pnlDevices != null) pnlDevices.BackColor = cCanvas;
             if (pnlRouter != null) pnlRouter.BackColor = cCanvas;
+            if (pnlVpn != null) pnlVpn.BackColor = cCanvas;
+            if (pnlSpeedTest != null) pnlSpeedTest.BackColor = cCanvas;
             foreach (Panel sp in vSplitters) if (sp != null) sp.Invalidate();
             lstProfiles.BackColor = cInput;
             lstProfiles.ForeColor = cText;
@@ -2919,6 +3001,20 @@ __HOSTS_INIT__
             txtGuideBody.BackColor = cCard; txtGuideBody.ForeColor = cText;
             txtChangelog.BackColor = cInput; txtChangelog.ForeColor = cText;
             txtNetLog.BackColor = cInput; txtNetLog.ForeColor = cText;
+            if (txtVpnScript != null) { txtVpnScript.BackColor = Color.FromArgb(16, 24, 34); txtVpnScript.ForeColor = Color.FromArgb(209, 224, 238); }
+            if (speedGauge != null) { speedGauge.DarkMode = darkMode; speedGauge.Invalidate(); }
+            if (gridSpeedHistory != null)
+            {
+                gridSpeedHistory.BackgroundColor = cInput;
+                gridSpeedHistory.GridColor = cCardBorder;
+                gridSpeedHistory.ColumnHeadersDefaultCellStyle.BackColor = cChrome;
+                gridSpeedHistory.ColumnHeadersDefaultCellStyle.ForeColor = cTextMuted;
+                gridSpeedHistory.DefaultCellStyle.BackColor = cCard;
+                gridSpeedHistory.DefaultCellStyle.ForeColor = cText;
+                gridSpeedHistory.DefaultCellStyle.SelectionBackColor = cNavActive;
+                gridSpeedHistory.DefaultCellStyle.SelectionForeColor = cAccent;
+            }
+            UpdatePrivacyAndVpnButtons();
 
             UpdateIpModeUI();
             UpdateNavStyles();
@@ -3004,7 +3100,7 @@ __HOSTS_INIT__
                 }
                 else if (c is Button && c.Parent is CardPanel)
                 {
-                    if (c != btnAutoDetect && c != btnModeStatic && c != btnModeDhcp && c != btnCheckUpdates && c != btnUpdateApp && c != btnNetMapScan && c != btnTopoPingAll && c != btnTopoLiveAll && c != btnTopoLiveOne && c != btnNetTabSettings && c != btnNetTabTopology && c != btnAboutTabOverview && c != btnAboutTabGuide)
+                    if (c != btnAutoDetect && c != btnModeStatic && c != btnModeDhcp && c != btnCheckUpdates && c != btnUpdateApp && c != btnNetMapScan && c != btnTopoPingAll && c != btnTopoLiveAll && c != btnTopoLiveOne && c != btnTopoHideId && c != btnTopoVpn && c != btnVpnHideIp && c != btnVpnConnect && c != btnVpnDisconnect && c != btnSpeedStart && c != btnSpeedHideIp && c != btnNetTabSettings && c != btnNetTabTopology && c != btnAboutTabOverview && c != btnAboutTabGuide)
                     {
                         c.BackColor = cInput;
                         c.ForeColor = cText;
@@ -3060,6 +3156,8 @@ __HOSTS_INIT__
             navButtons["printers"].Text = (isEn ? "Printers" : "Принтери") + "   (" + activeP + "/" + printers.Count + ")";
             navButtons["devices"].Text = isEn ? "Devices & Shares" : "Пристрої та папки";
             navButtons["router"].Text = isEn ? "Router" : "Роутер";
+            navButtons["vpn"].Text = "VPN";
+            navButtons["speedtest"].Text = isEn ? "Speed Test" : "Тест швидкості";
             navButtons["script"].Text = isEn ? "Generated Script" : "Готовий скрипт";
             navButtons["updates"].Text = isEn ? "About" : "Про програму";
             if (btnNetTabSettings != null) btnNetTabSettings.Text = isEn ? "Network Settings" : "Параметри мережі";
@@ -3178,9 +3276,10 @@ __HOSTS_INIT__
             if (lblTopoZoomHint != null) lblTopoZoomHint.Text = zoomHintTxt;
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Added device renaming and ★ favorite star markers on both diagram windows and topology table, added Favorites-first sorting, and added automatic saving/restoring of all settings (tabs, theme, language, zoom, sort, network fields, printers, splitters, window size/position, renamed & favorited devices) on close.\r\nv1.0.21 — Added continuous dynamic Ping toggle buttons for individual IP and all IPs on Topology & Subnet with real-time RTT updates.\r\nv1.0.20 — Fixed overlapping tab bar in Network section by isolating tab hosts, added draggable vertical resize splitters across internal panels/tables/logs/scripts, and eliminated DPI/resize UI overlaps.\r\nv1.0.19 — Removed 4 quick network templates, unified zoom slider background with app theme, renamed Updates to About with short overview and Guide moved inside, added profile renaming, added diagram expand controls, and added hover tooltips."
-                : "v" + AppVersion + " — Додано перейменування пристроїв і зірочку ★ «Вибрані» в обох вікнах схем та таблиці топології, сортування «Вибрані спочатку», а також автоматичне збереження всіх налаштувань при закритті (вкладки, тема, мова, масштаб, сортування, параметри мережі, принтери, розділювачі, позиція/розмір вікна, перейменовані та вибрані пристрої) з відновленням при запуску.\r\nv1.0.21 — Додано кнопки постійного динамічного Ping для окремого IP та всіх пристроїв у реальному часі на вкладці «Топологія і підмережа».\r\nv1.0.20 — Виправлено перекриття вкладок у розділі «Мережа» (ізольовані контейнери вкладок), додано вертикальну зміну розміру внутрішніх вікон (розділювачі ↕) та усунуто накладання елементів на різних розмірах і DPI.\r\nv1.0.19 — Прибрано 4 швидкі шаблони мережі, фон бігунка масштабу узгоджено зі стилем програми, розділ «Оновлення та EXE» перейменовано на «Про програму» (з коротким описом і вбудованою «Інструкцією», прибрано блок Portable Windows), додано перейменування профілів, збільшення вікна схем та спливаючі підказки.";
+                ? "v" + AppVersion + " — Added dedicated VPN menu section (location picker, full-tunnel rasdial/SplitTunneling control, WireGuard/OpenVPN configs, external IP check) and Speed Test menu section (GDI+ speedometer gauge, live chart, real Ping/Jitter/Download/Upload, IP display, history), synced Hide IP & Hostname with anonymous ICMP payloads.\r\nv1.0.22 — Added device renaming and ★ favorite star markers on both diagram windows and topology table, added Favorites-first sorting, and added automatic saving/restoring of all settings on close.\r\nv1.0.21 — Added continuous dynamic Ping toggle buttons for individual IP and all IPs on Topology & Subnet with real-time RTT updates."
+                : "v" + AppVersion + " — Додано окремий пункт меню «VPN» (вибір локації, повний тунель rasdial/SplitTunneling, конфігурації WireGuard/OpenVPN, перевірка зовнішнього IP) та «Тест швидкості» (графічний спідометр, живий графік, реальний Ping/Jitter/Download/Upload, показ IP, історія), а також приховування IP та імені пристрою з анонімним ICMP-пакетом.\r\nv1.0.22 — Додано перейменування пристроїв і зірочку ★ «Вибрані» в обох вікнах схем та таблиці топології, сортування «Вибрані спочатку», автоматичне збереження всіх налаштувань при закритті.\r\nv1.0.21 — Додано кнопки постійного динамічного Ping для окремого IP та всіх пристроїв у реальному часі на вкладці «Топологія і підмережа».";
 
+            ApplyVpnAndSpeedLanguage();
             ApplyTooltips();
             RefreshHeaderMeta();
             RefreshGuide();
@@ -3193,6 +3292,8 @@ __HOSTS_INIT__
             appTip.SetToolTip(navButtons["printers"], isEn ? "Add, discover, and install network printers" : "Додавання, пошук і встановлення мережевих принтерів");
             appTip.SetToolTip(navButtons["devices"], isEn ? "Scan LAN devices and browse shared SMB folders" : "Сканування локальної мережі та огляд спільних SMB-папок");
             appTip.SetToolTip(navButtons["router"], isEn ? "Configure router Wi-Fi, LAN/DHCP, and security" : "Налаштування Wi-Fi, LAN/DHCP і безпеки роутера");
+            appTip.SetToolTip(navButtons["vpn"], isEn ? "Route all traffic via VPN, pick location, and hide IP" : "Перенаправлення всього трафіку через VPN, вибір локації та маскування IP");
+            appTip.SetToolTip(navButtons["speedtest"], isEn ? "Graphical speed test with current IP display" : "Графічний тест швидкості інтернету та показ вашого IP");
             appTip.SetToolTip(navButtons["script"], isEn ? "Generate setup or DHCP rollback script" : "Генерація скрипту налаштування або відкату до DHCP");
             appTip.SetToolTip(navButtons["updates"], isEn ? "Overview, guide, updates, and changelog" : "Опис функціоналу, інструкція, оновлення та історія змін");
 
@@ -3285,8 +3386,13 @@ __HOSTS_INIT__
             else if (activeSection == "printers") sub = isEn ? "Add printers manually or discover them on the LAN with Windows Update drivers" : "Додайте принтери вручну або виявіть їх у мережі з драйверами Windows Update";
             else if (activeSection == "devices") sub = isEn ? "Scan all connected LAN devices and browse accessible shared folders and files natively" : "Виявлення всіх пристроїв локальної мережі та живий огляд доступних SMB-папок і файлів";
             else if (activeSection == "router") sub = isEn ? "Configure Wi-Fi, LAN/DHCP, and security options after entering router credentials" : "Керування Wi-Fi, LAN/DHCP і безпекою роутера після введення логіну та паролю";
+            else if (activeSection == "vpn") sub = isEn ? "Route all traffic through a full-tunnel VPN, pick a location, and mask your IP" : "Перенаправлення всього трафіку через VPN, вибір локації та приховування IP-адреси";
+            else if (activeSection == "speedtest") sub = isEn ? "Measure live Ping, Jitter, Download, and Upload speeds alongside your current IP" : "Вимірювання Ping, Jitter, Download і Upload із графіком та показом вашого IP";
             else if (activeSection == "script") sub = isEn ? "Copy, save, or execute the automation script directly" : "Скопіюйте, збережіть або запустіть згенерований скрипт";
             else if (activeSection == "updates" || activeSection == "guide") sub = isEn ? "Feature overview, execution guide, updates, and changelog" : "Короткий опис функціоналу, інструкція із запуску, оновлення та історія змін";
+
+            if (activeSection == "vpn") title = isEn ? "VPN & Traffic Routing" : "VPN та захист трафіку";
+            else if (activeSection == "speedtest") title = isEn ? "Internet Speed Test" : "Тест швидкості інтернету";
 
             lblBreadcrumb.Text = AppName + "  /  " + title;
             lblPageTitle.Text = title;
@@ -3504,6 +3610,8 @@ __HOSTS_INIT__
             c.PingFailed = topoPingFailed;
             c.WorkstationDistance = workstationDistance;
             c.SortMode = topoSortMode;
+            c.HideLocalIdentity = hideLocalIdentity;
+            c.VpnRouteEnabled = vpnRouteEnabled;
             c.CustomNames = customDeviceNames;
             c.FavoriteKeys = favoriteDevices;
             float z = c == netMapCanvas ? netMapZoom : topoZoom;
@@ -3567,7 +3675,9 @@ __HOSTS_INIT__
                     {
                         using (Ping p = new Ping())
                         {
-                            PingReply rep = p.Send(ip, 1000);
+                            PingReply rep = hideLocalIdentity
+                                ? p.Send(ip, 1000, new byte[8], new PingOptions(64, false))
+                                : p.Send(ip, 1000);
                             if (rep != null && rep.Status == IPStatus.Success)
                             {
                                 total += (int)rep.RoundtripTime;
@@ -3643,7 +3753,7 @@ __HOSTS_INIT__
             string gw = txtGw.Text.Trim();
             if (!string.IsNullOrEmpty(gw)) targets.Add(gw);
             string myIp = txtIp.Text.Trim();
-            if (!string.IsNullOrEmpty(myIp)) targets.Add(myIp);
+            if (!hideLocalIdentity && !string.IsNullOrEmpty(myIp)) targets.Add(myIp);
             foreach (var p in printers) { if (p.Enabled && !string.IsNullOrWhiteSpace(p.Host)) targets.Add(p.Host.Trim()); }
             foreach (var d in lanDevices) { if (!string.IsNullOrWhiteSpace(d.Ip)) targets.Add(d.Ip.Trim()); }
             foreach (var c in topoCustomIps) { if (!string.IsNullOrWhiteSpace(c)) targets.Add(c.Trim()); }
@@ -3748,7 +3858,9 @@ __HOSTS_INIT__
                         {
                             using (Ping p = new Ping())
                             {
-                                PingReply rep = p.Send(ip, 850);
+                                PingReply rep = hideLocalIdentity
+                                    ? p.Send(ip, 850, new byte[8], new PingOptions(64, false))
+                                    : p.Send(ip, 850);
                                 if (rep != null && rep.Status == IPStatus.Success)
                                 {
                                     ok = true;
@@ -3788,7 +3900,7 @@ __HOSTS_INIT__
             string gw = txtGw.Text.Trim();
             if (!string.IsNullOrEmpty(gw)) targets.Add(gw);
             string myIp = txtIp.Text.Trim();
-            if (!string.IsNullOrEmpty(myIp)) targets.Add(myIp);
+            if (!hideLocalIdentity && !string.IsNullOrEmpty(myIp)) targets.Add(myIp);
             foreach (var p in printers) { if (p.Enabled && !string.IsNullOrWhiteSpace(p.Host)) targets.Add(p.Host.Trim()); }
             foreach (var d in lanDevices) { if (!string.IsNullOrWhiteSpace(d.Ip)) targets.Add(d.Ip.Trim()); }
 
@@ -3822,7 +3934,9 @@ __HOSTS_INIT__
                         {
                             using (Ping ping = new Ping())
                             {
-                                PingReply rep = ping.Send(ip, 600);
+                                PingReply rep = hideLocalIdentity
+                                    ? ping.Send(ip, 600, new byte[8], new PingOptions(64, false))
+                                    : ping.Send(ip, 600);
                                 if (rep != null && rep.Status == IPStatus.Success)
                                 {
                                     total += (int)rep.RoundtripTime;
@@ -3902,11 +4016,14 @@ __HOSTS_INIT__
                 bool fail = !ok && topoPingFailed.Contains(myIp);
                 bool live = topoLiveAll || topoLiveIps.Contains(myIp);
                 string dist = !string.IsNullOrEmpty(workstationDistance) ? workstationDistance : TopologyCanvas.EstimateDistance(ok ? rtt : -1, false, isEn);
-                string wsName = ResolveDeviceName("workstation", isEn ? "Workstation" : "Робоча станція");
+                string wsName = hideLocalIdentity
+                    ? (isEn ? "Hidden device" : "Прихований пристрій")
+                    : ResolveDeviceName("workstation", isEn ? "Workstation" : "Робоча станція");
+                string wsDispIp = hideLocalIdentity ? "•••.•••.•••.•••" : myIp;
                 bool wsFav = favoriteDevices.Contains("workstation");
                 rows.Add(new object[] {
                     (wsFav ? "★ " : "") + wsName,
-                    myIp,
+                    wsDispIp,
                     txtAdapter.Text.Trim(),
                     FormatTopoRtt(myIp, ok, rtt),
                     dist,
@@ -3914,7 +4031,7 @@ __HOSTS_INIT__
                 });
                 rowRtts.Add(ok ? rtt : -1);
                 rowKinds.Add("pc");
-                rowIps.Add(myIp);
+                rowIps.Add(wsDispIp);
                 rowKeys.Add("workstation");
                 rowStates.Add(live ? (ok ? 3 : (fail ? 4 : 5)) : (ok ? 1 : (fail ? 2 : 0)));
             }
@@ -4416,6 +4533,19 @@ __HOSTS_INIT__
                     else if (k == "winX") savedWinX = ParseIntSafe(v, int.MinValue, -4000, 8000);
                     else if (k == "winY") savedWinY = ParseIntSafe(v, int.MinValue, -4000, 4000);
                     else if (k == "winMax") savedWinMax = v == "1";
+                    else if (k == "hideLocalIdentity") hideLocalIdentity = v == "1";
+                    else if (k == "vpnRouteEnabled") vpnRouteEnabled = v == "1";
+                    else if (k == "vpnProfileName") vpnProfileName = B64Dec(v);
+                    else if (k == "vpnLocationId") { if (!string.IsNullOrEmpty(v)) vpnLocationId = v; }
+                    else if (k == "vpnProtocol") { if (v == "os" || v == "wireguard" || v == "openvpn") vpnProtocol = v; }
+                    else if (k == "spdHist")
+                    {
+                        string[] sh = v.Split('|');
+                        if (sh.Length >= 6)
+                        {
+                            speedHistory.Add(new string[] { B64Dec(sh[0]), B64Dec(sh[1]), B64Dec(sh[2]), B64Dec(sh[3]), B64Dec(sh[4]), B64Dec(sh[5]) });
+                        }
+                    }
                     else if (k == "fav")
                     {
                         string fk = B64Dec(v);
@@ -4499,6 +4629,20 @@ __HOSTS_INIT__
                 if (chkVerifyPing != null) chkVerifyPing.Checked = savedVerifyPing;
                 if (chkWinsock != null) chkWinsock.Checked = savedWinsock;
                 if (chkAutoCheck != null) chkAutoCheck.Checked = savedAutoCheck;
+                if (txtVpnProfile != null) txtVpnProfile.Text = vpnProfileName;
+                if (chkVpnRouteFlag != null) chkVpnRouteFlag.Checked = vpnRouteEnabled;
+                if (cmbVpnLocation != null)
+                {
+                    for (int li = 0; li < vpnLocations.Length; li++)
+                    {
+                        if (vpnLocations[li][0] == vpnLocationId) { cmbVpnLocation.SelectedIndex = li; break; }
+                    }
+                }
+                if (cmbVpnProto != null)
+                {
+                    cmbVpnProto.SelectedIndex = vpnProtocol == "wireguard" ? 1 : (vpnProtocol == "openvpn" ? 2 : 0);
+                }
+                RefreshSpeedHistoryGrid();
 
                 int nPct = Math.Max(50, Math.Min(200, (int)Math.Round(netMapZoom * 100)));
                 int tPct = Math.Max(50, Math.Min(200, (int)Math.Round(topoZoom * 100)));
@@ -4579,6 +4723,20 @@ __HOSTS_INIT__
                 lines.Add("winX=" + wb.X);
                 lines.Add("winY=" + wb.Y);
                 lines.Add("winMax=" + (WindowState == FormWindowState.Maximized ? "1" : "0"));
+                lines.Add("hideLocalIdentity=" + (hideLocalIdentity ? "1" : "0"));
+                lines.Add("vpnRouteEnabled=" + (vpnRouteEnabled ? "1" : "0"));
+                lines.Add("vpnProfileName=" + B64Enc(vpnProfileName ?? ""));
+                lines.Add("vpnLocationId=" + (vpnLocationId ?? "pl-waw"));
+                lines.Add("vpnProtocol=" + (vpnProtocol ?? "os"));
+                int maxSh = Math.Min(15, speedHistory.Count);
+                for (int si = 0; si < maxSh; si++)
+                {
+                    string[] sh = speedHistory[si];
+                    if (sh != null && sh.Length >= 6)
+                    {
+                        lines.Add("spdHist=" + B64Enc(sh[0]) + "|" + B64Enc(sh[1]) + "|" + B64Enc(sh[2]) + "|" + B64Enc(sh[3]) + "|" + B64Enc(sh[4]) + "|" + B64Enc(sh[5]));
+                    }
+                }
 
                 foreach (string fk in favoriteDevices) lines.Add("fav=" + B64Enc(fk));
                 foreach (var kv in customDeviceNames) lines.Add("devName=" + B64Enc(kv.Key) + "|" + B64Enc(kv.Value));
@@ -5779,15 +5937,824 @@ __HOSTS_INIT__
             catch { }
         }
 
+        private void BuildVpnView()
+        {
+            pnlVpn = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Visible = false };
+            contentHost.Controls.Add(pnlVpn);
+
+            CardPanel ipCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 96), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblVpnIpTitle = new Label { Location = new Point(20, 14), Size = new Size(400, 18), Font = new Font("Segoe UI", 8.4f), Tag = "muted" };
+            lblVpnIpValue = new Label { Text = "—", Location = new Point(20, 34), Size = new Size(340, 32), Font = new Font("Consolas", 16f, FontStyle.Bold), Tag = "title" };
+            lblVpnState = new Label { Location = new Point(20, 68), Size = new Size(560, 18), AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI", 8.2f), Tag = "accent" };
+
+            btnVpnCheckIp = new Button { Location = new Point(470, 24), Size = new Size(118, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.3f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnVpnCheckIp.FlatAppearance.BorderSize = 1;
+            btnVpnCheckIp.Click += async (s, e) => await CheckExternalIpAsync();
+
+            btnVpnCopyIp = new Button { Location = new Point(596, 24), Size = new Size(92, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.3f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnVpnCopyIp.FlatAppearance.BorderSize = 1;
+            btnVpnCopyIp.Click += (s, e) =>
+            {
+                if (!hideLocalIdentity && !string.IsNullOrEmpty(lastExternalIp))
+                {
+                    Clipboard.SetText(lastExternalIp);
+                    MessageBox.Show((isEn ? "Copied IP: " : "IP скопійовано: ") + lastExternalIp, AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            };
+
+            btnVpnHideIp = new Button { Location = new Point(696, 24), Size = new Size(168, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.3f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnVpnHideIp.FlatAppearance.BorderSize = 1;
+            btnVpnHideIp.Click += (s, e) => ToggleHideLocalIdentity();
+
+            ipCard.Controls.AddRange(new Control[] { lblVpnIpTitle, lblVpnIpValue, lblVpnState, btnVpnCheckIp, btnVpnCopyIp, btnVpnHideIp });
+            pnlVpn.Controls.Add(ipCard);
+
+            CardPanel cfgCard = new CardPanel { Location = new Point(4, 112), Size = new Size(884, 210), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblVpnLocTitle = new Label { Location = new Point(20, 14), Size = new Size(340, 20), Font = new Font("Segoe UI", 9.6f, FontStyle.Bold), Tag = "title" };
+            cmbVpnLocation = new ComboBox { Location = new Point(20, 38), Size = new Size(320, 26), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.8f) };
+            foreach (var loc in vpnLocations) cmbVpnLocation.Items.Add(loc[1] + "  ·  " + (isEn ? loc[3] : loc[2]));
+            cmbVpnLocation.SelectedIndex = 1;
+            cmbVpnLocation.SelectedIndexChanged += (s, e) =>
+            {
+                int idx = cmbVpnLocation.SelectedIndex;
+                if (idx >= 0 && idx < vpnLocations.Length)
+                {
+                    vpnLocationId = vpnLocations[idx][0];
+                    bool isDef = string.IsNullOrWhiteSpace(vpnProfileName);
+                    if (!isDef)
+                    {
+                        foreach (var l in vpnLocations) if (string.Equals(l[4], vpnProfileName.Trim(), StringComparison.OrdinalIgnoreCase)) isDef = true;
+                    }
+                    if (isDef && txtVpnProfile != null) { vpnProfileName = vpnLocations[idx][4]; txtVpnProfile.Text = vpnProfileName; }
+                    RefreshVpnScript();
+                }
+            };
+
+            Label lblProf = new Label { Text = "VPN-профіль / тунель", Location = new Point(358, 16), Size = new Size(220, 18), Font = new Font("Segoe UI", 8.2f), Tag = "muted" };
+            txtVpnProfile = MakeInput(vpnProfileName, 358, 38, 250);
+            txtVpnProfile.TextChanged += (s, e) => { vpnProfileName = txtVpnProfile.Text.Trim(); RefreshVpnScript(); };
+
+            Label lblProto = new Label { Text = "Протокол", Location = new Point(624, 16), Size = new Size(120, 18), Font = new Font("Segoe UI", 8.2f), Tag = "muted" };
+            cmbVpnProto = new ComboBox { Location = new Point(624, 38), Size = new Size(240, 26), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.6f), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            cmbVpnProto.Items.AddRange(new object[] { "Windows VPN / IKEv2", "WireGuard", "OpenVPN" });
+            cmbVpnProto.SelectedIndex = 0;
+            cmbVpnProto.SelectedIndexChanged += (s, e) =>
+            {
+                vpnProtocol = cmbVpnProto.SelectedIndex == 1 ? "wireguard" : (cmbVpnProto.SelectedIndex == 2 ? "openvpn" : "os");
+                RefreshVpnScript();
+            };
+
+            Label lblSysProf = new Label { Text = "Виявлені VPN-профілі Windows:", Location = new Point(20, 76), Size = new Size(260, 18), Font = new Font("Segoe UI", 8.1f), Tag = "muted" };
+            cmbVpnProfiles = new ComboBox { Location = new Point(20, 96), Size = new Size(260, 26), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.4f) };
+            cmbVpnProfiles.SelectedIndexChanged += (s, e) =>
+            {
+                string sel = Convert.ToString(cmbVpnProfiles.SelectedItem ?? "").Trim();
+                if (!string.IsNullOrEmpty(sel) && txtVpnProfile != null) { txtVpnProfile.Text = sel; }
+            };
+            btnVpnRefreshProfiles = MakeMiniBtn("Знайти профілі", 288, 95, 118);
+            btnVpnRefreshProfiles.Height = 27;
+            btnVpnRefreshProfiles.Click += async (s, e) => await DetectWindowsVpnProfilesAsync();
+
+            chkVpnDnsGuard = new CheckBox { Text = "Захист від витоку DNS (1.1.1.1 / 1.0.0.1)", Location = new Point(430, 82), AutoSize = true, Checked = true, Font = new Font("Segoe UI", 8.4f) };
+            chkVpnDnsGuard.CheckedChanged += (s, e) => RefreshVpnScript();
+            chkVpnKillSwitch = new CheckBox { Text = "Kill Switch (блок поза тунелем)", Location = new Point(430, 105), AutoSize = true, Checked = false, Font = new Font("Segoe UI", 8.4f) };
+            chkVpnKillSwitch.CheckedChanged += (s, e) => RefreshVpnScript();
+            chkVpnRouteFlag = new CheckBox { Text = "Позначити VPN активним на схемі", Location = new Point(20, 132), AutoSize = true, Checked = vpnRouteEnabled, Font = new Font("Segoe UI", 8.4f) };
+            chkVpnRouteFlag.CheckedChanged += (s, e) => { vpnRouteEnabled = chkVpnRouteFlag.Checked; UpdatePrivacyAndVpnButtons(); RefreshTopology(); SaveSettings(); };
+
+            btnVpnConnect = new Button { Location = new Point(20, 162), Size = new Size(216, 34), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.6f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnVpnConnect.FlatAppearance.BorderSize = 0;
+            btnVpnConnect.Click += async (s, e) => await ConnectFullTunnelVpnAsync();
+
+            btnVpnDisconnect = new Button { Location = new Point(246, 162), Size = new Size(168, 34), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnVpnDisconnect.FlatAppearance.BorderSize = 1;
+            btnVpnDisconnect.Click += async (s, e) => await DisconnectVpnAsync();
+
+            btnVpnOpenWin = new Button { Location = new Point(424, 162), Size = new Size(192, 34), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.3f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnVpnOpenWin.FlatAppearance.BorderSize = 1;
+            btnVpnOpenWin.Click += (s, e) => { try { Process.Start("ms-settings:network-vpn"); } catch { } };
+
+            cfgCard.Controls.AddRange(new Control[] { lblVpnLocTitle, cmbVpnLocation, lblProf, txtVpnProfile, lblProto, cmbVpnProto, lblSysProf, cmbVpnProfiles, btnVpnRefreshProfiles, chkVpnDnsGuard, chkVpnKillSwitch, chkVpnRouteFlag, btnVpnConnect, btnVpnDisconnect, btnVpnOpenWin });
+            pnlVpn.Controls.Add(cfgCard);
+
+            CardPanel scrCard = new CardPanel { Location = new Point(4, 334), Size = new Size(884, 232), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblVpnCfgTitle = new Label { Location = new Point(20, 12), Size = new Size(460, 20), Font = new Font("Segoe UI", 9.3f, FontStyle.Bold), Tag = "title" };
+            btnVpnCopyCmd = MakeMiniBtn("Копіювати", 640, 10, 106);
+            btnVpnCopyCmd.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnVpnCopyCmd.Click += (s, e) => { if (txtVpnScript != null && !string.IsNullOrEmpty(txtVpnScript.Text)) Clipboard.SetText(txtVpnScript.Text); };
+            btnVpnSaveCmd = MakeMiniBtn("Зберегти", 754, 10, 110);
+            btnVpnSaveCmd.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnVpnSaveCmd.Click += (s, e) =>
+            {
+                if (txtVpnScript == null) return;
+                string ext = vpnProtocol == "wireguard" ? "conf" : (vpnProtocol == "openvpn" ? "ovpn" : (targetOS == "windows" ? "ps1" : "sh"));
+                SaveFileDialog sfd = new SaveFileDialog { FileName = SanitizeVpnName(vpnProfileName) + "." + ext, Filter = "Config/Script (*." + ext + ")|*." + ext + "|All files (*.*)|*.*" };
+                if (sfd.ShowDialog() == DialogResult.OK) File.WriteAllText(sfd.FileName, txtVpnScript.Text, Encoding.UTF8);
+            };
+            txtVpnScript = new TextBox { Location = new Point(20, 42), Size = new Size(844, 152), Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Font = new Font("Consolas", 9.0f), BorderStyle = BorderStyle.FixedSingle, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblVpnHint = new Label { Location = new Point(20, 202), Size = new Size(844, 18), Font = new Font("Segoe UI", 7.9f), Tag = "muted", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            scrCard.Controls.AddRange(new Control[] { lblVpnCfgTitle, btnVpnCopyCmd, btnVpnSaveCmd, txtVpnScript, lblVpnHint });
+            pnlVpn.Controls.Add(scrCard);
+        }
+
+        private string SanitizeVpnName(string raw)
+        {
+            string s = (raw ?? "").Trim();
+            s = Regex.Replace(s, "[^\\p{L}\\p{N} _\\-\\.]", "");
+            if (string.IsNullOrEmpty(s))
+            {
+                string[] loc = GetSelectedVpnLocation();
+                return loc[4];
+            }
+            return s;
+        }
+
+        private string[] GetSelectedVpnLocation()
+        {
+            foreach (var l in vpnLocations) if (l[0] == vpnLocationId) return l;
+            return vpnLocations[1];
+        }
+
+        private void RefreshVpnScript()
+        {
+            if (txtVpnScript == null) return;
+            string[] loc = GetSelectedVpnLocation();
+            string prof = SanitizeVpnName(vpnProfileName);
+            bool dnsG = chkVpnDnsGuard == null || chkVpnDnsGuard.Checked;
+            bool ks = chkVpnKillSwitch != null && chkVpnKillSwitch.Checked;
+            StringBuilder sb = new StringBuilder();
+            if (vpnProtocol == "wireguard")
+            {
+                sb.AppendLine("[Interface]");
+                sb.AppendLine("PrivateKey = <YOUR_PRIVATE_KEY>");
+                sb.AppendLine("Address = 10.7.0.2/32");
+                if (dnsG) sb.AppendLine("DNS = 1.1.1.1, 1.0.0.1");
+                sb.AppendLine();
+                sb.AppendLine("[Peer]");
+                sb.AppendLine("# " + loc[3]);
+                sb.AppendLine("PublicKey = <SERVER_PUBLIC_KEY>");
+                sb.AppendLine("Endpoint = " + loc[5]);
+                sb.AppendLine("AllowedIPs = 0.0.0.0/0, ::/0");
+                sb.AppendLine("PersistentKeepalive = 25");
+            }
+            else if (vpnProtocol == "openvpn")
+            {
+                sb.AppendLine("client");
+                sb.AppendLine("dev tun");
+                sb.AppendLine("proto udp");
+                sb.AppendLine("remote " + loc[5].Replace(":51820", "") + " 1194");
+                sb.AppendLine("redirect-gateway def1 bypass-dhcp");
+                if (dnsG) { sb.AppendLine("dhcp-option DNS 1.1.1.1"); sb.AppendLine("block-outside-dns"); }
+                sb.AppendLine("remote-cert-tls server");
+            }
+            else if (targetOS == "windows")
+            {
+                sb.AppendLine("# Full-tunnel VPN (" + loc[3] + ")");
+                sb.AppendLine("Set-VpnConnection -Name \"" + prof + "\" -SplitTunneling $false -RememberCredential $false -Force");
+                sb.AppendLine("rasdial \"" + prof + "\"");
+                if (dnsG) sb.AppendLine("Set-DnsClientServerAddress -InterfaceAlias \"" + prof + "\" -ServerAddresses ('1.1.1.1','1.0.0.1') -ErrorAction SilentlyContinue");
+                if (ks) sb.AppendLine("# Verify active tunnel: Get-VpnConnection -Name \"" + prof + "\"");
+                sb.AppendLine();
+                sb.AppendLine("# Disconnect & restore default route:");
+                sb.AppendLine("rasdial \"" + prof + "\" /disconnect");
+                sb.AppendLine("Set-VpnConnection -Name \"" + prof + "\" -SplitTunneling $true -Force");
+            }
+            else if (targetOS == "linux")
+            {
+                sb.AppendLine("nmcli connection modify \"" + prof + "\" ipv4.never-default no ipv6.never-default no");
+                if (dnsG) sb.AppendLine("nmcli connection modify \"" + prof + "\" ipv4.ignore-auto-dns yes ipv4.dns \"1.1.1.1 1.0.0.1\"");
+                sb.AppendLine("nmcli connection up \"" + prof + "\"");
+            }
+            else
+            {
+                sb.AppendLine("scutil --nc start \"" + prof + "\"");
+            }
+            txtVpnScript.Text = sb.ToString();
+        }
+
+        private async Task DetectWindowsVpnProfilesAsync()
+        {
+            List<string> found = new List<string>();
+            await Task.Run(() =>
+            {
+                try
+                {
+                    ProcessStartInfo psi = new ProcessStartInfo("powershell", "-NoProfile -Command \"Get-VpnConnection -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name\"")
+                    {
+                        CreateNoWindow = true,
+                        UseShellExecute = false,
+                        RedirectStandardOutput = true
+                    };
+                    using (Process p = Process.Start(psi))
+                    {
+                        string output = p.StandardOutput.ReadToEnd();
+                        p.WaitForExit(5000);
+                        foreach (string line in output.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            string t = line.Trim();
+                            if (!string.IsNullOrEmpty(t) && !found.Contains(t)) found.Add(t);
+                        }
+                    }
+                }
+                catch { }
+            });
+            if (this.IsDisposed || !this.IsHandleCreated) return;
+            cmbVpnProfiles.Items.Clear();
+            foreach (string name in found) cmbVpnProfiles.Items.Add(name);
+            if (found.Count > 0) cmbVpnProfiles.SelectedIndex = 0;
+            else MessageBox.Show(isEn ? "No Windows VPN profiles found. Add one in Windows Settings -> Network & Internet -> VPN." : "Системні VPN-профілі Windows не знайдено. Додайте профіль у Параметрах Windows -> Мережа й Інтернет -> VPN.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private async Task ConnectFullTunnelVpnAsync()
+        {
+            string prof = SanitizeVpnName(vpnProfileName);
+            btnVpnConnect.Enabled = false;
+            lblVpnState.Text = (isEn ? "Connecting full-tunnel VPN: " : "Підключення повного тунелю VPN: ") + prof + "...";
+            string resultMsg = "";
+            bool ok = false;
+            await Task.Run(() =>
+            {
+                try
+                {
+                    string psCmd = "Set-VpnConnection -Name '" + prof.Replace("'", "''") + "' -SplitTunneling $false -RememberCredential $false -ErrorAction SilentlyContinue; rasdial \"" + prof + "\"";
+                    ProcessStartInfo psi = new ProcessStartInfo("powershell", "-NoProfile -Command \"" + psCmd.Replace("\"", "\\\"") + "\"")
+                    {
+                        CreateNoWindow = true,
+                        UseShellExecute = false,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true
+                    };
+                    using (Process p = Process.Start(psi))
+                    {
+                        string stdout = p.StandardOutput.ReadToEnd();
+                        string stderr = p.StandardError.ReadToEnd();
+                        p.WaitForExit(15000);
+                        ok = p.ExitCode == 0;
+                        resultMsg = (stdout + " " + stderr).Trim();
+                    }
+                }
+                catch (Exception ex) { resultMsg = ex.Message; }
+            });
+            if (this.IsDisposed || !this.IsHandleCreated) return;
+            btnVpnConnect.Enabled = true;
+            vpnRouteEnabled = ok;
+            if (chkVpnRouteFlag != null) chkVpnRouteFlag.Checked = ok;
+            UpdatePrivacyAndVpnButtons();
+            RefreshTopology();
+            lblVpnState.Text = ok
+                ? (isEn ? "Full-tunnel VPN connected: " : "Повний тунель VPN підключено: ") + prof
+                : (isEn ? "VPN connection failed: " : "Не вдалося підключити VPN: ") + resultMsg;
+            if (ok) await CheckExternalIpAsync();
+        }
+
+        private async Task DisconnectVpnAsync()
+        {
+            string prof = SanitizeVpnName(vpnProfileName);
+            btnVpnDisconnect.Enabled = false;
+            await Task.Run(() =>
+            {
+                try
+                {
+                    string psCmd = "rasdial \"" + prof + "\" /disconnect; Set-VpnConnection -Name '" + prof.Replace("'", "''") + "' -SplitTunneling $true -ErrorAction SilentlyContinue";
+                    ProcessStartInfo psi = new ProcessStartInfo("powershell", "-NoProfile -Command \"" + psCmd.Replace("\"", "\\\"") + "\"")
+                    {
+                        CreateNoWindow = true,
+                        UseShellExecute = false
+                    };
+                    using (Process p = Process.Start(psi)) { p.WaitForExit(10000); }
+                }
+                catch { }
+            });
+            if (this.IsDisposed || !this.IsHandleCreated) return;
+            btnVpnDisconnect.Enabled = true;
+            vpnRouteEnabled = false;
+            if (chkVpnRouteFlag != null) chkVpnRouteFlag.Checked = false;
+            UpdatePrivacyAndVpnButtons();
+            RefreshTopology();
+            lblVpnState.Text = isEn ? "Disconnected — direct routing restored" : "Відключено — відновлено звичайний маршрут";
+            await CheckExternalIpAsync();
+        }
+
+        private async Task CheckExternalIpAsync()
+        {
+            if (lblVpnIpValue != null) lblVpnIpValue.Text = isEn ? "Checking..." : "Перевірка...";
+            if (lblSpeedIpValue != null) lblSpeedIpValue.Text = isEn ? "Checking..." : "Перевірка...";
+            string resolved = "";
+            await Task.Run(() =>
+            {
+                try
+                {
+                    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
+                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://api.ipify.org");
+                    req.Timeout = 5000;
+                    req.ReadWriteTimeout = 5000;
+                    req.UserAgent = "NetworkMaster/" + AppVersion;
+                    using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                    using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    {
+                        resolved = (sr.ReadToEnd() ?? "").Trim();
+                    }
+                }
+                catch { resolved = ""; }
+            });
+            if (this.IsDisposed || !this.IsHandleCreated) return;
+            lastExternalIp = string.IsNullOrEmpty(resolved) ? "—" : resolved;
+            UpdateDisplayedIpLabels();
+        }
+
+        private void UpdateDisplayedIpLabels()
+        {
+            string shown = hideLocalIdentity
+                ? "•••.•••.•••.•••"
+                : (string.IsNullOrEmpty(lastExternalIp) ? "—" : lastExternalIp);
+            if (lblVpnIpValue != null) lblVpnIpValue.Text = shown;
+            if (lblSpeedIpValue != null) lblSpeedIpValue.Text = shown;
+            RefreshSpeedHistoryGrid();
+        }
+
+        private void ToggleHideLocalIdentity()
+        {
+            hideLocalIdentity = !hideLocalIdentity;
+            UpdatePrivacyAndVpnButtons();
+            UpdateDisplayedIpLabels();
+            RefreshTopology();
+            SaveSettings();
+        }
+
+        private void UpdatePrivacyAndVpnButtons()
+        {
+            Color hideBg = hideLocalIdentity ? Color.FromArgb(79, 70, 229) : cInput;
+            Color hideFg = hideLocalIdentity ? Color.White : cText;
+            Color hideBr = hideLocalIdentity ? Color.FromArgb(99, 102, 241) : cCardBorder;
+            string hideTxt = hideLocalIdentity ? (isEn ? "IP hidden" : "IP приховано") : (isEn ? "Hide my IP" : "Сховати мій IP");
+
+            if (btnTopoHideId != null) { btnTopoHideId.Text = hideTxt; btnTopoHideId.BackColor = hideBg; btnTopoHideId.ForeColor = hideFg; btnTopoHideId.FlatAppearance.BorderColor = hideBr; }
+            if (btnVpnHideIp != null) { btnVpnHideIp.Text = hideTxt; btnVpnHideIp.BackColor = hideBg; btnVpnHideIp.ForeColor = hideFg; btnVpnHideIp.FlatAppearance.BorderColor = hideBr; }
+            if (btnSpeedHideIp != null) { btnSpeedHideIp.Text = hideTxt; btnSpeedHideIp.BackColor = hideBg; btnSpeedHideIp.ForeColor = hideFg; btnSpeedHideIp.FlatAppearance.BorderColor = hideBr; }
+
+            if (btnTopoVpn != null)
+            {
+                btnTopoVpn.Text = vpnRouteEnabled ? "VPN: ON" : (isEn ? "Via VPN" : "Через VPN");
+                btnTopoVpn.BackColor = vpnRouteEnabled ? Color.FromArgb(5, 150, 105) : cInput;
+                btnTopoVpn.ForeColor = vpnRouteEnabled ? Color.White : cAccent;
+                btnTopoVpn.FlatAppearance.BorderColor = vpnRouteEnabled ? Color.FromArgb(16, 185, 129) : cCardBorder;
+            }
+            if (btnVpnConnect != null) { btnVpnConnect.BackColor = Color.FromArgb(5, 150, 105); btnVpnConnect.ForeColor = Color.White; }
+            if (btnVpnDisconnect != null) { btnVpnDisconnect.BackColor = cCard; btnVpnDisconnect.ForeColor = cText; btnVpnDisconnect.FlatAppearance.BorderColor = cCardBorder; }
+            if (btnVpnOpenWin != null) { btnVpnOpenWin.BackColor = cCard; btnVpnOpenWin.ForeColor = cAccent; btnVpnOpenWin.FlatAppearance.BorderColor = cCardBorder; }
+            if (btnSpeedStart != null) { btnSpeedStart.BackColor = speedTestRunning ? Color.FromArgb(220, 38, 38) : cPrimary; btnSpeedStart.ForeColor = Color.White; }
+        }
+
+        private void BuildSpeedTestView()
+        {
+            pnlSpeedTest = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Visible = false };
+            contentHost.Controls.Add(pnlSpeedTest);
+
+            CardPanel ipCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 72), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblSpeedIpTitle = new Label { Location = new Point(20, 12), Size = new Size(340, 18), Font = new Font("Segoe UI", 8.2f), Tag = "muted" };
+            lblSpeedIpValue = new Label { Text = "—", Location = new Point(20, 31), Size = new Size(360, 28), Font = new Font("Consolas", 15f, FontStyle.Bold), Tag = "title" };
+            btnSpeedCheckIp = new Button { Location = new Point(492, 20), Size = new Size(110, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnSpeedCheckIp.FlatAppearance.BorderSize = 1;
+            btnSpeedCheckIp.Click += async (s, e) => await CheckExternalIpAsync();
+            btnSpeedCopyIp = new Button { Location = new Point(610, 20), Size = new Size(92, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnSpeedCopyIp.FlatAppearance.BorderSize = 1;
+            btnSpeedCopyIp.Click += (s, e) => { if (!hideLocalIdentity && !string.IsNullOrEmpty(lastExternalIp)) Clipboard.SetText(lastExternalIp); };
+            btnSpeedHideIp = new Button { Location = new Point(710, 20), Size = new Size(154, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnSpeedHideIp.FlatAppearance.BorderSize = 1;
+            btnSpeedHideIp.Click += (s, e) => ToggleHideLocalIdentity();
+            ipCard.Controls.AddRange(new Control[] { lblSpeedIpTitle, lblSpeedIpValue, btnSpeedCheckIp, btnSpeedCopyIp, btnSpeedHideIp });
+            pnlSpeedTest.Controls.Add(ipCard);
+
+            CardPanel mainCard = new CardPanel { Location = new Point(4, 86), Size = new Size(884, 294), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            speedGauge = new SpeedGaugePanel { Location = new Point(16, 14), Size = new Size(852, 206), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, DarkMode = darkMode };
+
+            lblSpeedPhase = new Label { Location = new Point(20, 226), Size = new Size(260, 20), Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Tag = "muted" };
+            prgSpeedTest = new ProgressBar { Location = new Point(20, 252), Size = new Size(260, 8), Style = ProgressBarStyle.Continuous, Minimum = 0, Maximum = 100, Value = 0 };
+            btnSpeedStart = new Button { Location = new Point(296, 228), Size = new Size(176, 38), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.4f, FontStyle.Bold), Cursor = Cursors.Hand };
+            btnSpeedStart.FlatAppearance.BorderSize = 0;
+            btnSpeedStart.Click += async (s, e) => await RunSpeedTestAsync();
+
+            Label lP = new Label { Text = "Ping", Location = new Point(496, 224), AutoSize = true, Font = new Font("Segoe UI", 8.0f), Tag = "muted" };
+            lblSpeedPingVal = new Label { Text = "—", Location = new Point(496, 244), Size = new Size(86, 26), Font = new Font("Consolas", 13f, FontStyle.Bold), Tag = "title" };
+            Label lJ = new Label { Text = "Jitter", Location = new Point(588, 224), AutoSize = true, Font = new Font("Segoe UI", 8.0f), Tag = "muted" };
+            lblSpeedJitterVal = new Label { Text = "—", Location = new Point(588, 244), Size = new Size(86, 26), Font = new Font("Consolas", 13f, FontStyle.Bold), Tag = "title" };
+            Label lD = new Label { Text = "Download", Location = new Point(680, 224), AutoSize = true, Font = new Font("Segoe UI", 8.0f), Tag = "accent" };
+            lblSpeedDlVal = new Label { Text = "—", Location = new Point(680, 244), Size = new Size(96, 26), Font = new Font("Consolas", 13f, FontStyle.Bold), Tag = "title" };
+            Label lU = new Label { Text = "Upload", Location = new Point(780, 224), AutoSize = true, Font = new Font("Segoe UI", 8.0f), ForeColor = Color.FromArgb(164, 208, 7) };
+            lblSpeedUlVal = new Label { Text = "—", Location = new Point(780, 244), Size = new Size(96, 26), Font = new Font("Consolas", 13f, FontStyle.Bold), Tag = "title" };
+
+            mainCard.Controls.AddRange(new Control[] { speedGauge, lblSpeedPhase, prgSpeedTest, btnSpeedStart, lP, lblSpeedPingVal, lJ, lblSpeedJitterVal, lD, lblSpeedDlVal, lU, lblSpeedUlVal });
+            pnlSpeedTest.Controls.Add(mainCard);
+
+            lblSpeedHistTitle = new Label { Location = new Point(8, 392), AutoSize = true, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Tag = "title" };
+            btnSpeedClearHist = MakeMiniBtn("Очистити", 784, 388, 100);
+            btnSpeedClearHist.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnSpeedClearHist.Click += (s, e) => { speedHistory.Clear(); RefreshSpeedHistoryGrid(); SaveSettings(); };
+
+            gridSpeedHistory = new DataGridView
+            {
+                Location = new Point(4, 418),
+                Size = new Size(884, 150),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom,
+                AllowUserToAddRows = false,
+                AllowUserToDeleteRows = false,
+                ReadOnly = true,
+                RowHeadersVisible = false,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+                BorderStyle = BorderStyle.FixedSingle,
+                EnableHeadersVisualStyles = false
+            };
+            gridSpeedHistory.Columns.Add(new DataGridViewTextBoxColumn { Name = "Time", HeaderText = "Час", FillWeight = 16 });
+            gridSpeedHistory.Columns.Add(new DataGridViewTextBoxColumn { Name = "Ip", HeaderText = "IP", FillWeight = 22 });
+            gridSpeedHistory.Columns.Add(new DataGridViewTextBoxColumn { Name = "Ping", HeaderText = "Ping (ms)", FillWeight = 14 });
+            gridSpeedHistory.Columns.Add(new DataGridViewTextBoxColumn { Name = "Jitter", HeaderText = "Jitter (ms)", FillWeight = 14 });
+            gridSpeedHistory.Columns.Add(new DataGridViewTextBoxColumn { Name = "Dl", HeaderText = "Download (Mbps)", FillWeight = 17 });
+            gridSpeedHistory.Columns.Add(new DataGridViewTextBoxColumn { Name = "Ul", HeaderText = "Upload (Mbps)", FillWeight = 17 });
+            pnlSpeedTest.Controls.AddRange(new Control[] { lblSpeedHistTitle, btnSpeedClearHist, gridSpeedHistory });
+        }
+
+        private void ApplyVpnAndSpeedLanguage()
+        {
+            if (lblVpnIpTitle != null) lblVpnIpTitle.Text = isEn ? "Current external IP" : "Поточний зовнішній IP";
+            if (btnVpnCheckIp != null) btnVpnCheckIp.Text = isEn ? "Check IP" : "Перевірити IP";
+            if (btnVpnCopyIp != null) btnVpnCopyIp.Text = isEn ? "Copy" : "Копія";
+            if (lblVpnLocTitle != null) lblVpnLocTitle.Text = isEn ? "VPN Location" : "Вибір локації VPN";
+            if (lblVpnCfgTitle != null) lblVpnCfgTitle.Text = isEn ? "Full-tunnel commands & config" : "Команди та конфігурація повного тунелю";
+            if (lblVpnHint != null) lblVpnHint.Text = isEn ? "Connect full-tunnel routes all traffic via the selected Windows VPN profile (SplitTunneling = false)." : "«Підключити повний тунель» перенаправляє весь трафік через вибраний VPN-профіль Windows (SplitTunneling = false).";
+            if (btnVpnRefreshProfiles != null) btnVpnRefreshProfiles.Text = isEn ? "Find profiles" : "Знайти профілі";
+            if (btnVpnConnect != null) btnVpnConnect.Text = isEn ? "Connect full-tunnel VPN" : "Підключити повний тунель";
+            if (btnVpnDisconnect != null) btnVpnDisconnect.Text = isEn ? "Disconnect VPN" : "Відключити VPN";
+            if (btnVpnOpenWin != null) btnVpnOpenWin.Text = isEn ? "Windows VPN Settings" : "Налаштування VPN Windows";
+            if (btnVpnCopyCmd != null) btnVpnCopyCmd.Text = isEn ? "Copy" : "Копія";
+            if (btnVpnSaveCmd != null) btnVpnSaveCmd.Text = isEn ? "Save" : "Зберегти";
+            if (chkVpnDnsGuard != null) chkVpnDnsGuard.Text = isEn ? "DNS leak protection (1.1.1.1 / 1.0.0.1)" : "Захист від витоку DNS (1.1.1.1 / 1.0.0.1)";
+            if (chkVpnKillSwitch != null) chkVpnKillSwitch.Text = isEn ? "Kill Switch note (block outside tunnel)" : "Kill Switch (блок поза тунелем)";
+            if (chkVpnRouteFlag != null) chkVpnRouteFlag.Text = isEn ? "Mark VPN active on diagrams" : "Позначити VPN активним на схемі";
+            if (lblVpnState != null && string.IsNullOrEmpty(lblVpnState.Text))
+                lblVpnState.Text = vpnRouteEnabled ? (isEn ? "Full-tunnel VPN marked active" : "Повний тунель VPN активний") : (isEn ? "Direct connection" : "Пряме підключення");
+
+            if (cmbVpnLocation != null)
+            {
+                int prev = cmbVpnLocation.SelectedIndex;
+                cmbVpnLocation.Items.Clear();
+                foreach (var loc in vpnLocations) cmbVpnLocation.Items.Add(loc[1] + "  ·  " + (isEn ? loc[3] : loc[2]));
+                cmbVpnLocation.SelectedIndex = prev >= 0 && prev < vpnLocations.Length ? prev : 1;
+            }
+
+            if (lblSpeedIpTitle != null) lblSpeedIpTitle.Text = isEn ? "Your current IP address" : "Ваша поточна IP-адреса";
+            if (btnSpeedCheckIp != null) btnSpeedCheckIp.Text = isEn ? "Refresh IP" : "Оновити IP";
+            if (btnSpeedCopyIp != null) btnSpeedCopyIp.Text = isEn ? "Copy" : "Копія";
+            if (btnSpeedStart != null && !speedTestRunning) btnSpeedStart.Text = isEn ? "Start speed test" : "Почати тест";
+            if (lblSpeedPhase != null && !speedTestRunning) lblSpeedPhase.Text = isEn ? "Ready to start" : "Готово до запуску";
+            if (lblSpeedHistTitle != null) lblSpeedHistTitle.Text = isEn ? "Recent measurements" : "Історія вимірювань";
+            if (btnSpeedClearHist != null) btnSpeedClearHist.Text = isEn ? "Clear" : "Очистити";
+            if (gridSpeedHistory != null && gridSpeedHistory.Columns.Count >= 6)
+                gridSpeedHistory.Columns["Time"].HeaderText = isEn ? "Time" : "Час";
+
+            UpdatePrivacyAndVpnButtons();
+            UpdateDisplayedIpLabels();
+            RefreshVpnScript();
+        }
+
+        private void RefreshSpeedHistoryGrid()
+        {
+            if (gridSpeedHistory == null) return;
+            gridSpeedHistory.Rows.Clear();
+            foreach (var row in speedHistory)
+            {
+                if (row == null || row.Length < 6) continue;
+                gridSpeedHistory.Rows.Add(row[0], hideLocalIdentity ? "•••.•••.•••.•••" : row[1], row[2], row[3], row[4], row[5]);
+            }
+        }
+
+        private async Task RunSpeedTestAsync()
+        {
+            if (speedTestRunning)
+            {
+                if (speedCts != null) speedCts.Cancel();
+                return;
+            }
+            speedTestRunning = true;
+            speedCts = new CancellationTokenSource();
+            CancellationToken ct = speedCts.Token;
+            btnSpeedStart.Text = isEn ? "Stop test" : "Зупинити";
+            UpdatePrivacyAndVpnButtons();
+            prgSpeedTest.Value = 4;
+            speedGauge.DlSamples.Clear();
+            speedGauge.UlSamples.Clear();
+            speedGauge.ValueMbps = 0;
+            speedGauge.Phase = "ping";
+            speedGauge.Invalidate();
+            lblSpeedPingVal.Text = "—";
+            lblSpeedJitterVal.Text = "—";
+            lblSpeedDlVal.Text = "—";
+            lblSpeedUlVal.Text = "—";
+
+            try
+            {
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
+                if (string.IsNullOrEmpty(lastExternalIp) || lastExternalIp == "—") await CheckExternalIpAsync();
+
+                lblSpeedPhase.Text = isEn ? "Measuring Ping..." : "Вимірювання Ping...";
+                double bestPing = -1;
+                double jitter = 0;
+                List<long> rtts = new List<long>();
+                await Task.Run(() =>
+                {
+                    string target = "1.1.1.1";
+                    for (int i = 0; i < 6; i++)
+                    {
+                        if (ct.IsCancellationRequested) break;
+                        try
+                        {
+                            using (Ping p = new Ping())
+                            {
+                                PingReply rep = hideLocalIdentity
+                                    ? p.Send(target, 1500, new byte[8], new PingOptions(64, false))
+                                    : p.Send(target, 1500);
+                                if (rep != null && rep.Status == IPStatus.Success) rtts.Add(rep.RoundtripTime);
+                            }
+                        }
+                        catch { }
+                    }
+                    if (rtts.Count > 0)
+                    {
+                        bestPing = rtts[0];
+                        for (int i = 1; i < rtts.Count; i++) if (rtts[i] < bestPing) bestPing = rtts[i];
+                        if (rtts.Count > 1)
+                        {
+                            double sum = 0;
+                            for (int i = 1; i < rtts.Count; i++) sum += Math.Abs(rtts[i] - rtts[i - 1]);
+                            jitter = sum / (rtts.Count - 1);
+                        }
+                    }
+                });
+                if (ct.IsCancellationRequested || this.IsDisposed) return;
+                lblSpeedPingVal.Text = bestPing >= 0 ? (bestPing.ToString("0") + " ms") : "—";
+                lblSpeedJitterVal.Text = bestPing >= 0 ? (jitter.ToString("0.0") + " ms") : "—";
+                prgSpeedTest.Value = 22;
+
+                // Download throughput test
+                lblSpeedPhase.Text = isEn ? "Testing Download..." : "Тест завантаження...";
+                speedGauge.Phase = "download";
+                double dlMbps = 0;
+                await Task.Run(() =>
+                {
+                    int[] sizes = new int[] { 2 * 1024 * 1024, 6 * 1024 * 1024 };
+                    long totalBytes = 0;
+                    Stopwatch swAll = Stopwatch.StartNew();
+                    byte[] buf = new byte[65536];
+                    for (int si = 0; si < sizes.Length; si++)
+                    {
+                        if (ct.IsCancellationRequested) break;
+                        HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://speed.cloudflare.com/__down?bytes=" + sizes[si]);
+                        req.Timeout = 12000;
+                        req.ReadWriteTimeout = 12000;
+                        req.UserAgent = "NetworkMaster/" + AppVersion;
+                        using (ct.Register(() => { try { req.Abort(); } catch { } }))
+                        using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                        using (Stream st = resp.GetResponseStream())
+                        {
+                            int n;
+                            Stopwatch swChunk = Stopwatch.StartNew();
+                            long cBytes = 0;
+                            while ((n = st.Read(buf, 0, buf.Length)) > 0)
+                            {
+                                if (ct.IsCancellationRequested) break;
+                                totalBytes += n;
+                                cBytes += n;
+                                if (cBytes >= 262144 && swChunk.ElapsedMilliseconds >= 120)
+                                {
+                                    double inst = (cBytes * 8.0) / Math.Max(0.05, swChunk.Elapsed.TotalSeconds) / 1000000.0;
+                                    try { BeginInvoke(new Action(() => { if (!IsDisposed) { speedGauge.ValueMbps = inst; if (speedGauge.DlSamples.Count > 36) speedGauge.DlSamples.RemoveAt(0); speedGauge.DlSamples.Add(inst); speedGauge.Invalidate(); } })); } catch { }
+                                    swChunk.Restart();
+                                    cBytes = 0;
+                                }
+                            }
+                        }
+                    }
+                    swAll.Stop();
+                    if (totalBytes > 0) dlMbps = (totalBytes * 8.0) / Math.Max(0.05, swAll.Elapsed.TotalSeconds) / 1000000.0;
+                });
+                if (ct.IsCancellationRequested || this.IsDisposed) return;
+                lblSpeedDlVal.Text = dlMbps.ToString("0.0");
+                speedGauge.ValueMbps = dlMbps;
+                prgSpeedTest.Value = 62;
+
+                // Upload throughput test
+                lblSpeedPhase.Text = isEn ? "Testing Upload..." : "Тест відвантаження...";
+                speedGauge.Phase = "upload";
+                double ulMbps = 0;
+                await Task.Run(() =>
+                {
+                    int[] sizes = new int[] { 512 * 1024, 2 * 1024 * 1024 };
+                    long totalBytes = 0;
+                    Stopwatch swAll = Stopwatch.StartNew();
+                    for (int si = 0; si < sizes.Length; si++)
+                    {
+                        if (ct.IsCancellationRequested) break;
+                        byte[] payload = new byte[sizes[si]];
+                        for (int k = 0; k < payload.Length; k += 16) payload[k] = (byte)((k * 31 + si * 17) & 0xFF);
+                        Stopwatch swOne = Stopwatch.StartNew();
+                        HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://speed.cloudflare.com/__up");
+                        req.Method = "POST";
+                        req.ContentType = "application/octet-stream";
+                        req.ContentLength = payload.Length;
+                        req.Timeout = 15000;
+                        req.ReadWriteTimeout = 15000;
+                        req.UserAgent = "NetworkMaster/" + AppVersion;
+                        using (ct.Register(() => { try { req.Abort(); } catch { } }))
+                        {
+                            using (Stream st = req.GetRequestStream()) { st.Write(payload, 0, payload.Length); }
+                            using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse()) { resp.Close(); }
+                        }
+                        swOne.Stop();
+                        totalBytes += payload.Length;
+                        double inst = (payload.Length * 8.0) / Math.Max(0.05, swOne.Elapsed.TotalSeconds) / 1000000.0;
+                        try { BeginInvoke(new Action(() => { if (!IsDisposed) { speedGauge.ValueMbps = inst; speedGauge.UlSamples.Add(inst); speedGauge.Invalidate(); } })); } catch { }
+                    }
+                    swAll.Stop();
+                    if (totalBytes > 0) ulMbps = (totalBytes * 8.0) / Math.Max(0.05, swAll.Elapsed.TotalSeconds) / 1000000.0;
+                });
+                if (ct.IsCancellationRequested || this.IsDisposed) return;
+
+                lblSpeedUlVal.Text = ulMbps.ToString("0.0");
+                speedGauge.ValueMbps = dlMbps;
+                speedGauge.Phase = "done";
+                speedGauge.Invalidate();
+                prgSpeedTest.Value = 100;
+                lblSpeedPhase.Text = isEn ? "Test complete" : "Тест завершено";
+
+                speedHistory.Insert(0, new string[] {
+                    DateTime.Now.ToString("HH:mm:ss"),
+                    string.IsNullOrEmpty(lastExternalIp) ? "—" : lastExternalIp,
+                    bestPing >= 0 ? bestPing.ToString("0") : "—",
+                    bestPing >= 0 ? jitter.ToString("0.0") : "—",
+                    dlMbps.ToString("0.0"),
+                    ulMbps.ToString("0.0")
+                });
+                if (speedHistory.Count > 15) speedHistory.RemoveRange(15, speedHistory.Count - 15);
+                RefreshSpeedHistoryGrid();
+                SaveSettings();
+            }
+            catch (Exception ex)
+            {
+                if (!ct.IsCancellationRequested && !this.IsDisposed)
+                {
+                    lblSpeedPhase.Text = (isEn ? "Error: " : "Помилка: ") + ex.Message;
+                    speedGauge.Phase = "error";
+                    speedGauge.Invalidate();
+                }
+            }
+            finally
+            {
+                speedTestRunning = false;
+                if (speedCts != null) { speedCts.Dispose(); speedCts = null; }
+                if (!this.IsDisposed)
+                {
+                    btnSpeedStart.Text = isEn ? "Start speed test" : "Почати тест";
+                    UpdatePrivacyAndVpnButtons();
+                }
+            }
+        }
+
         protected override void Dispose(bool disposing)
         {
             if (disposing)
             {
+                if (speedCts != null) { try { speedCts.Cancel(); speedCts.Dispose(); } catch { } speedCts = null; }
                 if (appLogoImage != null) { appLogoImage.Dispose(); appLogoImage = null; }
                 if (appIconSmall != null && appIconSmall != appIconBig) { appIconSmall.Dispose(); appIconSmall = null; }
                 if (appIconBig != null) { appIconBig.Dispose(); appIconBig = null; }
             }
             base.Dispose(disposing);
+        }
+    }
+
+    public class SpeedGaugePanel : Panel
+    {
+        public bool DarkMode = true;
+        public double ValueMbps = 0;
+        public string Phase = "idle";
+        public List<double> DlSamples = new List<double>();
+        public List<double> UlSamples = new List<double>();
+        private static readonly int[] Ticks = new int[] { 0, 5, 10, 25, 50, 100, 250, 500, 1000 };
+
+        public SpeedGaugePanel()
+        {
+            DoubleBuffered = true;
+            ResizeRedraw = true;
+        }
+
+        private double MapRatio(double mbps)
+        {
+            double v = Math.Max(0, Math.Min(1000, mbps));
+            for (int i = 0; i < Ticks.Length - 1; i++)
+            {
+                if (v <= Ticks[i + 1])
+                {
+                    double local = (v - Ticks[i]) / (double)(Ticks[i + 1] - Ticks[i]);
+                    return (i + local) / (Ticks.Length - 1);
+                }
+            }
+            return 1.0;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            Color bg = DarkMode ? Color.FromArgb(35, 58, 78) : Color.White;
+            Color track = DarkMode ? Color.FromArgb(16, 24, 34) : Color.FromArgb(220, 229, 238);
+            Color fg = DarkMode ? Color.White : Color.FromArgb(23, 26, 33);
+            Color muted = DarkMode ? Color.FromArgb(143, 152, 160) : Color.FromArgb(91, 110, 127);
+            Color dlCol = DarkMode ? Color.FromArgb(102, 192, 244) : Color.FromArgb(26, 117, 184);
+            Color ulCol = DarkMode ? Color.FromArgb(164, 208, 7) : Color.FromArgb(76, 107, 34);
+            Color activeCol = Phase == "upload" ? ulCol : (Phase == "ping" ? Color.FromArgb(245, 158, 11) : dlCol);
+
+            g.Clear(bg);
+
+            // Left: Semicircular speedometer gauge
+            int cx = 135;
+            int cy = 122;
+            int rad = 84;
+            Rectangle arcRect = new Rectangle(cx - rad, cy - rad, rad * 2, rad * 2);
+            using (Pen tp = new Pen(track, 12f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            {
+                g.DrawArc(tp, arcRect, 150f, 240f);
+            }
+            double ratio = MapRatio(ValueMbps);
+            float sweep = (float)(ratio * 240.0);
+            if (sweep > 1f)
+            {
+                using (Pen ap = new Pen(activeCol, 12f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                {
+                    g.DrawArc(ap, arcRect, 150f, sweep);
+                }
+            }
+            double needleDeg = 150.0 + ratio * 240.0;
+            double nRad = needleDeg * Math.PI / 180.0;
+            int nx = cx + (int)Math.Round((rad - 18) * Math.Cos(nRad));
+            int ny = cy + (int)Math.Round((rad - 18) * Math.Sin(nRad));
+            using (Pen np = new Pen(activeCol, 3f) { EndCap = LineCap.Round }) g.DrawLine(np, cx, cy, nx, ny);
+            using (SolidBrush hub = new SolidBrush(fg)) g.FillEllipse(hub, cx - 6, cy - 6, 12, 12);
+
+            using (Font valFont = new Font("Consolas", 18f, FontStyle.Bold))
+            using (Font unitFont = new Font("Segoe UI", 8.5f))
+            using (SolidBrush fb = new SolidBrush(fg))
+            using (SolidBrush mb = new SolidBrush(muted))
+            using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center })
+            {
+                g.DrawString(ValueMbps.ToString(ValueMbps >= 100 ? "0" : "0.0"), valFont, fb, cx, cy + 20, sf);
+                g.DrawString("Mbps", unitFont, mb, cx, cy + 48, sf);
+            }
+
+            // Right: Live Download / Upload chart
+            int chX = 280;
+            int chY = 26;
+            int chW = Math.Max(180, Width - chX - 16);
+            int chH = Math.Max(90, Height - 52);
+            Rectangle chBox = new Rectangle(chX, chY, chW, chH);
+            using (SolidBrush cbg = new SolidBrush(track)) g.FillRectangle(cbg, chBox);
+            double peak = 10.0;
+            foreach (double v in DlSamples) if (v > peak) peak = v;
+            foreach (double v in UlSamples) if (v > peak) peak = v;
+            double maxVal = Math.Max(10.0, Math.Ceiling(peak * 1.15));
+
+            using (Pen gp = new Pen(DarkMode ? Color.FromArgb(40, 56, 72) : Color.FromArgb(204, 214, 224), 1f))
+            {
+                for (int i = 1; i <= 3; i++)
+                {
+                    int gy = chY + chH - (i * chH) / 4;
+                    g.DrawLine(gp, chX, gy, chX + chW, gy);
+                }
+            }
+            DrawSeries(g, DlSamples, chX, chY, chW, chH, maxVal, dlCol);
+            DrawSeries(g, UlSamples, chX, chY, chW, chH, maxVal, ulCol);
+
+            using (Font cf = new Font("Segoe UI", 7.8f))
+            using (SolidBrush mb = new SolidBrush(muted))
+            using (SolidBrush db = new SolidBrush(dlCol))
+            using (SolidBrush ub = new SolidBrush(ulCol))
+            {
+                g.DrawString("Download / Upload  (max " + maxVal.ToString("0") + " Mbps)", cf, mb, chX, chY - 18);
+                g.DrawString("● Download", cf, db, chX, chY + chH + 6);
+                g.DrawString("● Upload", cf, ub, chX + 86, chY + chH + 6);
+            }
+        }
+
+        private void DrawSeries(Graphics g, List<double> vals, int x, int y, int w, int h, double maxVal, Color col)
+        {
+            if (vals == null || vals.Count < 2) return;
+            PointF[] pts = new PointF[vals.Count];
+            for (int i = 0; i < vals.Count; i++)
+            {
+                float px = x + (i / (float)(vals.Count - 1)) * w;
+                float py = y + h - 4 - (float)(Math.Min(maxVal, vals[i]) / maxVal) * (h - 10);
+                pts[i] = new PointF(px, py);
+            }
+            using (Pen p = new Pen(col, 2.2f)) g.DrawLines(p, pts);
         }
     }
 

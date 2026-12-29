@@ -1,5 +1,5 @@
 export const APP_NAME = 'Network Master';
-export const APP_VERSION = '1.0.23';
+export const APP_VERSION = '1.0.24';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.24',
+    date: '2026-12-29',
+    changes: {
+      uk: [
+        'Додано окремий пункт меню «VPN» із вибором локацій, перенаправленням усього трафіку (повний тунель / SplitTunneling = false), нативним підключенням/відключенням у Windows-версії, генерацією команд і конфігурацій для Windows/Linux/macOS (OS VPN, WireGuard, OpenVPN) та перевіркою зовнішнього IP.',
+        'Додано окремий пункт меню «Тест швидкості» з графічним спідометром, живим графіком швидкості (Download / Upload), вимірюванням Ping і Jitter, показом вашого IP (із підтримкою маскування) та історією тестів.',
+        'Синхронізовано приховування IP та імені пристрою (анонімний мінімальний ICMP-пакет у Windows-версії) і кнопку VPN між розділом «VPN», діаграмами мережі та панеллю Ping на вкладці «Топологія і підмережа».',
+      ],
+      en: [
+        'Added a dedicated "VPN" menu section with location selection, full-tunnel traffic routing (SplitTunneling = false), native Windows connect/disconnect support, OS VPN / WireGuard / OpenVPN command and config generation, and live external IP checking.',
+        'Added a dedicated "Speed Test" menu section with a graphical speedometer gauge, live Download/Upload throughput chart, real Ping and Jitter measurement, public IP display (with mask toggle), and saved test history.',
+        'Synced Hide IP & Hostname (including minimal anonymous ICMP payloads on Windows desktop) and VPN status across the VPN section, network diagrams, and the Topology & Subnet Ping toolbar.',
+      ],
+    },
+  },
   {
     version: '1.0.23',
     date: '2026-12-28',
