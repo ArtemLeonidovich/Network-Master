@@ -183,8 +183,8 @@ export function buildSingBoxVlessConfig(p: VlessRealityParams, dnsGuard: boolean
     dns: dnsGuard
       ? {
           servers: [
-            { tag: 'remote-cf', address: 'https://1.1.1.1/dns-query', detour: 'proxy' },
-            { tag: 'remote-q9', address: 'https://9.9.9.9/dns-query', detour: 'proxy' },
+            { type: 'https', tag: 'remote-cf', server: '1.1.1.1', server_port: 443, detour: 'proxy' },
+            { type: 'https', tag: 'remote-q9', server: '9.9.9.9', server_port: 443, detour: 'proxy' },
           ],
           strategy: 'prefer_ipv4',
           final: 'remote-cf',
@@ -196,7 +196,6 @@ export function buildSingBoxVlessConfig(p: VlessRealityParams, dnsGuard: boolean
         tag: 'mixed-in',
         listen: '127.0.0.1',
         listen_port: 10808,
-        sniff: true,
       },
     ],
     outbounds: [
@@ -222,7 +221,10 @@ export function buildSingBoxVlessConfig(p: VlessRealityParams, dnsGuard: boolean
     ],
     route: {
       final: 'proxy',
-      rules: [{ ip_is_private: true, outbound: 'direct' }],
+      rules: [
+        { action: 'sniff' },
+        { ip_is_private: true, outbound: 'direct' },
+      ],
     },
   };
   return JSON.stringify(cfg, null, 2);
@@ -296,8 +298,8 @@ export function buildSingBoxHysteria2Config(p: Hysteria2Params, dnsGuard: boolea
     dns: dnsGuard
       ? {
           servers: [
-            { tag: 'remote-cf', address: 'https://1.1.1.1/dns-query', detour: 'proxy' },
-            { tag: 'remote-q9', address: 'https://9.9.9.9/dns-query', detour: 'proxy' },
+            { type: 'https', tag: 'remote-cf', server: '1.1.1.1', server_port: 443, detour: 'proxy' },
+            { type: 'https', tag: 'remote-q9', server: '9.9.9.9', server_port: 443, detour: 'proxy' },
           ],
           strategy: 'prefer_ipv4',
           final: 'remote-cf',
@@ -307,7 +309,10 @@ export function buildSingBoxHysteria2Config(p: Hysteria2Params, dnsGuard: boolea
     outbounds: [outbound, { type: 'direct', tag: 'direct' }],
     route: {
       final: 'proxy',
-      rules: [{ ip_is_private: true, outbound: 'direct' }],
+      rules: [
+        { action: 'sniff' },
+        { ip_is_private: true, outbound: 'direct' },
+      ],
     },
   };
   return JSON.stringify(cfg, null, 2);
@@ -346,8 +351,8 @@ export function buildSingBoxTuicConfig(p: TuicParams, dnsGuard: boolean): string
     dns: dnsGuard
       ? {
           servers: [
-            { tag: 'remote-cf', address: 'https://1.1.1.1/dns-query', detour: 'proxy' },
-            { tag: 'remote-q9', address: 'https://9.9.9.9/dns-query', detour: 'proxy' },
+            { type: 'https', tag: 'remote-cf', server: '1.1.1.1', server_port: 443, detour: 'proxy' },
+            { type: 'https', tag: 'remote-q9', server: '9.9.9.9', server_port: 443, detour: 'proxy' },
           ],
           strategy: 'prefer_ipv4',
           final: 'remote-cf',
@@ -378,7 +383,10 @@ export function buildSingBoxTuicConfig(p: TuicParams, dnsGuard: boolean): string
     ],
     route: {
       final: 'proxy',
-      rules: [{ ip_is_private: true, outbound: 'direct' }],
+      rules: [
+        { action: 'sniff' },
+        { ip_is_private: true, outbound: 'direct' },
+      ],
     },
   };
   return JSON.stringify(cfg, null, 2);

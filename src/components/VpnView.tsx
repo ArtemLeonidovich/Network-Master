@@ -45,9 +45,7 @@ export type VpnProtocol =
   | 'vless'
   | 'hysteria2'
   | 'tuic'
-  | 'os'
-  | 'wireguard'
-  | 'openvpn';
+  | 'os';
 
 export interface VpnLocationOption {
   id: string;
@@ -275,22 +273,6 @@ function getProtocolStrength(proto: VpnProtocol, isUk: boolean): {
         label: isUk
           ? 'Tor (3-вузлова цибулева маршрутизація) — висока анонімність без акаунта, але нижча швидкість та помітний вихідний вузол.'
           : 'Tor (3-hop onion routing) — strong anonymity with no account, lower speed, and public exit nodes.',
-      };
-    case 'wireguard':
-      return {
-        status: 'warn',
-        points: 14,
-        label: isUk
-          ? 'WireGuard — сильне шифрування та швидкість, але базовий протокол легко розпізнається DPI без обфускації.'
-          : 'WireGuard — strong encryption and speed, but standard packets are easily fingerprinted by DPI.',
-      };
-    case 'openvpn':
-      return {
-        status: 'warn',
-        points: 13,
-        label: isUk
-          ? 'OpenVPN — надійне шифрування, але помітний відбиток трафіку без додаткового obfsproxy/TLS-crypt.'
-          : 'OpenVPN — reliable encryption, but identifiable traffic fingerprint without extra obfuscation.',
       };
     default:
       return {
@@ -783,7 +765,7 @@ export function VpnView({
       onVpnProtocolChange('hysteria2');
     } else if (tuic.server.trim() && tuic.uuid.trim() && tuic.password.trim()) {
       onVpnProtocolChange('tuic');
-    } else if (vpnProtocol === 'os' || vpnProtocol === 'openvpn') {
+    } else if (vpnProtocol === 'os') {
       onVpnProtocolChange('tor');
     }
     setMaxSecTrigger((t) => t + 1);
@@ -891,72 +873,6 @@ export function VpnView({
         connect,
         disconnect,
         filename: hasCountry ? `tor_${cc}.torrc` : 'tor_auto.torrc',
-      };
-    }
-
-    if (vpnProtocol === 'wireguard') {
-      const dnsLine = dnsGuard ? 'DNS = 1.1.1.1, 9.9.9.9\n' : '';
-      const killLine =
-        killSwitch && targetOS === 'linux'
-          ? 'PostUp = iptables -I OUTPUT ! -o %i -m mark ! --mark $(wg show %i fwmark) -m addrtype ! --dst-type LOCAL -j REJECT; ip6tables -I OUTPUT ! -o %i -m mark ! --mark $(wg show %i fwmark) -j REJECT\nPreDown = iptables -D OUTPUT ! -o %i -m mark ! --mark $(wg show %i fwmark) -m addrtype ! --dst-type LOCAL -j REJECT; ip6tables -D OUTPUT ! -o %i -m mark ! --mark $(wg show %i fwmark) -j REJECT\n'
-          : '';
-      const connect =
-        `# WireGuard modern crypto: ChaCha20-Poly1305 + Curve25519 + BLAKE2s (+ optional PQ PSK)\n` +
-        `[Interface]\n` +
-        `# ${isUk ? 'Вставте ваш приватний ключ WireGuard' : 'Insert your WireGuard private key'}\n` +
-        `PrivateKey = <YOUR_PRIVATE_KEY>\n` +
-        `Address = 10.7.0.2/32\n` +
-        dnsLine +
-        killLine +
-        `\n[Peer]\n` +
-        `# ${selectedLocation.cityEn}, ${selectedLocation.countryEn}\n` +
-        `PublicKey = <SERVER_PUBLIC_KEY>\n` +
-        `# PresharedKey = <OPTIONAL_POST_QUANTUM_PSK>\n` +
-        `Endpoint = ${selectedLocation.endpointHint}\n` +
-        `AllowedIPs = 0.0.0.0/0, ::/0\n` +
-        `PersistentKeepalive = 25`;
-      const disconnect =
-        targetOS === 'windows'
-          ? `wireguard /uninstalltunnelservice "${effectiveProfile}"`
-          : `sudo wg-quick down "${effectiveProfile}"`;
-      return {
-        connect,
-        disconnect,
-        filename: `${effectiveProfile}.conf`,
-      };
-    }
-
-    if (vpnProtocol === 'openvpn') {
-      const dnsLines = dnsGuard
-        ? `dhcp-option DNS 1.1.1.1\ndhcp-option DNS 9.9.9.9\nblock-outside-dns\n`
-        : '';
-      const connect =
-        `# OpenVPN hardened config: TLS 1.3 + ChaCha20-Poly1305 / AES-256-GCM + SHA-512\n` +
-        `client\n` +
-        `dev tun\n` +
-        `proto udp\n` +
-        `remote ${selectedLocation.endpointHint.replace(':51820', '')} 1194\n` +
-        `resolv-retry infinite\n` +
-        `nobind\n` +
-        `persist-key\n` +
-        `persist-tun\n` +
-        `data-ciphers AES-256-GCM:CHACHA20-POLY1305\n` +
-        `cipher CHACHA20-POLY1305\n` +
-        `auth SHA512\n` +
-        `tls-version-min 1.3\n` +
-        `tls-ciphersuites TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256\n` +
-        `redirect-gateway def1 bypass-dhcp\n` +
-        dnsLines +
-        `remote-cert-tls server\n` +
-        `# ${isUk ? 'Додайте сертифікати <ca>, <cert>, <key> та <tls-crypt-v2> від вашого VPN-провайдера' : 'Attach <ca>, <cert>, <key>, and <tls-crypt-v2> blocks from your VPN provider'}`;
-      const disconnect =
-        targetOS === 'windows'
-          ? `taskkill /IM openvpn.exe /F`
-          : `sudo pkill -SIGINT openvpn`;
-      return {
-        connect,
-        disconnect,
-        filename: `${effectiveProfile}.ovpn`,
       };
     }
 
@@ -1615,8 +1531,6 @@ export function VpnView({
                   { id: 'hysteria2', label: 'Hysteria 2' },
                   { id: 'tuic', label: 'TUIC v5' },
                   { id: 'os', label: isUk ? 'Системний VPN' : 'OS VPN' },
-                  { id: 'wireguard', label: 'WireGuard' },
-                  { id: 'openvpn', label: 'OpenVPN' },
                 ] as const
               ).map((item) => (
                 <button
@@ -2142,13 +2056,9 @@ export function VpnView({
                     ? isUk
                       ? `Конфігурація клієнта (${scripts.filename})`
                       : `Client config (${scripts.filename})`
-                    : vpnProtocol === 'os'
-                      ? isUk
-                        ? `Підключення повного тунелю (${targetOS === 'windows' ? 'PowerShell' : targetOS === 'linux' ? 'Linux CLI' : 'macOS'})`
-                        : `Full-tunnel connect (${targetOS === 'windows' ? 'PowerShell' : targetOS === 'linux' ? 'Linux CLI' : 'macOS'})`
-                      : isUk
-                        ? `Конфігурація ${vpnProtocol === 'wireguard' ? 'WireGuard' : 'OpenVPN'} (${scripts.filename})`
-                        : `${vpnProtocol === 'wireguard' ? 'WireGuard' : 'OpenVPN'} config (${scripts.filename})`}
+                    : isUk
+                      ? `Підключення повного тунелю (${targetOS === 'windows' ? 'PowerShell' : targetOS === 'linux' ? 'Linux CLI' : 'macOS'})`
+                      : `Full-tunnel connect (${targetOS === 'windows' ? 'PowerShell' : targetOS === 'linux' ? 'Linux CLI' : 'macOS'})`}
               </span>
               <div className="flex items-center gap-2">
                 <button

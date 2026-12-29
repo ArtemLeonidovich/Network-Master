@@ -3859,8 +3859,8 @@ __HOSTS_INIT__
             if (lblTopoZoomHint != null) lblTopoZoomHint.Text = zoomHintTxt;
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Live TCP reachability verification for all public VPNGate servers (dead servers auto-removed, SSTP TCP/443 + L2TP fallback, Tor HEAD-verified download + Auto-exit retry), fixed '+ Add app' button visibility in 'Apps via VPN', replaced all checkboxes with modern toggle switches, added 'Settings' section (Windows startup, Desktop shortcut, Explorer context menu 'Add app to launch via VPN'), and refined modern UI layout while preserving Steam colors.\r\nv1.1.8 — Unified single VPN toggle button ('Enable VPN' / 'Disable VPN'), full web/desktop parity for 'Apps via VPN', improved Maximum Security score & security hardening.\r\nv1.1.7 — Added 'Apps via VPN' split-tunneling dialog with installed apps scan, manual .exe picker, batch launch, and settings save."
-                : "v" + AppVersion + " — Додано живу TCP-перевірку публічних VPN-серверів (неробочі сервери автоматично прибираються, додано SSTP TCP/443 + L2TP та надійне завантаження Tor з авто-повтором), виправлено відображення кнопки «+ Додати програму» у «Програми через VPN», усі галочки замінено на сучасні перемикачі, додано розділ «Налаштування» (автозапуск Windows, ярлик на робочому столі, контекстне меню Провідника «Додати програму для запуску через VPN») та оновлено сучасний дизайн інтерфейсу.\r\nv1.1.8 — Єдина кнопка «Ввімкнути VPN» / «Вимкнути VPN», повна відповідність вкладки «Програми через VPN» та виправлення оцінки «Максимального захисту».\r\nv1.1.7 — Додано діалог вибору встановлених програм для «Програми через VPN», запуск обраних програм через VPN і збереження налаштувань.";
+                ? "v" + AppVersion + " — Fixed fatal Tor VPN and per-app tunnel startup error ('Invalid escape sequence in quoted string' caused by unescaped Windows backslashes in torrc), fixed Tor auto-exit retry loop cancellation bug, upgraded VLESS+Reality / Hysteria 2 / TUIC v5 to sing-box 1.14 schema with rate-limit-free downloads and Expand-Archive fallback, and removed non-working template-only WireGuard/OpenVPN modes.\r\nv1.1.9 — Live TCP reachability verification for all public VPNGate servers (SSTP TCP/443 + L2TP), fixed '+ Add app' button visibility, modern toggle switches everywhere, and new Settings section (startup, Desktop shortcut, Explorer context menu).\r\nv1.1.8 — Unified single VPN toggle button ('Turn on VPN' / 'Turn off VPN'), full web/desktop parity for 'Apps via VPN', improved Maximum Security score & security hardening."
+                : "v" + AppVersion + " — Виправлено критичну помилку запуску VPN (Tor) та окремих програм через тунель («Invalid escape sequence in quoted string» через неекрановані шляхи Windows у torrc), виправлено авто-повтор Tor на найшвидший вузол, оновлено VLESS+Reality / Hysteria 2 / TUIC v5 до схеми sing-box 1.14 із надійним завантаженням і розпакуванням, та прибрано неробочі шаблонні режими WireGuard і OpenVPN.\r\nv1.1.9 — Жива TCP-перевірка публічних серверів VPNGate (SSTP/443 + L2TP), виправлено кнопку «+ Додати програму», сучасні перемикачі та новий розділ «Налаштування» (автозапуск, ярлик, контекстне меню).\r\nv1.1.8 — Єдина кнопка «Ввімкнути VPN» / «Вимкнути VPN», повна відповідність вкладки «Програми через VPN» та виправлення оцінки «Максимального захисту».";
 
             ApplyVpnAndSpeedLanguage();
             ApplyTooltips();
@@ -5123,7 +5123,7 @@ __HOSTS_INIT__
                     else if (k == "vpnRouteEnabled") vpnRouteEnabled = v == "1";
                     else if (k == "vpnProfileName") vpnProfileName = B64Dec(v);
                     else if (k == "vpnLocationId") { if (!string.IsNullOrEmpty(v)) vpnLocationId = v; }
-                    else if (k == "vpnProtocol") { if (v == "tor" || v == "vless" || v == "hysteria2" || v == "tuic" || v == "os" || v == "wireguard" || v == "openvpn") vpnProtocol = v; }
+                    else if (k == "vpnProtocol") { if (v == "tor" || v == "vless" || v == "hysteria2" || v == "tuic" || v == "os") vpnProtocol = v; else vpnProtocol = "tor"; }
                     else if (k == "autoRollbackVpn") autoRollbackVpn = v != "0";
                     else if (k == "activeVpnTab") { if (v == "apps" || v == "connection") activeVpnTab = v; }
                     else if (k == "ctxOpenVpnTab") ctxOpenVpnTab = v != "0";
@@ -6733,7 +6733,7 @@ __HOSTS_INIT__
 
             Label lblProto = new Label { Text = "Режим / протокол", Location = new Point(624, 16), Size = new Size(160, 18), Font = new Font("Segoe UI", 8.2f), Tag = "muted" };
             cmbVpnProto = new ComboBox { Location = new Point(624, 38), Size = new Size(240, 26), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.6f), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            cmbVpnProto.Items.AddRange(new object[] { "Tor (безкоштовно, без акаунта)", "VLESS + Reality (anti-DPI)", "Hysteria 2 (QUIC obfs)", "TUIC v5 (QUIC / BBR)", "Windows VPN / SSTP & L2TP", "WireGuard", "OpenVPN" });
+            cmbVpnProto.Items.AddRange(new object[] { "Tor (безкоштовно, без акаунта)", "VLESS + Reality (anti-DPI)", "Hysteria 2 (QUIC obfs)", "TUIC v5 (QUIC / BBR)", "Windows VPN / SSTP & L2TP" });
             cmbVpnProto.SelectedIndex = 0;
             cmbVpnProto.SelectedIndexChanged += (s, e) =>
             {
@@ -6824,7 +6824,7 @@ __HOSTS_INIT__
             btnVpnSaveCmd.Click += (s, e) =>
             {
                 if (txtVpnScript == null) return;
-                string ext = vpnProtocol == "tor" ? "torrc" : (IsSingBoxProto(vpnProtocol) ? "json" : (vpnProtocol == "wireguard" ? "conf" : (vpnProtocol == "openvpn" ? "ovpn" : (targetOS == "windows" ? "ps1" : "sh"))));
+                string ext = vpnProtocol == "tor" ? "torrc" : (IsSingBoxProto(vpnProtocol) ? "json" : (targetOS == "windows" ? "ps1" : "sh"));
                 SaveFileDialog sfd = new SaveFileDialog { FileName = SanitizeVpnName(vpnProfileName) + "." + ext, Filter = "Config/Script (*." + ext + ")|*." + ext + "|All files (*.*)|*.*" };
                 if (sfd.ShowDialog() == DialogResult.OK) File.WriteAllText(sfd.FileName, txtVpnScript.Text, Encoding.UTF8);
             };
@@ -7205,6 +7205,7 @@ __HOSTS_INIT__
                     "  \"route\": {\r\n" +
                     "    \"final\": \"direct\",\r\n" +
                     "    \"rules\": [\r\n" +
+                    "      { \"action\": \"sniff\" },\r\n" +
                     "      { \"ip_is_private\": true, \"outbound\": \"direct\" },\r\n" +
                     "      { \"process_name\": [" + string.Join(", ", esc.ToArray()) + "], \"outbound\": \"proxy\" }\r\n" +
                     "    ]\r\n" +
@@ -7834,7 +7835,7 @@ __HOSTS_INIT__
             }
             if (targets.Count == 0)
             {
-                MessageBox.Show(isEn ? "Add and check at least one app first." : "Спершу додайте та позначте галочкою хоча б одну програму.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(isEn ? "Add and toggle on at least one app first." : "Спершу додайте та увімкніть перемикачем хоча б одну програму.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             if (!torConnected && !singBoxConnected)
@@ -7865,8 +7866,6 @@ __HOSTS_INIT__
             if (proto == "hysteria2") return 2;
             if (proto == "tuic") return 3;
             if (proto == "os") return 4;
-            if (proto == "wireguard") return 5;
-            if (proto == "openvpn") return 6;
             return 0;
         }
 
@@ -7876,8 +7875,6 @@ __HOSTS_INIT__
             if (idx == 2) return "hysteria2";
             if (idx == 3) return "tuic";
             if (idx == 4) return "os";
-            if (idx == 5) return "wireguard";
-            if (idx == 6) return "openvpn";
             return "tor";
         }
 
@@ -7952,38 +7949,6 @@ __HOSTS_INIT__
                 sb.AppendLine("AvoidDiskWrites 1");
                 sb.AppendLine();
                 sb.AppendLine("# Click 'Turn on VPN' or 'Max Security' above for one-click encrypted startup & system proxy.");
-            }
-            else if (vpnProtocol == "wireguard")
-            {
-                sb.AppendLine("# WireGuard modern crypto: ChaCha20-Poly1305 + Curve25519 + BLAKE2s (+ optional PQ PSK)");
-                sb.AppendLine("[Interface]");
-                sb.AppendLine("PrivateKey = <YOUR_PRIVATE_KEY>");
-                sb.AppendLine("Address = 10.7.0.2/32");
-                if (dnsG) sb.AppendLine("DNS = 1.1.1.1, 9.9.9.9");
-                sb.AppendLine();
-                sb.AppendLine("[Peer]");
-                sb.AppendLine("# " + loc[3]);
-                sb.AppendLine("PublicKey = <SERVER_PUBLIC_KEY>");
-                sb.AppendLine("# PresharedKey = <OPTIONAL_POST_QUANTUM_PSK>");
-                sb.AppendLine("Endpoint = " + loc[5]);
-                sb.AppendLine("AllowedIPs = 0.0.0.0/0, ::/0");
-                sb.AppendLine("PersistentKeepalive = 25");
-            }
-            else if (vpnProtocol == "openvpn")
-            {
-                sb.AppendLine("# OpenVPN hardened: TLS 1.3 + ChaCha20-Poly1305 / AES-256-GCM + SHA-512");
-                sb.AppendLine("client");
-                sb.AppendLine("dev tun");
-                sb.AppendLine("proto udp");
-                sb.AppendLine("remote " + loc[5].Replace(":51820", "") + " 1194");
-                sb.AppendLine("data-ciphers AES-256-GCM:CHACHA20-POLY1305");
-                sb.AppendLine("cipher CHACHA20-POLY1305");
-                sb.AppendLine("auth SHA512");
-                sb.AppendLine("tls-version-min 1.3");
-                sb.AppendLine("tls-ciphersuites TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256");
-                sb.AppendLine("redirect-gateway def1 bypass-dhcp");
-                if (dnsG) { sb.AppendLine("dhcp-option DNS 1.1.1.1"); sb.AppendLine("dhcp-option DNS 9.9.9.9"); sb.AppendLine("block-outside-dns"); }
-                sb.AppendLine("remote-cert-tls server");
             }
             else if (targetOS == "windows")
             {
@@ -8297,11 +8262,24 @@ __HOSTS_INIT__
             catch { }
         }
 
+        private static string FormatTorrcPath(string p)
+        {
+            string clean = (p ?? "").Trim().Replace("\"", "");
+            return "\"" + clean.Replace("\\", "\\\\") + "\"";
+        }
+
         private string WriteTorrc(string torExePath, int socksPort, int httpPort, bool ignoreExitCountry = false)
         {
             string root = GetTorRootDir();
             string dataDir = Path.Combine(root, "data");
             Directory.CreateDirectory(dataDir);
+            try
+            {
+                string lockFile = Path.Combine(dataDir, "lock");
+                if (File.Exists(lockFile) && (torProcess == null || torProcess.HasExited))
+                    File.Delete(lockFile);
+            }
+            catch { }
             string torDir = Path.GetDirectoryName(torExePath) ?? root;
             string parentDir = Directory.GetParent(torDir) != null ? Directory.GetParent(torDir).FullName : root;
             string geo4 = Path.Combine(parentDir, "data", "geoip");
@@ -8314,9 +8292,9 @@ __HOSTS_INIT__
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("SocksPort 127.0.0.1:" + socksPort);
             sb.AppendLine("HTTPTunnelPort 127.0.0.1:" + httpPort);
-            sb.AppendLine("DataDirectory \"" + dataDir + "\"");
-            if (File.Exists(geo4)) sb.AppendLine("GeoIPFile \"" + geo4 + "\"");
-            if (File.Exists(geo6)) sb.AppendLine("GeoIPv6File \"" + geo6 + "\"");
+            sb.AppendLine("DataDirectory " + FormatTorrcPath(dataDir));
+            if (File.Exists(geo4)) sb.AppendLine("GeoIPFile " + FormatTorrcPath(geo4));
+            if (File.Exists(geo6)) sb.AppendLine("GeoIPv6File " + FormatTorrcPath(geo6));
             if (Regex.IsMatch(cc, "^[a-z]{2}$"))
             {
                 sb.AppendLine("ExitNodes {" + cc + "}");
@@ -8418,27 +8396,52 @@ __HOSTS_INIT__
         private string ResolveLatestSingBoxZipUrl()
         {
             ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
-            HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://api.github.com/repos/SagerNet/sing-box/releases/latest");
-            req.Timeout = 12000;
-            req.ReadWriteTimeout = 12000;
-            req.UserAgent = "AdvancedNetworkMaster/" + AppVersion;
-            req.Accept = "application/vnd.github+json";
-            using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
-            using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+            try
             {
-                string json = sr.ReadToEnd();
-                MatchCollection mc = Regex.Matches(json, "\"browser_download_url\"\\s*:\\s*\"(https://github\\.com/SagerNet/sing-box/releases/download/[^\"]+?-windows-amd64\\.zip)\"");
-                foreach (Match m in mc)
+                HttpWebRequest r1 = (HttpWebRequest)WebRequest.Create("https://github.com/SagerNet/sing-box/releases/latest");
+                r1.Timeout = 10000;
+                r1.ReadWriteTimeout = 10000;
+                r1.AllowAutoRedirect = true;
+                r1.UserAgent = "AdvancedNetworkMaster/" + AppVersion;
+                using (HttpWebResponse resp1 = (HttpWebResponse)r1.GetResponse())
                 {
-                    string url = m.Groups[1].Value;
-                    if (url.StartsWith("https://github.com/SagerNet/sing-box/releases/download/", StringComparison.OrdinalIgnoreCase) &&
-                        Regex.IsMatch(url, "sing-box-[^/]+-windows-amd64\\.zip$", RegexOptions.IgnoreCase))
+                    string finalUri = resp1.ResponseUri != null ? resp1.ResponseUri.AbsoluteUri : "";
+                    Match tm = Regex.Match(finalUri, @"/releases/tag/v(\d+\.\d+\.\d+)(?:$|[/?#])", RegexOptions.IgnoreCase);
+                    if (tm.Success)
                     {
-                        return url;
+                        string ver = tm.Groups[1].Value;
+                        return "https://github.com/SagerNet/sing-box/releases/download/v" + ver + "/sing-box-" + ver + "-windows-amd64.zip";
                     }
                 }
             }
-            return "";
+            catch { }
+
+            try
+            {
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://api.github.com/repos/SagerNet/sing-box/releases/latest");
+                req.Timeout = 10000;
+                req.ReadWriteTimeout = 10000;
+                req.UserAgent = "AdvancedNetworkMaster/" + AppVersion;
+                req.Accept = "application/vnd.github+json";
+                using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                {
+                    string json = sr.ReadToEnd();
+                    MatchCollection mc = Regex.Matches(json, "\"browser_download_url\"\\s*:\\s*\"(https://github\\.com/SagerNet/sing-box/releases/download/[^\"]+?-windows-amd64\\.zip)\"");
+                    foreach (Match m in mc)
+                    {
+                        string url = m.Groups[1].Value;
+                        if (url.StartsWith("https://github.com/SagerNet/sing-box/releases/download/", StringComparison.OrdinalIgnoreCase) &&
+                            Regex.IsMatch(url, "sing-box-[^/]+-windows-amd64\\.zip$", RegexOptions.IgnoreCase))
+                        {
+                            return url;
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            return "https://github.com/SagerNet/sing-box/releases/download/v1.14.12/sing-box-1.14.12-windows-amd64.zip";
         }
 
         private async Task<string> DownloadAndExtractSingBoxAsync(CancellationToken ct)
@@ -8493,17 +8496,32 @@ __HOSTS_INIT__
             SetTorStatus(isEn ? "Extracting sing-box..." : "Розпакування sing-box...", 65);
             await Task.Run(() =>
             {
-                ProcessStartInfo psi = new ProcessStartInfo("tar.exe", "-xf \"" + archive + "\" -C \"" + root + "\"")
+                bool extracted = false;
+                string lastExtractErr = "";
+                try
                 {
-                    CreateNoWindow = true,
-                    UseShellExecute = false,
-                    RedirectStandardError = true
-                };
-                using (Process p = Process.Start(psi))
+                    ProcessStartInfo psi = new ProcessStartInfo("tar.exe", "-xf \"" + archive + "\" -C \"" + root + "\"")
+                    {
+                        CreateNoWindow = true,
+                        UseShellExecute = false,
+                        RedirectStandardError = true
+                    };
+                    using (Process p = Process.Start(psi))
+                    {
+                        string err = p.StandardError.ReadToEnd();
+                        p.WaitForExit(45000);
+                        if (p.ExitCode == 0) extracted = true;
+                        else lastExtractErr = "tar.exe: " + err;
+                    }
+                }
+                catch (Exception ex) { lastExtractErr = ex.Message; }
+
+                if (!extracted)
                 {
-                    string err = p.StandardError.ReadToEnd();
-                    p.WaitForExit(45000);
-                    if (p.ExitCode != 0) throw new Exception("tar.exe failed: " + err);
+                    int psEc;
+                    string psCmd = "Expand-Archive -LiteralPath '" + SanitizePsSingle(archive) + "' -DestinationPath '" + SanitizePsSingle(root) + "' -Force";
+                    string psOut = RunPowerShellEncoded(psCmd, 45000, out psEc);
+                    if (psEc != 0) throw new Exception("Extract failed: " + lastExtractErr + " / " + (psOut ?? ""));
                 }
                 try { File.Delete(archive); } catch { }
             });
@@ -8641,19 +8659,19 @@ __HOSTS_INIT__
             }
 
             string dnsBlock = dnsGuard
-                ? "  \"dns\": { \"servers\": [ { \"tag\": \"remote-cf\", \"address\": \"https://1.1.1.1/dns-query\", \"detour\": \"proxy\" }, { \"tag\": \"remote-q9\", \"address\": \"https://9.9.9.9/dns-query\", \"detour\": \"proxy\" } ], \"strategy\": \"prefer_ipv4\", \"final\": \"remote-cf\" },\n"
+                ? "  \"dns\": { \"servers\": [ { \"type\": \"https\", \"tag\": \"remote-cf\", \"server\": \"1.1.1.1\", \"server_port\": 443, \"detour\": \"proxy\" }, { \"type\": \"https\", \"tag\": \"remote-q9\", \"server\": \"9.9.9.9\", \"server_port\": 443, \"detour\": \"proxy\" } ], \"strategy\": \"prefer_ipv4\", \"final\": \"remote-cf\" },\n"
                 : "";
             int lp = listenPort > 1024 && listenPort < 65536 ? listenPort : 10808;
             return
                 "{\n" +
                 "  \"log\": { \"level\": \"warn\" },\n" +
                 dnsBlock +
-                "  \"inbounds\": [ { \"type\": \"mixed\", \"tag\": \"mixed-in\", \"listen\": \"127.0.0.1\", \"listen_port\": " + lp + ", \"sniff\": true } ],\n" +
+                "  \"inbounds\": [ { \"type\": \"mixed\", \"tag\": \"mixed-in\", \"listen\": \"127.0.0.1\", \"listen_port\": " + lp + " } ],\n" +
                 "  \"outbounds\": [\n" +
                 "    " + outboundJson + ",\n" +
                 "    { \"type\": \"direct\", \"tag\": \"direct\" }\n" +
                 "  ],\n" +
-                "  \"route\": { \"final\": \"proxy\", \"rules\": [ { \"ip_is_private\": true, \"outbound\": \"direct\" } ] }\n" +
+                "  \"route\": { \"final\": \"proxy\", \"rules\": [ { \"action\": \"sniff\" }, { \"ip_is_private\": true, \"outbound\": \"direct\" } ] }\n" +
                 "}";
         }
 
@@ -8712,13 +8730,8 @@ __HOSTS_INIT__
             catch { }
         }
 
-        private void StopTorAndRestoreProxy()
+        private void KillLocalTunnelProcessesOnly()
         {
-            if (torCts != null)
-            {
-                try { torCts.Cancel(); torCts.Dispose(); } catch { }
-                torCts = null;
-            }
             if (torProcess != null)
             {
                 try
@@ -8741,6 +8754,16 @@ __HOSTS_INIT__
                 try { singBoxProcess.Dispose(); } catch { }
                 singBoxProcess = null;
             }
+        }
+
+        private void StopTorAndRestoreProxy()
+        {
+            if (torCts != null)
+            {
+                try { torCts.Cancel(); torCts.Dispose(); } catch { }
+                torCts = null;
+            }
+            KillLocalTunnelProcessesOnly();
             ApplyWindowsSystemProxy(false, "");
             torConnected = false;
             torConnecting = false;
@@ -8920,6 +8943,10 @@ __HOSTS_INIT__
                         if (IsLocalTcpPortOpen(listenPort, 350)) { ready = true; break; }
                         Thread.Sleep(220);
                     }
+                    if (proc.HasExited)
+                    {
+                        try { proc.WaitForExit(1000); } catch { }
+                    }
                 });
 
                 string lastErr = "";
@@ -8930,6 +8957,11 @@ __HOSTS_INIT__
                     StopTorAndRestoreProxy();
                     lastTunnelError = string.IsNullOrEmpty(lastErr) ? ("port " + listenPort + " not ready") : lastErr;
                     SetTorStatus((isEn ? "sing-box failed: " : "Помилка запуску sing-box: ") + lastTunnelError, 0);
+                    MessageBox.Show(
+                        (isEn
+                            ? "Could not start " + vpnProtocol.ToUpperInvariant() + " tunnel (sing-box):\r\n\r\n" + lastTunnelError
+                            : "Не вдалося запустити тунель " + vpnProtocol.ToUpperInvariant() + " (sing-box):\r\n\r\n" + lastTunnelError),
+                        AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
@@ -8962,7 +8994,11 @@ __HOSTS_INIT__
             {
                 StopTorAndRestoreProxy();
                 lastTunnelError = ex.Message;
-                if (!IsDisposed) SetTorStatus((isEn ? "sing-box error: " : "Помилка sing-box: ") + ex.Message, 0);
+                if (!IsDisposed)
+                {
+                    SetTorStatus((isEn ? "sing-box error: " : "Помилка sing-box: ") + ex.Message, 0);
+                    MessageBox.Show((isEn ? "sing-box error: " : "Помилка sing-box: ") + ex.Message, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
             }
             finally
             {
@@ -9242,7 +9278,7 @@ __HOSTS_INIT__
                     bool ignoreCc = attempt > 0;
                     if (ignoreCc)
                     {
-                        StopTorAndRestoreProxy();
+                        KillLocalTunnelProcessesOnly();
                         usedAutoFallback = true;
                         SetTorStatus(isEn ? "Retrying Tor with fastest Auto exit..." : "Повторне підключення Tor через найшвидший авто-вузол...", 60);
                     }
@@ -9303,6 +9339,10 @@ __HOSTS_INIT__
                             if (ready) break;
                             if (bootstrapPct >= 95 && IsLocalTcpPortOpen(httpPort, 200)) { ready = true; break; }
                             Thread.Sleep(250);
+                        }
+                        if (proc.HasExited)
+                        {
+                            try { proc.WaitForExit(1000); } catch { }
                         }
                     });
 
@@ -9937,15 +9977,15 @@ __HOSTS_INIT__
             {
                 btnVpnTest.Text = isEn ? "Security Test" : "Тест безпеки";
             }
-            bool showPubServers = vpnProtocol == "os" || vpnProtocol == "openvpn";
+            bool showPubServers = vpnProtocol == "os";
             if (lblVpnUri != null) lblVpnUri.Visible = isSb;
             if (txtVpnUri != null) txtVpnUri.Visible = isSb;
             if (lblVpnServers != null)
             {
                 lblVpnServers.Visible = showPubServers;
                 lblVpnServers.Text = isEn
-                    ? "Free live VPNGate servers (auto-creates Windows L2TP/IPsec · PSK/user/pass: vpn):"
-                    : "Живі безкоштовні сервери VPNGate (автостворення L2TP/IPsec у Windows · PSK/логін/пароль: vpn):";
+                    ? "Live verified VPNGate servers (SSTP TCP/443 + L2TP · PSK/user/pass: vpn):"
+                    : "Живі перевірені сервери VPNGate (SSTP TCP/443 + L2TP · PSK/логін/пароль: vpn):";
             }
             if (cmbVpnServers != null) cmbVpnServers.Visible = showPubServers;
             if (btnVpnFindServers != null)

@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.9';
+export const APP_VERSION = '1.1.10';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,24 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.10',
+    date: '2026-12-29',
+    changes: {
+      uk: [
+        'Виправлено критичну помилку запуску VPN (Tor) та запуску окремих програм через тунель («Invalid escape sequence in quoted string / Reading config failed»): тепер усі Windows-шляхи у torrc (DataDirectory, GeoIPFile, GeoIPv6File) коректно екрануються (\\\\) з очищенням застарілого lock-файлу.',
+        'Виправлено повторне підключення Tor на найшвидший авто-вузол: скасування попереднього процесу більше не перериває другу спробу підключення, а діагностика раннього завершення процесу виводиться повністю.',
+        'Оновлено підтримку VLESS + Reality, Hysteria 2 і TUIC v5 до актуальної схеми sing-box 1.14 (типізовані HTTPS DoH-сервери DNS, правило { "action": "sniff" }, видалення застарілих параметрів), додано завантаження sing-box без лімітів GitHub API, резервне розпакування через Expand-Archive та зрозумілі сповіщення при помилці.',
+        'Прибрано неробочі шаблонні режими WireGuard та OpenVPN зі списку протоколів (залишено лише 5 реально працюючих сценаріїв: Tor, VLESS + Reality, Hysteria 2, TUIC v5 та Windows VPN із живими перевіреними серверами VPNGate SSTP/L2TP).',
+      ],
+      en: [
+        'Fixed the fatal Tor VPN and per-app tunnel startup error ("Invalid escape sequence in quoted string / Reading config failed"): all Windows paths in torrc (DataDirectory, GeoIPFile, GeoIPv6File) are now properly backslash-escaped (\\\\) with stale lock cleanup.',
+        'Fixed Tor automatic retry onto the fastest Auto exit node so stopping the first process no longer cancels the retry cancellation token, and ensured early-exit diagnostics flush completely.',
+        'Upgraded VLESS + Reality, Hysteria 2, and TUIC v5 configs to the sing-box 1.14 schema (typed HTTPS DoH DNS servers, { "action": "sniff" } route rule, removed deprecated fields), added rate-limit-free sing-box release resolution, PowerShell Expand-Archive fallback, and clear error dialogs.',
+        'Removed non-working template-only WireGuard and OpenVPN modes from the protocol list, leaving only the 5 verified working scenarios (Tor, VLESS + Reality, Hysteria 2, TUIC v5, and Windows VPN with live TCP-verified VPNGate SSTP/L2TP servers).',
+      ],
+    },
+  },
   {
     version: '1.1.9',
     date: '2026-12-29',

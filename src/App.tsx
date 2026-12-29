@@ -177,8 +177,6 @@ export default function App() {
   );
   const [vpnProtocol, setVpnProtocol] = useState<VpnProtocol>(() =>
     initialSession.vpnProtocol === 'os' ||
-    initialSession.vpnProtocol === 'wireguard' ||
-    initialSession.vpnProtocol === 'openvpn' ||
     initialSession.vpnProtocol === 'tor' ||
     initialSession.vpnProtocol === 'vless' ||
     initialSession.vpnProtocol === 'hysteria2' ||

@@ -575,6 +575,7 @@ export function VpnAppsTab({ lang, targetOS, vpnProtocol, onDownload }: VpnAppsT
         route: {
           final: 'direct',
           rules: [
+            { action: 'sniff' },
             { ip_is_private: true, outbound: 'direct' },
             { process_name: names, outbound: 'proxy' },
           ],
@@ -624,8 +625,8 @@ export function VpnAppsTab({ lang, targetOS, vpnProtocol, onDownload }: VpnAppsT
     if (enabledApps.length === 0) {
       showNotice(
         isUk
-          ? 'Позначте галочкою хоча б одну програму у списку перед запуском.'
-          : 'Check at least one app in the list before launching.',
+          ? 'Увімкніть перемикачем хоча б одну програму у списку перед запуском.'
+          : 'Toggle on at least one app in the list before launching.',
         'warn'
       );
       return;
