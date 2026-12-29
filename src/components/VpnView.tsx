@@ -317,12 +317,32 @@ export function VpnView({
   const isUk = lang === 'uk';
   const [search, setSearch] = useState('');
   const [exitIp, setExitIp] = useState('');
+  const [exitIsp, setExitIsp] = useState('');
   const [isLocalIp, setIsLocalIp] = useState(false);
   const [checkingIp, setCheckingIp] = useState(false);
   const [ipError, setIpError] = useState('');
   const [copiedKey, setCopiedKey] = useState('');
   const [dnsGuard, setDnsGuard] = useState(true);
   const [killSwitch, setKillSwitch] = useState(false);
+
+  // Real public VPNGate servers directory
+  interface PublicVpnServer {
+    host: string;
+    ip: string;
+    country: string;
+    countryCode: string;
+    pingMs: number;
+    speedMbps: number;
+    sessions: number;
+    score: number;
+    operator: string;
+    hasOvpn: boolean;
+  }
+  const [pubServers, setPubServers] = useState<PublicVpnServer[]>([]);
+  const [pubLoading, setPubLoading] = useState(false);
+  const [pubError, setPubError] = useState('');
+  const [pubTotal, setPubTotal] = useState(0);
+  const [selectedServer, setSelectedServer] = useState<PublicVpnServer | null>(null);
 
   // Anti-DPI protocol states (empty credentials by default — zero hardcoded secrets)
   const [uriInput, setUriInput] = useState('');
@@ -364,9 +384,15 @@ export function VpnView({
     try {
       const res = await fetch('/api/my-ip', { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = (await res.json()) as { ip?: string; isLocal?: boolean };
+      const data = (await res.json()) as {
+        ip?: string;
+        isLocal?: boolean;
+        isp?: string;
+        org?: string;
+      };
       setExitIp(data.ip || 'unknown');
       setIsLocalIp(Boolean(data.isLocal));
+      setExitIsp(data.isp || data.org || '');
     } catch {
       setIpError(isUk ? 'Не вдалося визначити IP.' : 'Unable to detect IP.');
     } finally {
@@ -374,8 +400,38 @@ export function VpnView({
     }
   };
 
+  const fetchPublicServers = async (force = false) => {
+    setPubLoading(true);
+    setPubError('');
+    try {
+      const res = await fetch(`/api/vpn/servers${force ? '?refresh=1' : ''}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = (await res.json()) as {
+        totalAvailable?: number;
+        servers?: PublicVpnServer[];
+        error?: string;
+      };
+      if (data.error) throw new Error(data.error);
+      const list = Array.isArray(data.servers) ? data.servers : [];
+      setPubServers(list);
+      setPubTotal(data.totalAvailable || list.length);
+      if (list.length > 0 && !selectedServer) {
+        setSelectedServer(list[0]);
+      }
+    } catch {
+      setPubError(
+        isUk
+          ? 'Не вдалося завантажити список публічних серверів VPNGate.'
+          : 'Unable to load public VPNGate server list.'
+      );
+    } finally {
+      setPubLoading(false);
+    }
+  };
+
   useEffect(() => {
     void checkMyIp();
+    void fetchPublicServers(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -821,30 +877,33 @@ export function VpnView({
       };
     }
 
-    // Native OS VPN full-tunnel routing commands (guarded against missing profile)
+    // Native OS VPN full-tunnel routing commands (auto-create with selected VPNGate server + full rollback)
     if (targetOS === 'windows') {
       const psEsc = effectiveProfile.replace(/'/g, "''");
-      const ksBlock = killSwitch
-        ? `\n  # Optional firewall notice: verify outbound traffic uses "${effectiveProfile}"\n` +
-          `  Get-NetConnectionProfile | Where-Object InterfaceAlias -ne "${effectiveProfile}"`
-        : '';
+      const targetIp = selectedServer?.ip || '';
       const dnsBlock = dnsGuard
-        ? `\n  Set-DnsClientServerAddress -InterfaceAlias "${effectiveProfile}" -ServerAddresses ('1.1.1.1','1.0.0.1') -ErrorAction SilentlyContinue`
+        ? `\nSet-DnsClientServerAddress -InterfaceAlias "${effectiveProfile}" -ServerAddresses ('1.1.1.1','1.0.0.1') -ErrorAction SilentlyContinue`
         : '';
-      const connect =
-        `# Requires an EXISTING Windows VPN profile in Settings -> Network & Internet -> VPN\n` +
-        `$vpn = Get-VpnConnection -Name '${psEsc}' -ErrorAction SilentlyContinue\n` +
-        `if (-not $vpn) {\n` +
-        `  Write-Warning "VPN profile '${psEsc}' does not exist. Create it in Windows Settings or use Tor / VLESS / Hysteria 2."\n` +
-        `} else {\n` +
-        `  Set-VpnConnection -Name '${psEsc}' -SplitTunneling $false -RememberCredential $false -Force\n` +
-        `  rasdial "${effectiveProfile}"${dnsBlock}${ksBlock}\n` +
-        `}`;
+      const connect = targetIp
+        ? `# Auto-create & connect native Windows L2TP/IPsec VPN (${selectedServer?.country || ''} · ${targetIp})\n` +
+          `# Source: VPNGate public academic relay (PSK/user/pass: vpn)\n` +
+          `if (-not (Get-VpnConnection -Name '${psEsc}' -ErrorAction SilentlyContinue)) {\n` +
+          `  Add-VpnConnection -Name '${psEsc}' -ServerAddress '${targetIp}' -TunnelType L2tp -L2tpPsk 'vpn' -AuthenticationMethod Pap,Chap,MSChapv2 -EncryptionLevel Optional -SplitTunneling:$false -RememberCredential:$false -Force\n` +
+          `}\n` +
+          `rasdial "${effectiveProfile}" vpn vpn${dnsBlock}`
+        : `# Requires an EXISTING Windows VPN profile in Settings -> Network & Internet -> VPN\n` +
+          `$vpn = Get-VpnConnection -Name '${psEsc}' -ErrorAction SilentlyContinue\n` +
+          `if (-not $vpn) {\n` +
+          `  Write-Warning "Pick a VPNGate server above to auto-create '${psEsc}', or create it in Windows Settings."\n` +
+          `} else {\n` +
+          `  Set-VpnConnection -Name '${psEsc}' -SplitTunneling $false -RememberCredential $false -Force\n` +
+          `  rasdial "${effectiveProfile}"${dnsBlock}\n` +
+          `}`;
       const disconnect =
-        `$vpn = Get-VpnConnection -Name '${psEsc}' -ErrorAction SilentlyContinue\n` +
-        `if ($vpn) {\n` +
+        `# Disconnect & roll back auto-created VPN profile\n` +
+        `if (Get-VpnConnection -Name '${psEsc}' -ErrorAction SilentlyContinue) {\n` +
         `  rasdial "${effectiveProfile}" /disconnect\n` +
-        `  Set-VpnConnection -Name '${psEsc}' -SplitTunneling $true -Force\n` +
+        `  Remove-VpnConnection -Name '${psEsc}' -Force -ErrorAction SilentlyContinue\n` +
         `}`;
       return {
         connect,
@@ -884,6 +943,7 @@ export function VpnView({
     targetOS,
     effectiveProfile,
     selectedLocation,
+    selectedServer,
     dnsGuard,
     killSwitch,
     isUk,
@@ -935,10 +995,18 @@ export function VpnView({
                   {selectedLocation.code} · {isUk ? selectedLocation.cityUk : selectedLocation.cityEn}
                 </span>
               </div>
-              <div className="mt-1 flex flex-wrap items-center gap-3">
+              <div className="mt-1 flex flex-wrap items-baseline gap-3">
                 <span className="text-xl font-bold font-mono tabular-nums text-[#171A21] dark:text-white tracking-tight">
                   {checkingIp ? (isUk ? 'Перевірка…' : 'Checking…') : displayedIp}
                 </span>
+                {exitIsp && !checkingIp && (
+                  <span className="text-xs text-[#4F6070] dark:text-[#B8C7D4]">
+                    {isUk ? 'Провайдер: ' : 'ISP: '}
+                    <span className="font-semibold text-[#171A21] dark:text-white">
+                      {hideLocalIdentity ? '•••' : exitIsp}
+                    </span>
+                  </span>
+                )}
                 {ipError && (
                   <span className="text-xs text-red-600 dark:text-red-400">{ipError}</span>
                 )}
@@ -1163,6 +1231,120 @@ export function VpnView({
                 ? 'Примітка: браузер не може напряму перевірити системні DNS-сервери, таблицю маршрутизації чи локальні процеси Tor/sing-box. Для повної перевірки тунелю (IP до/після, порт 9080/10808, check.torproject.org, системний проксі Windows) натисніть «Тест безпеки» у Windows-застосунку AdvancedNetworkMaster.exe.'
                 : 'Note: browsers cannot inspect OS DNS resolvers, routing tables, or local Tor/sing-box processes directly. For full OS-level checks (direct vs tunnel IP, ports 9080/10808, check.torproject.org, Windows proxy registry), click "Security Test" in AdvancedNetworkMaster.exe.'}
             </p>
+          </div>
+        )}
+      </section>
+
+      {/* Real Free Public VPN Servers (VPNGate) */}
+      <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 p-5 space-y-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-[#171A21] dark:text-white flex items-center gap-2">
+              <Globe className="w-4 h-4 text-[#1A75B8] dark:text-[#66C0F4]" />
+              {isUk
+                ? 'Знайдені безкоштовні VPN-сервери (VPNGate)'
+                : 'Live Free Public VPN Servers (VPNGate)'}
+            </h2>
+            <p className="mt-0.5 text-xs text-[#4F6070] dark:text-[#8F98A0]">
+              {isUk
+                ? `Академічний проєкт University of Tsukuba (L2TP/IPsec для Windows · OpenVPN .ovpn · PSK/логін/пароль: vpn). Активних у каталозі: ${pubTotal || pubServers.length}.`
+                : `University of Tsukuba academic relay directory (native Windows L2TP/IPsec & OpenVPN .ovpn · PSK/user/pass: vpn). Active relays: ${pubTotal || pubServers.length}.`}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void fetchPublicServers(true)}
+            disabled={pubLoading}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-[#C5D2DF] dark:border-[#3A5A75] bg-[#F4F7FA] dark:bg-[#101822] text-[#171A21] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E] disabled:opacity-50 whitespace-nowrap cursor-pointer shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${pubLoading ? 'animate-spin' : ''}`} />
+            {pubLoading
+              ? isUk
+                ? 'Оновлення…'
+                : 'Refreshing…'
+              : isUk
+                ? 'Оновити сервери'
+                : 'Refresh servers'}
+          </button>
+        </div>
+
+        {pubError && (
+          <p className="text-xs text-red-600 dark:text-red-400">{pubError}</p>
+        )}
+
+        {pubServers.length > 0 && (
+          <div className="max-h-[260px] overflow-y-auto overflow-x-auto rounded-lg border border-[#D7E2EC] dark:border-[#3A5A75]/60">
+            <table className="w-full text-xs">
+              <thead className="sticky top-0 bg-[#F4F7FA] dark:bg-[#101822] text-[#4F6070] dark:text-[#8F98A0]">
+                <tr>
+                  <th className="text-left font-semibold px-3 py-2">{isUk ? 'Країна' : 'Country'}</th>
+                  <th className="text-left font-semibold px-3 py-2">IP</th>
+                  <th className="text-right font-semibold px-3 py-2">Ping</th>
+                  <th className="text-right font-semibold px-3 py-2">{isUk ? 'Швидкість' : 'Speed'}</th>
+                  <th className="text-right font-semibold px-3 py-2">{isUk ? 'Сесій' : 'Sessions'}</th>
+                  <th className="text-right font-semibold px-3 py-2">{isUk ? 'Дії' : 'Actions'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E3ECF3] dark:divide-[#3A5A75]/45">
+                {pubServers.slice(0, 20).map((srv) => {
+                  const isSel = selectedServer?.ip === srv.ip;
+                  return (
+                    <tr
+                      key={srv.ip}
+                      className={
+                        isSel
+                          ? 'bg-[#DCE8F2]/75 dark:bg-[#1B2838]'
+                          : 'hover:bg-[#F4F7FA]/70 dark:hover:bg-[#1B2838]/55'
+                      }
+                    >
+                      <td className="px-3 py-2 whitespace-nowrap text-[#171A21] dark:text-white font-medium">
+                        <span className="font-mono text-[11px] text-[#1A75B8] dark:text-[#66C0F4] mr-1.5">
+                          {srv.countryCode}
+                        </span>
+                        {srv.country}
+                      </td>
+                      <td className="px-3 py-2 font-mono tabular-nums text-[#171A21] dark:text-[#E3ECF3] whitespace-nowrap">
+                        {srv.ip}
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums text-[#4F6070] dark:text-[#B8C7D4] whitespace-nowrap">
+                        {srv.pingMs ? `${srv.pingMs} ms` : '—'}
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                        {srv.speedMbps > 0 ? `${srv.speedMbps} Mbps` : '—'}
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono tabular-nums text-[#5B6E7F] dark:text-[#8F98A0] whitespace-nowrap">
+                        {srv.sessions}
+                      </td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap space-x-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedServer(srv);
+                            onVpnProtocolChange('os');
+                            onVpnProfileNameChange(`ANM-${srv.countryCode}-${srv.ip.replace(/\./g, '-')}`);
+                          }}
+                          className={`px-2 py-1 text-[11px] font-semibold rounded border cursor-pointer ${
+                            isSel
+                              ? 'bg-[#1A75B8] border-[#1A75B8] text-white'
+                              : 'border-[#C5D2DF] dark:border-[#3A5A75] text-[#1A75B8] dark:text-[#66C0F4] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E]'
+                          }`}
+                        >
+                          {isSel ? (isUk ? 'Обрано' : 'Selected') : isUk ? 'Обрати' : 'Use'}
+                        </button>
+                        {srv.hasOvpn && (
+                          <a
+                            href={`/api/vpn/servers/${encodeURIComponent(srv.ip)}/ovpn`}
+                            className="inline-block px-2 py-1 text-[11px] font-medium rounded border border-[#C5D2DF] dark:border-[#3A5A75] text-[#4F6070] dark:text-[#C7D5E0] hover:bg-[#DCE8F2] dark:hover:bg-[#2A475E]"
+                          >
+                            .ovpn
+                          </a>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </section>
@@ -1769,10 +1951,14 @@ export function VpnView({
           </div>
 
           {vpnProtocol === 'os' && (
-            <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/35 text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
-              {isUk
-                ? 'Системний VPN (Set-VpnConnection / rasdial) працює лише з реальним профілем, створеним у Параметрах Windows → Мережа й Інтернет → VPN (наприклад, «VPN-Netherlands-Amsterdam» — це лише шаблон назви). Без власного VPN-сервера оберіть «Tor (безкоштовно)».'
-                : 'OS VPN (Set-VpnConnection / rasdial) requires an existing profile created in Windows Settings → Network & Internet → VPN (names like "VPN-Netherlands-Amsterdam" are placeholders). Without your own server, switch to "Tor (free)".'}
+            <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/35 text-xs text-emerald-800 dark:text-emerald-200 leading-relaxed">
+              {selectedServer
+                ? isUk
+                  ? `Обрано реальний сервер VPNGate: ${selectedServer.country} (${selectedServer.ip}). Скрипт нижче автоматично створить системний VPN Windows (L2TP/IPsec, PSK/логін/пароль: vpn), підключить його та видалить при відключенні. У Windows-застосунку AdvancedNetworkMaster.exe це виконується автоматично одним кліком із відкатом при закритті.`
+                  : `Selected real VPNGate relay: ${selectedServer.country} (${selectedServer.ip}). The script below auto-creates the Windows L2TP/IPsec profile (PSK/user/pass: vpn), connects it, and removes it on disconnect. AdvancedNetworkMaster.exe does this automatically and rolls back on close.`
+                : isUk
+                  ? 'Оберіть будь-який живий сервер у таблиці VPNGate вище, щоб згенерувати готовий PowerShell-скрипт автоматичного створення VPN у Windows із відкатом, або перейдіть на вкладку «Tor (безкоштовно)».'
+                  : 'Pick any live server from the VPNGate table above to generate an auto-create & rollback Windows VPN script, or switch to the "Tor (free)" tab.'}
             </div>
           )}
 

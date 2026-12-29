@@ -1,4 +1,4 @@
-// Advanced Network Master v1.1.3 — Portable Windows Desktop Application
+// Advanced Network Master v1.1.4 — Portable Windows Desktop Application
 // Developed by Artem Leonidovych
 
 using System;
@@ -25,8 +25,8 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("Artem Leonidovych")]
 [assembly: AssemblyProduct("Advanced Network Master")]
 [assembly: AssemblyCopyright("Developed by Artem Leonidovych")]
-[assembly: AssemblyVersion("1.1.3.0")]
-[assembly: AssemblyFileVersion("1.1.3.0")]
+[assembly: AssemblyVersion("1.1.4.0")]
+[assembly: AssemblyFileVersion("1.1.4.0")]
 
 namespace NetworkMasterPortable
 {
@@ -1123,7 +1123,7 @@ namespace NetworkMasterPortable
     public class MainForm : Form
     {
         private const string AppName = "Advanced Network Master";
-        private const string AppVersion = "1.1.3";
+        private const string AppVersion = "1.1.4";
         private const string AppAuthor = "Developed by Artem Leonidovych";
         private const string UpdateApi = "https://api.github.com/repos/ArtemLeonidovich/Network-Master/releases/latest";
         private const string LogoBase64 = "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";
@@ -1155,7 +1155,7 @@ namespace NetworkMasterPortable
         private string latestVersion = "";
         private string latestPublishedVersion = "";
         private string lastAutoPrefix = "";
-        private string latestExeName = "AdvancedNetworkMaster v" + "1.1.3" + ".exe";
+        private string latestExeName = "AdvancedNetworkMaster v" + "1.1.4" + ".exe";
         private bool routerUnlocked = false;
         private string currentShareRoot = "";
         private string currentBrowsePath = "";
@@ -1300,6 +1300,13 @@ namespace NetworkMasterPortable
         private string vpnLocationId = "nl-ams";
         private string vpnProtocol = "tor";
         private string lastExternalIp = "";
+        private string lastExternalIsp = "";
+        private string lastExternalLoc = "";
+        private List<string[]> vpnGateServers = new List<string[]>();
+        private string selectedVpnGateIp = "";
+        private string selectedVpnGateCountry = "";
+        private List<string> createdVpnProfiles = new List<string>();
+        private bool autoRollbackVpn = true;
         private Process torProcess = null;
         private bool torConnected = false;
         private bool torConnecting = false;
@@ -1313,11 +1320,11 @@ namespace NetworkMasterPortable
         private string savedProxyOverride = null;
         private CancellationTokenSource torCts = null;
         private Button btnTopoHideId, btnTopoVpn;
-        private Label lblVpnIpTitle, lblVpnIpValue, lblVpnState, lblVpnLocTitle, lblVpnCfgTitle, lblVpnHint, lblVpnUri;
-        private Button btnVpnCheckIp, btnVpnCopyIp, btnVpnHideIp, btnVpnRefreshProfiles, btnVpnConnect, btnVpnDisconnect, btnVpnNewIp, btnVpnTest, btnVpnOpenWin, btnVpnCopyCmd, btnVpnSaveCmd;
-        private ComboBox cmbVpnLocation, cmbVpnProfiles, cmbVpnProto;
+        private Label lblVpnIpTitle, lblVpnIpValue, lblVpnState, lblVpnLocTitle, lblVpnCfgTitle, lblVpnHint, lblVpnUri, lblVpnServers;
+        private Button btnVpnCheckIp, btnVpnCopyIp, btnVpnHideIp, btnVpnRefreshProfiles, btnVpnFindServers, btnVpnConnect, btnVpnDisconnect, btnVpnNewIp, btnVpnTest, btnVpnOpenWin, btnVpnCopyCmd, btnVpnSaveCmd;
+        private ComboBox cmbVpnLocation, cmbVpnProfiles, cmbVpnProto, cmbVpnServers;
         private TextBox txtVpnProfile, txtVpnUri, txtVpnScript;
-        private CheckBox chkVpnDnsGuard, chkVpnKillSwitch, chkVpnRouteFlag;
+        private CheckBox chkVpnDnsGuard, chkVpnKillSwitch, chkVpnRouteFlag, chkAutoRollbackVpn;
         private ProgressBar prgVpnTor;
         private string[][] vpnLocations = new string[][] {
             new string[] { "auto", "AUTO", "Автоматично — найшвидший", "Automatic — fastest exit", "Tor-Auto", "<YOUR_VPN_SERVER>:51820" },
@@ -1337,7 +1344,7 @@ namespace NetworkMasterPortable
 
         // Speed Test controls
         private SpeedGaugePanel speedGauge;
-        private Label lblSpeedIpTitle, lblSpeedIpValue, lblSpeedPhase, lblSpeedPingVal, lblSpeedJitterVal, lblSpeedDlVal, lblSpeedUlVal, lblSpeedHistTitle;
+        private Label lblSpeedIpTitle, lblSpeedIpValue, lblSpeedIspValue, lblSpeedPhase, lblSpeedPingVal, lblSpeedJitterVal, lblSpeedDlVal, lblSpeedUlVal, lblSpeedHistTitle;
         private Button btnSpeedStart, btnSpeedCheckIp, btnSpeedCopyIp, btnSpeedHideIp, btnSpeedClearHist;
         private ProgressBar prgSpeedTest;
         private DataGridView gridSpeedHistory;
@@ -4528,6 +4535,7 @@ namespace NetworkMasterPortable
                     else if (k == "vpnProfileName") vpnProfileName = B64Dec(v);
                     else if (k == "vpnLocationId") { if (!string.IsNullOrEmpty(v)) vpnLocationId = v; }
                     else if (k == "vpnProtocol") { if (v == "tor" || v == "vless" || v == "hysteria2" || v == "tuic" || v == "os" || v == "wireguard" || v == "openvpn") vpnProtocol = v; }
+                    else if (k == "autoRollbackVpn") autoRollbackVpn = v != "0";
                     else if (k == "spdHist")
                     {
                         string[] sh = v.Split('|');
@@ -4621,6 +4629,7 @@ namespace NetworkMasterPortable
                 if (chkAutoCheck != null) chkAutoCheck.Checked = savedAutoCheck;
                 if (txtVpnProfile != null) txtVpnProfile.Text = vpnProfileName;
                 if (chkVpnRouteFlag != null) chkVpnRouteFlag.Checked = vpnRouteEnabled;
+                if (chkAutoRollbackVpn != null) chkAutoRollbackVpn.Checked = autoRollbackVpn;
                 if (cmbVpnLocation != null)
                 {
                     for (int li = 0; li < vpnLocations.Length; li++)
@@ -4718,6 +4727,7 @@ namespace NetworkMasterPortable
                 lines.Add("vpnProfileName=" + B64Enc(vpnProfileName ?? ""));
                 lines.Add("vpnLocationId=" + (vpnLocationId ?? "nl-ams"));
                 lines.Add("vpnProtocol=" + (vpnProtocol ?? "tor"));
+                lines.Add("autoRollbackVpn=" + (autoRollbackVpn ? "1" : "0"));
                 int maxSh = Math.Min(15, speedHistory.Count);
                 for (int si = 0; si < maxSh; si++)
                 {
@@ -6010,10 +6020,12 @@ namespace NetworkMasterPortable
             chkVpnDnsGuard.CheckedChanged += (s, e) => RefreshVpnScript();
             chkVpnKillSwitch = new CheckBox { Text = "Kill Switch (блок поза тунелем)", Location = new Point(430, 105), AutoSize = true, Checked = false, Font = new Font("Segoe UI", 8.4f) };
             chkVpnKillSwitch.CheckedChanged += (s, e) => RefreshVpnScript();
-            chkVpnRouteFlag = new CheckBox { Text = "Позначити VPN активним на схемі", Location = new Point(20, 132), AutoSize = true, Checked = vpnRouteEnabled, Font = new Font("Segoe UI", 8.4f) };
+            chkVpnRouteFlag = new CheckBox { Text = "Позначити VPN активним", Location = new Point(20, 132), AutoSize = true, Checked = vpnRouteEnabled, Font = new Font("Segoe UI", 8.2f) };
             chkVpnRouteFlag.CheckedChanged += (s, e) => { vpnRouteEnabled = chkVpnRouteFlag.Checked; UpdatePrivacyAndVpnButtons(); RefreshTopology(); SaveSettings(); };
+            chkAutoRollbackVpn = new CheckBox { Text = "Видалити створений VPN при закритті", Location = new Point(228, 132), AutoSize = true, Checked = true, Font = new Font("Segoe UI", 8.2f) };
+            chkAutoRollbackVpn.CheckedChanged += (s, e) => { autoRollbackVpn = chkAutoRollbackVpn.Checked; };
 
-            prgVpnTor = new ProgressBar { Location = new Point(430, 135), Size = new Size(434, 14), Style = ProgressBarStyle.Continuous, Minimum = 0, Maximum = 100, Value = 0, Visible = false, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            prgVpnTor = new ProgressBar { Location = new Point(526, 135), Size = new Size(338, 14), Style = ProgressBarStyle.Continuous, Minimum = 0, Maximum = 100, Value = 0, Visible = false, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
 
             lblVpnUri = new Label { Text = "URI (vless://, hysteria2://, hy2://, tuic://):", Location = new Point(20, 160), Size = new Size(844, 16), Font = new Font("Segoe UI", 8.0f), Tag = "muted", Visible = false };
             txtVpnUri = MakeInput("", 20, 178, 844);
@@ -6021,6 +6033,26 @@ namespace NetworkMasterPortable
             txtVpnUri.Font = new Font("Consolas", 8.6f);
             txtVpnUri.Visible = false;
             txtVpnUri.TextChanged += (s, e) => RefreshVpnScript();
+
+            lblVpnServers = new Label { Text = "Безкоштовні VPN-сервери (VPNGate L2TP/IPsec · PSK/логін/пароль: vpn):", Location = new Point(20, 160), Size = new Size(700, 16), Font = new Font("Segoe UI", 8.0f), Tag = "muted", Visible = false };
+            cmbVpnServers = new ComboBox { Location = new Point(20, 178), Size = new Size(676, 26), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Consolas", 8.2f), Visible = false, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            cmbVpnServers.SelectedIndexChanged += (s, e) =>
+            {
+                int idx = cmbVpnServers.SelectedIndex;
+                if (idx >= 0 && idx < vpnGateServers.Count)
+                {
+                    string[] srv = vpnGateServers[idx];
+                    selectedVpnGateIp = srv[1];
+                    selectedVpnGateCountry = srv[2];
+                    if (txtVpnProfile != null) txtVpnProfile.Text = "ANM-" + srv[3] + "-" + srv[1].Replace(".", "-");
+                    RefreshVpnScript();
+                }
+            };
+            btnVpnFindServers = MakeMiniBtn("Знайти сервери", 704, 177, 160);
+            btnVpnFindServers.Height = 27;
+            btnVpnFindServers.Visible = false;
+            btnVpnFindServers.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnVpnFindServers.Click += async (s, e) => await LoadVpnGateServersAsync(true);
 
             btnVpnConnect = new Button { Location = new Point(20, 214), Size = new Size(178, 36), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.4f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnVpnConnect.FlatAppearance.BorderSize = 0;
@@ -6042,7 +6074,7 @@ namespace NetworkMasterPortable
             btnVpnOpenWin.FlatAppearance.BorderSize = 1;
             btnVpnOpenWin.Click += (s, e) => { try { Process.Start("ms-settings:network-vpn"); } catch { } };
 
-            cfgCard.Controls.AddRange(new Control[] { lblVpnLocTitle, cmbVpnLocation, lblProf, txtVpnProfile, lblProto, cmbVpnProto, lblSysProf, cmbVpnProfiles, btnVpnRefreshProfiles, chkVpnDnsGuard, chkVpnKillSwitch, chkVpnRouteFlag, prgVpnTor, lblVpnUri, txtVpnUri, btnVpnConnect, btnVpnDisconnect, btnVpnNewIp, btnVpnTest, btnVpnOpenWin });
+            cfgCard.Controls.AddRange(new Control[] { lblVpnLocTitle, cmbVpnLocation, lblProf, txtVpnProfile, lblProto, cmbVpnProto, lblSysProf, cmbVpnProfiles, btnVpnRefreshProfiles, chkVpnDnsGuard, chkVpnKillSwitch, chkVpnRouteFlag, chkAutoRollbackVpn, prgVpnTor, lblVpnUri, txtVpnUri, lblVpnServers, cmbVpnServers, btnVpnFindServers, btnVpnConnect, btnVpnDisconnect, btnVpnNewIp, btnVpnTest, btnVpnOpenWin });
             pnlVpn.Controls.Add(cfgCard);
 
             CardPanel scrCard = new CardPanel { Location = new Point(4, 394), Size = new Size(884, 224), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
@@ -6180,21 +6212,25 @@ namespace NetworkMasterPortable
             else if (targetOS == "windows")
             {
                 string psEsc = prof.Replace("'", "''");
-                sb.AppendLine("# Requires an EXISTING Windows VPN profile (" + loc[3] + ")");
+                string srvIp = !string.IsNullOrEmpty(selectedVpnGateIp) ? selectedVpnGateIp : "<VPNGATE_SERVER_IP>";
+                string srvCountry = !string.IsNullOrEmpty(selectedVpnGateCountry) ? selectedVpnGateCountry : loc[3];
+                sb.AppendLine("# Auto-create & connect Windows L2TP/IPsec VPN (" + srvCountry + ")");
+                sb.AppendLine("# Public VPNGate credentials: PSK='vpn', user='vpn', pass='vpn'");
+                sb.AppendLine("$server = '" + srvIp + "'");
                 sb.AppendLine("$vpn = Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue");
                 sb.AppendLine("if (-not $vpn) {");
-                sb.AppendLine("  Write-Warning \"VPN profile '" + psEsc + "' not found. Create it in Windows Settings or use Tor mode.\"");
+                sb.AppendLine("  Add-VpnConnection -Name '" + psEsc + "' -ServerAddress $server -TunnelType L2tp -L2tpPsk 'vpn' -AuthenticationMethod Pap,Chap,MSChapv2 -EncryptionLevel Optional -SplitTunneling:$false -RememberCredential:$false -Force");
                 sb.AppendLine("} else {");
                 sb.AppendLine("  Set-VpnConnection -Name '" + psEsc + "' -SplitTunneling $false -RememberCredential $false -Force");
-                sb.AppendLine("  rasdial \"" + prof + "\"");
-                if (dnsG) sb.AppendLine("  Set-DnsClientServerAddress -InterfaceAlias \"" + prof + "\" -ServerAddresses ('1.1.1.1','1.0.0.1') -ErrorAction SilentlyContinue");
-                if (ks) sb.AppendLine("  Get-NetConnectionProfile | Where-Object InterfaceAlias -ne \"" + prof + "\"");
                 sb.AppendLine("}");
+                sb.AppendLine("rasdial \"" + prof + "\" vpn vpn");
+                if (dnsG) sb.AppendLine("Set-DnsClientServerAddress -InterfaceAlias \"" + prof + "\" -ServerAddresses ('1.1.1.1','1.0.0.1') -ErrorAction SilentlyContinue");
+                if (ks) sb.AppendLine("Get-NetConnectionProfile | Where-Object InterfaceAlias -ne \"" + prof + "\"");
                 sb.AppendLine();
-                sb.AppendLine("# Disconnect & restore default route:");
+                sb.AppendLine("# Disconnect & rollback (remove auto-created VPN profile):");
+                sb.AppendLine("rasdial \"" + prof + "\" /disconnect");
                 sb.AppendLine("if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) {");
-                sb.AppendLine("  rasdial \"" + prof + "\" /disconnect");
-                sb.AppendLine("  Set-VpnConnection -Name '" + psEsc + "' -SplitTunneling $true -Force");
+                sb.AppendLine("  Remove-VpnConnection -Name '" + psEsc + "' -Force");
                 sb.AppendLine("}");
             }
             else if (targetOS == "linux")
@@ -7210,6 +7246,118 @@ namespace NetworkMasterPortable
             }
         }
 
+        private async Task<List<string[]>> FetchVpnGateServersCoreAsync()
+        {
+            List<string[]> list = new List<string[]>();
+            await Task.Run(() =>
+            {
+                try
+                {
+                    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
+                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://www.vpngate.net/api/iphone/");
+                    req.Timeout = 16000;
+                    req.ReadWriteTimeout = 16000;
+                    req.UserAgent = "AdvancedNetworkMaster/" + AppVersion;
+                    using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                    using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    {
+                        string text = sr.ReadToEnd() ?? "";
+                        string[] lines = text.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                        foreach (string line in lines)
+                        {
+                            if (line.StartsWith("*") || line.StartsWith("#")) continue;
+                            string[] p = line.Split(',');
+                            if (p.Length < 15) continue;
+                            string ip = p[1].Trim();
+                            if (!Regex.IsMatch(ip, "^(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)$")) continue;
+                            string cc = Regex.Replace(p[6].Trim().ToUpperInvariant(), "[^A-Z]", "");
+                            if (cc.Length != 2) continue;
+                            int score = ParseIntSafe(p[2].Trim(), 0, 0, int.MaxValue);
+                            int ping = ParseIntSafe(p[3].Trim(), 0, 0, 9999);
+                            long bps = 0;
+                            long.TryParse(p[4].Trim(), out bps);
+                            string mbps = (bps / 1000000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+                            list.Add(new string[] { p[0].Trim(), ip, p[5].Trim(), cc, ping.ToString(), mbps, p[7].Trim(), score.ToString() });
+                        }
+                    }
+                }
+                catch { }
+            });
+            list.Sort((a, b) => ParseIntSafe(b[7], 0, 0, int.MaxValue).CompareTo(ParseIntSafe(a[7], 0, 0, int.MaxValue)));
+            if (list.Count > 35) list = list.GetRange(0, 35);
+            return list;
+        }
+
+        private async Task LoadVpnGateServersAsync(bool showFeedback)
+        {
+            if (btnVpnFindServers != null) btnVpnFindServers.Enabled = false;
+            if (lblVpnState != null) lblVpnState.Text = isEn ? "Fetching live VPNGate servers..." : "Пошук живих VPN-серверів (VPNGate)...";
+            List<string[]> found = await FetchVpnGateServersCoreAsync();
+            if (this.IsDisposed || !this.IsHandleCreated) return;
+            if (btnVpnFindServers != null) btnVpnFindServers.Enabled = true;
+            vpnGateServers = found;
+            if (cmbVpnServers != null)
+            {
+                cmbVpnServers.Items.Clear();
+                foreach (string[] srv in found)
+                {
+                    cmbVpnServers.Items.Add(srv[3] + " · " + srv[2] + "  |  " + srv[1] + "  |  " + srv[4] + " ms  |  " + srv[5] + " Mbps");
+                }
+                if (found.Count > 0)
+                {
+                    cmbVpnServers.SelectedIndex = 0;
+                    selectedVpnGateIp = found[0][1];
+                    selectedVpnGateCountry = found[0][2];
+                }
+            }
+            if (lblVpnState != null)
+                lblVpnState.Text = found.Count > 0
+                    ? (isEn ? "Loaded " + found.Count + " live VPNGate servers (L2TP/IPsec)." : "Знайдено " + found.Count + " живих серверів VPNGate (L2TP/IPsec).")
+                    : (isEn ? "Unable to reach VPNGate right now. Try Tor mode." : "Не вдалося отримати список VPNGate. Спробуйте режим Tor.");
+            if (showFeedback && found.Count == 0)
+                MessageBox.Show(lblVpnState.Text, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        private string[] PickBestVpnGateServer(string targetCc)
+        {
+            if (vpnGateServers == null || vpnGateServers.Count == 0) return null;
+            if (!string.IsNullOrEmpty(selectedVpnGateIp))
+            {
+                foreach (string[] s in vpnGateServers) if (s[1] == selectedVpnGateIp) return s;
+            }
+            if (!string.IsNullOrEmpty(targetCc) && targetCc.Length == 2)
+            {
+                foreach (string[] s in vpnGateServers)
+                    if (string.Equals(s[3], targetCc, StringComparison.OrdinalIgnoreCase)) return s;
+            }
+            return vpnGateServers[0];
+        }
+
+        private void RollbackCreatedVpnProfiles()
+        {
+            if (!autoRollbackVpn) return;
+            if (createdVpnProfiles == null || createdVpnProfiles.Count == 0) return;
+            string[] toRemove = createdVpnProfiles.ToArray();
+            createdVpnProfiles.Clear();
+            foreach (string name in toRemove)
+            {
+                string safe = SanitizeVpnName(name);
+                if (string.IsNullOrEmpty(safe)) continue;
+                try
+                {
+                    string psEsc = safe.Replace("'", "''");
+                    string psCmd = "if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) { rasdial \"" + safe + "\" /disconnect; Remove-VpnConnection -Name '" + psEsc + "' -Force -ErrorAction SilentlyContinue }";
+                    ProcessStartInfo psi = new ProcessStartInfo("powershell", "-NoProfile -Command \"" + psCmd.Replace("\"", "\\\"") + "\"")
+                    {
+                        CreateNoWindow = true,
+                        UseShellExecute = false
+                    };
+                    using (Process p = Process.Start(psi)) { p.WaitForExit(8000); }
+                }
+                catch { }
+            }
+        }
+
         private async Task ConnectFullTunnelVpnAsync()
         {
             string prof = SanitizeVpnName(vpnProfileName);
@@ -7217,7 +7365,12 @@ namespace NetworkMasterPortable
             lblVpnState.Text = (isEn ? "Checking Windows VPN profile: " : "Перевірка VPN-профілю Windows: ") + prof + "...";
             string resultMsg = "";
             bool exists = false;
+            bool createdNow = false;
             bool ok = false;
+            string usedServerInfo = "";
+            string[] loc = GetSelectedVpnLocation();
+
+            bool profileFoundFirst = false;
             await Task.Run(() =>
             {
                 try
@@ -7234,12 +7387,89 @@ namespace NetworkMasterPortable
                     {
                         string outTxt = cp.StandardOutput.ReadToEnd();
                         cp.WaitForExit(8000);
-                        exists = outTxt.IndexOf("EXISTS", StringComparison.OrdinalIgnoreCase) >= 0;
+                        profileFoundFirst = outTxt.IndexOf("EXISTS", StringComparison.OrdinalIgnoreCase) >= 0;
                     }
-                    if (!exists) return;
+                }
+                catch { }
+            });
 
-                    string psCmd = "Set-VpnConnection -Name '" + psEsc + "' -SplitTunneling $false -RememberCredential $false -Force -ErrorAction SilentlyContinue; rasdial \"" + prof + "\"";
-                    ProcessStartInfo psi = new ProcessStartInfo("powershell", "-NoProfile -Command \"" + psCmd.Replace("\"", "\\\"") + "\"")
+            exists = profileFoundFirst;
+            string serverIp = "";
+            if (!exists)
+            {
+                if (vpnGateServers.Count == 0)
+                {
+                    if (lblVpnState != null) lblVpnState.Text = isEn ? "Finding live public VPN servers (VPNGate)..." : "Пошук живого безкоштовного VPN-сервера (VPNGate)...";
+                    List<string[]> fetched = await FetchVpnGateServersCoreAsync();
+                    if (!IsDisposed && IsHandleCreated)
+                    {
+                        vpnGateServers = fetched;
+                        if (cmbVpnServers != null && fetched.Count > 0)
+                        {
+                            cmbVpnServers.Items.Clear();
+                            foreach (string[] srv in fetched)
+                                cmbVpnServers.Items.Add(srv[3] + " · " + srv[2] + "  |  " + srv[1] + "  |  " + srv[4] + " ms  |  " + srv[5] + " Mbps");
+                            cmbVpnServers.SelectedIndex = 0;
+                        }
+                    }
+                }
+                string[] picked = PickBestVpnGateServer(loc[1]);
+                if (picked != null)
+                {
+                    serverIp = picked[1];
+                    usedServerInfo = picked[2] + " (" + picked[1] + ")";
+                }
+            }
+
+            if (!exists && string.IsNullOrEmpty(serverIp))
+            {
+                btnVpnConnect.Enabled = true;
+                lblVpnState.Text = isEn
+                    ? "No Windows VPN profile found and VPNGate is unreachable. Switch to Tor (free)."
+                    : "Профіль не знайдено й сервери VPNGate недоступні. Оберіть режим Tor (безкоштовно).";
+                MessageBox.Show(lblVpnState.Text, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (!exists)
+            {
+                if (lblVpnState != null) lblVpnState.Text = (isEn ? "Creating Windows VPN & connecting to " : "Створення VPN у Windows і підключення до ") + usedServerInfo + "...";
+            }
+
+            await Task.Run(() =>
+            {
+                try
+                {
+                    string psEsc = prof.Replace("'", "''");
+                    if (!exists)
+                    {
+                        string addCmd = "Add-VpnConnection -Name '" + psEsc + "' -ServerAddress '" + serverIp + "' -TunnelType L2tp -L2tpPsk 'vpn' -AuthenticationMethod Pap,Chap,MSChapv2 -EncryptionLevel Optional -SplitTunneling:$false -RememberCredential:$false -Force";
+                        ProcessStartInfo aPsi = new ProcessStartInfo("powershell", "-NoProfile -Command \"" + addCmd.Replace("\"", "\\\"") + "\"")
+                        {
+                            CreateNoWindow = true,
+                            UseShellExecute = false,
+                            RedirectStandardOutput = true,
+                            RedirectStandardError = true
+                        };
+                        using (Process ap = Process.Start(aPsi))
+                        {
+                            string aOut = ap.StandardOutput.ReadToEnd();
+                            string aErr = ap.StandardError.ReadToEnd();
+                            ap.WaitForExit(15000);
+                            if (ap.ExitCode != 0)
+                            {
+                                resultMsg = (aOut + " " + aErr).Trim();
+                                return;
+                            }
+                            createdNow = true;
+                            exists = true;
+                        }
+                    }
+
+                    string dialCmd = createdNow
+                        ? "rasdial \"" + prof + "\" vpn vpn"
+                        : "Set-VpnConnection -Name '" + psEsc + "' -SplitTunneling $false -RememberCredential $false -Force -ErrorAction SilentlyContinue; rasdial \"" + prof + "\"";
+                    ProcessStartInfo psi = new ProcessStartInfo("powershell", "-NoProfile -Command \"" + dialCmd.Replace("\"", "\\\"") + "\"")
                     {
                         CreateNoWindow = true,
                         UseShellExecute = false,
@@ -7250,31 +7480,43 @@ namespace NetworkMasterPortable
                     {
                         string stdout = p.StandardOutput.ReadToEnd();
                         string stderr = p.StandardError.ReadToEnd();
-                        p.WaitForExit(15000);
+                        p.WaitForExit(20000);
                         ok = p.ExitCode == 0;
                         resultMsg = (stdout + " " + stderr).Trim();
                     }
                 }
                 catch (Exception ex) { resultMsg = ex.Message; }
             });
+
+            if (createdNow && !createdVpnProfiles.Contains(prof)) createdVpnProfiles.Add(prof);
             if (this.IsDisposed || !this.IsHandleCreated) return;
             btnVpnConnect.Enabled = true;
-            if (!exists)
-            {
-                lblVpnState.Text = isEn
-                    ? "Profile '" + prof + "' not found in Windows. Switch protocol to Tor (free) or create it in Windows VPN Settings."
-                    : "Профіль «" + prof + "» не створено у Windows. Оберіть режим Tor (безкоштовно) або створіть VPN у Параметрах Windows.";
-                MessageBox.Show(lblVpnState.Text, AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
+
             vpnRouteEnabled = ok;
             if (chkVpnRouteFlag != null) chkVpnRouteFlag.Checked = ok;
             UpdatePrivacyAndVpnButtons();
             RefreshTopology();
-            lblVpnState.Text = ok
-                ? (isEn ? "Full-tunnel VPN connected: " : "Повний тунель VPN підключено: ") + prof
-                : (isEn ? "VPN connection failed: " : "Не вдалося підключити VPN: ") + resultMsg;
-            if (ok) await CheckExternalIpAsync();
+            if (ok)
+            {
+                lblVpnState.Text = (isEn ? "Windows VPN connected: " : "Системний VPN підключено: ") + prof + (string.IsNullOrEmpty(usedServerInfo) ? "" : " · " + usedServerInfo);
+                await CheckExternalIpAsync();
+            }
+            else
+            {
+                lblVpnState.Text = (isEn ? "VPN connection failed: " : "Не вдалося підключити VPN: ") + (string.IsNullOrEmpty(resultMsg) ? "L2TP/IPsec error" : resultMsg);
+                if (createdNow)
+                {
+                    MessageBox.Show(
+                        (isEn
+                            ? "Profile '" + prof + "' was created automatically for " + usedServerInfo + ", but L2TP connection failed (common behind NAT/ISP blocks):\r\n\r\n"
+                            : "Профіль «" + prof + "» створено автоматично для " + usedServerInfo + ", але L2TP-з'єднання не вдалося (часто через NAT або блокування провайдера):\r\n\r\n") +
+                        resultMsg +
+                        (isEn
+                            ? "\r\n\r\nTip: pick another server from the VPNGate dropdown or switch to Tor (free). The temporary profile will be removed on disconnect/close."
+                            : "\r\n\r\nПорада: оберіть інший сервер VPNGate або перейдіть у режим Tor (безкоштовно). Тимчасовий профіль буде видалено при відключенні/закритті."),
+                        AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            }
         }
 
         private async Task DisconnectVpnAsync()
@@ -7285,14 +7527,18 @@ namespace NetworkMasterPortable
             {
                 try
                 {
+                    bool removeIt = autoRollbackVpn && createdVpnProfiles.Contains(prof);
                     string psEsc = prof.Replace("'", "''");
-                    string psCmd = "if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) { rasdial \"" + prof + "\" /disconnect; Set-VpnConnection -Name '" + psEsc + "' -SplitTunneling $true -Force -ErrorAction SilentlyContinue }";
+                    string psCmd = removeIt
+                        ? "if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) { rasdial \"" + prof + "\" /disconnect; Remove-VpnConnection -Name '" + psEsc + "' -Force -ErrorAction SilentlyContinue }"
+                        : "if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) { rasdial \"" + prof + "\" /disconnect; Set-VpnConnection -Name '" + psEsc + "' -SplitTunneling $true -Force -ErrorAction SilentlyContinue }";
                     ProcessStartInfo psi = new ProcessStartInfo("powershell", "-NoProfile -Command \"" + psCmd.Replace("\"", "\\\"") + "\"")
                     {
                         CreateNoWindow = true,
                         UseShellExecute = false
                     };
                     using (Process p = Process.Start(psi)) { p.WaitForExit(10000); }
+                    if (removeIt) createdVpnProfiles.Remove(prof);
                 }
                 catch { }
             });
@@ -7302,37 +7548,74 @@ namespace NetworkMasterPortable
             if (chkVpnRouteFlag != null) chkVpnRouteFlag.Checked = false;
             UpdatePrivacyAndVpnButtons();
             RefreshTopology();
-            lblVpnState.Text = isEn ? "Disconnected — direct routing restored" : "Відключено — відновлено звичайний маршрут";
+            lblVpnState.Text = isEn ? "Disconnected — defaults restored" : "Відключено — стандартні налаштування відновлено";
             await CheckExternalIpAsync();
+        }
+
+        private string JsonGetString(string json, string key)
+        {
+            if (string.IsNullOrEmpty(json) || string.IsNullOrEmpty(key)) return "";
+            Match m = Regex.Match(json, "\"" + Regex.Escape(key) + "\"\\s*:\\s*\"([^\"]*)\"");
+            return m.Success ? m.Groups[1].Value : "";
         }
 
         private async Task CheckExternalIpAsync()
         {
             if (lblVpnIpValue != null) lblVpnIpValue.Text = isEn ? "Checking..." : "Перевірка...";
             if (lblSpeedIpValue != null) lblSpeedIpValue.Text = isEn ? "Checking..." : "Перевірка...";
+            if (lblSpeedIspValue != null) lblSpeedIspValue.Text = isEn ? "ISP: checking..." : "Провайдер: визначення...";
             bool useProxy = torConnected || singBoxConnected;
             int pPort = activeProxyPort;
-            string resolved = "";
+            string resolvedIp = "";
+            string resolvedIsp = "";
+            string resolvedLoc = "";
             await Task.Run(() =>
             {
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
                 try
                 {
-                    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
-                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://api.ipify.org");
+                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://ipwho.is/");
                     if (useProxy) req.Proxy = new WebProxy("127.0.0.1", pPort);
-                    req.Timeout = useProxy ? 12000 : 5000;
-                    req.ReadWriteTimeout = useProxy ? 12000 : 5000;
+                    req.Timeout = useProxy ? 12000 : 6000;
+                    req.ReadWriteTimeout = useProxy ? 12000 : 6000;
                     req.UserAgent = "AdvancedNetworkMaster/" + AppVersion;
                     using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
                     using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
                     {
-                        resolved = (sr.ReadToEnd() ?? "").Trim();
+                        string body = sr.ReadToEnd() ?? "";
+                        resolvedIp = JsonGetString(body, "ip");
+                        resolvedIsp = JsonGetString(body, "isp");
+                        if (string.IsNullOrEmpty(resolvedIsp)) resolvedIsp = JsonGetString(body, "org");
+                        string city = JsonGetString(body, "city");
+                        string country = JsonGetString(body, "country");
+                        if (!string.IsNullOrEmpty(city) && !string.IsNullOrEmpty(country)) resolvedLoc = city + ", " + country;
+                        else resolvedLoc = string.IsNullOrEmpty(country) ? city : country;
                     }
                 }
-                catch { resolved = ""; }
+                catch { }
+
+                if (string.IsNullOrEmpty(resolvedIp))
+                {
+                    try
+                    {
+                        HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://api.ipify.org");
+                        if (useProxy) req.Proxy = new WebProxy("127.0.0.1", pPort);
+                        req.Timeout = useProxy ? 12000 : 5000;
+                        req.ReadWriteTimeout = useProxy ? 12000 : 5000;
+                        req.UserAgent = "AdvancedNetworkMaster/" + AppVersion;
+                        using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                        using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                        {
+                            resolvedIp = (sr.ReadToEnd() ?? "").Trim();
+                        }
+                    }
+                    catch { resolvedIp = ""; }
+                }
             });
             if (this.IsDisposed || !this.IsHandleCreated) return;
-            lastExternalIp = string.IsNullOrEmpty(resolved) ? "—" : resolved;
+            lastExternalIp = string.IsNullOrEmpty(resolvedIp) ? "—" : resolvedIp;
+            lastExternalIsp = resolvedIsp ?? "";
+            lastExternalLoc = resolvedLoc ?? "";
             UpdateDisplayedIpLabels();
         }
 
@@ -7343,6 +7626,14 @@ namespace NetworkMasterPortable
                 : (string.IsNullOrEmpty(lastExternalIp) ? "—" : lastExternalIp);
             if (lblVpnIpValue != null) lblVpnIpValue.Text = shown;
             if (lblSpeedIpValue != null) lblSpeedIpValue.Text = shown;
+            if (lblSpeedIspValue != null)
+            {
+                string ispLabel = isEn ? "ISP: " : "Провайдер: ";
+                if (hideLocalIdentity) lblSpeedIspValue.Text = ispLabel + "•••";
+                else if (!string.IsNullOrEmpty(lastExternalIsp))
+                    lblSpeedIspValue.Text = ispLabel + lastExternalIsp + (string.IsNullOrEmpty(lastExternalLoc) ? "" : " (" + lastExternalLoc + ")");
+                else lblSpeedIspValue.Text = ispLabel + (isEn ? "—" : "не визначено");
+            }
             RefreshSpeedHistoryGrid();
         }
 
@@ -7381,8 +7672,24 @@ namespace NetworkMasterPortable
             {
                 btnVpnTest.Text = isEn ? "Security Test" : "Тест безпеки";
             }
+            bool showPubServers = vpnProtocol == "os" || vpnProtocol == "openvpn";
             if (lblVpnUri != null) lblVpnUri.Visible = isSb;
             if (txtVpnUri != null) txtVpnUri.Visible = isSb;
+            if (lblVpnServers != null)
+            {
+                lblVpnServers.Visible = showPubServers;
+                lblVpnServers.Text = isEn
+                    ? "Free live VPNGate servers (auto-creates Windows L2TP/IPsec · PSK/user/pass: vpn):"
+                    : "Живі безкоштовні сервери VPNGate (автостворення L2TP/IPsec у Windows · PSK/логін/пароль: vpn):";
+            }
+            if (cmbVpnServers != null) cmbVpnServers.Visible = showPubServers;
+            if (btnVpnFindServers != null)
+            {
+                btnVpnFindServers.Visible = showPubServers;
+                btnVpnFindServers.Text = isEn ? "Find servers" : "Знайти сервери";
+            }
+            if (chkAutoRollbackVpn != null)
+                chkAutoRollbackVpn.Text = isEn ? "Remove created VPN on exit" : "Видалити створений VPN при закритті";
             if (lblVpnHint != null)
             {
                 lblVpnHint.Text = vpnProtocol == "tor"
@@ -7424,22 +7731,23 @@ namespace NetworkMasterPortable
             pnlSpeedTest = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Visible = false };
             contentHost.Controls.Add(pnlSpeedTest);
 
-            CardPanel ipCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 72), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            lblSpeedIpTitle = new Label { Location = new Point(20, 12), Size = new Size(340, 18), Font = new Font("Segoe UI", 8.2f), Tag = "muted" };
-            lblSpeedIpValue = new Label { Text = "—", Location = new Point(20, 31), Size = new Size(360, 28), Font = new Font("Consolas", 15f, FontStyle.Bold), Tag = "title" };
-            btnSpeedCheckIp = new Button { Location = new Point(492, 20), Size = new Size(110, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            CardPanel ipCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 88), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblSpeedIpTitle = new Label { Location = new Point(20, 10), Size = new Size(340, 18), Font = new Font("Segoe UI", 8.2f), Tag = "muted" };
+            lblSpeedIpValue = new Label { Text = "—", Location = new Point(20, 29), Size = new Size(440, 28), Font = new Font("Consolas", 15f, FontStyle.Bold), Tag = "title" };
+            lblSpeedIspValue = new Label { Text = "Провайдер: —", Location = new Point(20, 60), Size = new Size(455, 18), AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI", 8.4f, FontStyle.Bold), Tag = "accent" };
+            btnSpeedCheckIp = new Button { Location = new Point(492, 28), Size = new Size(110, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnSpeedCheckIp.FlatAppearance.BorderSize = 1;
             btnSpeedCheckIp.Click += async (s, e) => await CheckExternalIpAsync();
-            btnSpeedCopyIp = new Button { Location = new Point(610, 20), Size = new Size(92, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnSpeedCopyIp = new Button { Location = new Point(610, 28), Size = new Size(92, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnSpeedCopyIp.FlatAppearance.BorderSize = 1;
             btnSpeedCopyIp.Click += (s, e) => { if (!hideLocalIdentity && !string.IsNullOrEmpty(lastExternalIp)) Clipboard.SetText(lastExternalIp); };
-            btnSpeedHideIp = new Button { Location = new Point(710, 20), Size = new Size(154, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnSpeedHideIp = new Button { Location = new Point(710, 28), Size = new Size(154, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnSpeedHideIp.FlatAppearance.BorderSize = 1;
             btnSpeedHideIp.Click += (s, e) => ToggleHideLocalIdentity();
-            ipCard.Controls.AddRange(new Control[] { lblSpeedIpTitle, lblSpeedIpValue, btnSpeedCheckIp, btnSpeedCopyIp, btnSpeedHideIp });
+            ipCard.Controls.AddRange(new Control[] { lblSpeedIpTitle, lblSpeedIpValue, lblSpeedIspValue, btnSpeedCheckIp, btnSpeedCopyIp, btnSpeedHideIp });
             pnlSpeedTest.Controls.Add(ipCard);
 
-            CardPanel mainCard = new CardPanel { Location = new Point(4, 86), Size = new Size(884, 294), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            CardPanel mainCard = new CardPanel { Location = new Point(4, 102), Size = new Size(884, 294), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             speedGauge = new SpeedGaugePanel { Location = new Point(16, 14), Size = new Size(852, 206), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, DarkMode = darkMode };
 
             lblSpeedPhase = new Label { Location = new Point(20, 226), Size = new Size(260, 20), Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Tag = "muted" };
@@ -7460,15 +7768,15 @@ namespace NetworkMasterPortable
             mainCard.Controls.AddRange(new Control[] { speedGauge, lblSpeedPhase, prgSpeedTest, btnSpeedStart, lP, lblSpeedPingVal, lJ, lblSpeedJitterVal, lD, lblSpeedDlVal, lU, lblSpeedUlVal });
             pnlSpeedTest.Controls.Add(mainCard);
 
-            lblSpeedHistTitle = new Label { Location = new Point(8, 392), AutoSize = true, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Tag = "title" };
-            btnSpeedClearHist = MakeMiniBtn("Очистити", 784, 388, 100);
+            lblSpeedHistTitle = new Label { Location = new Point(8, 408), AutoSize = true, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Tag = "title" };
+            btnSpeedClearHist = MakeMiniBtn("Очистити", 784, 404, 100);
             btnSpeedClearHist.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnSpeedClearHist.Click += (s, e) => { speedHistory.Clear(); RefreshSpeedHistoryGrid(); SaveSettings(); };
 
             gridSpeedHistory = new DataGridView
             {
-                Location = new Point(4, 418),
-                Size = new Size(884, 150),
+                Location = new Point(4, 434),
+                Size = new Size(884, 134),
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
@@ -7736,6 +8044,7 @@ namespace NetworkMasterPortable
             if (disposing)
             {
                 StopTorAndRestoreProxy();
+                RollbackCreatedVpnProfiles();
                 if (speedCts != null) { try { speedCts.Cancel(); speedCts.Dispose(); } catch { } speedCts = null; }
                 if (appLogoImage != null) { appLogoImage.Dispose(); appLogoImage = null; }
                 if (appIconSmall != null && appIconSmall != appIconBig) { appIconSmall.Dispose(); appIconSmall = null; }

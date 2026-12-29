@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.3';
+export const APP_VERSION = '1.1.4';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.4',
+    date: '2026-12-29',
+    changes: {
+      uk: [
+        'У розділі «Тест швидкості» додано визначення та відображення назви інтернет-провайдера (ISP) поряд із публічною IP-адресою та в історії вимірювань (підтримує приховування при увімкненому маскуванні IP).',
+        'У розділі «VPN» додано автоматичне створення профілю Windows VPN (L2TP/IPsec) без потреби ручного налаштування в Параметрах Windows, а також автоматичне відключення та видалення створеного профілю (відкат до стандартних налаштувань) при відключенні або закритті програми.',
+        'Додано пошук реальних робочих публічних VPN-серверів із каталогу VPNGate (University of Tsukuba) із пінгом, швидкістю, кількістю сесій, вибором сервера та завантаженням конфігурацій OpenVPN (.ovpn).',
+      ],
+      en: [
+        'Added ISP (internet service provider) detection and display in Speed Test alongside the public IP address and inside the measurement history (masked when Hide IP is enabled).',
+        'Added automatic Windows VPN profile creation (L2TP/IPsec) in the VPN section without manual setup in Windows Settings, plus automatic disconnect and profile removal (rollback to defaults) on disconnect or app exit.',
+        'Added live public VPN server discovery from the VPNGate directory (University of Tsukuba) with ping, speed, session count, server selection, and OpenVPN (.ovpn) config download.',
+      ],
+    },
+  },
   {
     version: '1.1.3',
     date: '2026-12-29',

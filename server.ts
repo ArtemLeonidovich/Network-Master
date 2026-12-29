@@ -53,8 +53,36 @@ async function createServer() {
   const app = express();
   const port = Number(process.env.PORT) || 3000;
 
-  // Same-origin observed client exit IP endpoint (used to verify VPN routing & speed test)
-  app.get('/api/my-ip', (req, res) => {
+  interface IspCacheEntry {
+    fetchedAt: number;
+    isp: string;
+    org: string;
+    country: string;
+    city: string;
+  }
+
+  interface VpnGateServer {
+    host: string;
+    ip: string;
+    country: string;
+    countryCode: string;
+    pingMs: number;
+    speedMbps: number;
+    sessions: number;
+    score: number;
+    operator: string;
+    ovpnBase64: string;
+  }
+
+  const ispCache = new Map<string, IspCacheEntry>();
+  const ISP_CACHE_TTL_MS = 10 * 60_000;
+  let vpnGateCache: { fetchedAt: number; totalAvailable: number; servers: VpnGateServer[] } | null =
+    null;
+  const VPNGATE_CACHE_TTL_MS = 5 * 60_000;
+  const SAFE_IPV4_RE = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
+  const SAFE_IPV6_RE = /^[0-9a-fA-F:]{2,45}$/;
+
+  function extractClientIp(req: express.Request): string {
     const fwd = req.headers['x-forwarded-for'];
     const raw =
       typeof fwd === 'string'
@@ -62,12 +90,197 @@ async function createServer() {
         : Array.isArray(fwd) && fwd.length > 0
           ? String(fwd[0]).split(',')[0].trim()
           : req.socket.remoteAddress || '';
-    const cleaned = raw.replace(/^::ffff:/i, '');
+    return raw.replace(/^::ffff:/i, '');
+  }
+
+  function isPrivateIp(ip: string): boolean {
+    return /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.|::1|fc|fd|fe80)/i.test(ip);
+  }
+
+  async function lookupIsp(ip: string): Promise<IspCacheEntry> {
+    const empty: IspCacheEntry = { fetchedAt: Date.now(), isp: '', org: '', country: '', city: '' };
+    if (!ip || isPrivateIp(ip)) return empty;
+    if (!SAFE_IPV4_RE.test(ip) && !SAFE_IPV6_RE.test(ip)) return empty;
+
+    const cached = ispCache.get(ip);
+    if (cached && Date.now() - cached.fetchedAt < ISP_CACHE_TTL_MS) return cached;
+
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 4000);
+      const r = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, {
+        signal: ctrl.signal,
+        headers: { 'User-Agent': `${APP_NAME}/${APP_VERSION}` },
+      });
+      clearTimeout(timer);
+      if (!r.ok) return empty;
+      const data = (await r.json()) as {
+        success?: boolean;
+        country?: string;
+        city?: string;
+        connection?: { isp?: string; org?: string };
+      };
+      if (!data.success) return empty;
+      const entry: IspCacheEntry = {
+        fetchedAt: Date.now(),
+        isp: String(data.connection?.isp || data.connection?.org || '').slice(0, 96),
+        org: String(data.connection?.org || '').slice(0, 96),
+        country: String(data.country || '').slice(0, 64),
+        city: String(data.city || '').slice(0, 64),
+      };
+      if (ispCache.size > 200) ispCache.clear();
+      ispCache.set(ip, entry);
+      return entry;
+    } catch {
+      return empty;
+    }
+  }
+
+  async function loadVpnGateServers(force = false) {
+    if (!force && vpnGateCache && Date.now() - vpnGateCache.fetchedAt < VPNGATE_CACHE_TTL_MS) {
+      return vpnGateCache;
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 16000);
+    const resp = await fetch('https://www.vpngate.net/api/iphone/', {
+      signal: ctrl.signal,
+      headers: { 'User-Agent': `${APP_NAME}/${APP_VERSION}` },
+    });
+    clearTimeout(timer);
+    if (!resp.ok) {
+      throw new Error(`VPNGate HTTP ${resp.status}`);
+    }
+    const text = await resp.text();
+    const lines = text.split(/\r?\n/);
+    const all: VpnGateServer[] = [];
+    for (const line of lines) {
+      if (!line || line.startsWith('*') || line.startsWith('#')) continue;
+      const parts = line.split(',');
+      if (parts.length < 15) continue;
+      const ip = (parts[1] || '').trim();
+      if (!SAFE_IPV4_RE.test(ip) || isPrivateIp(ip)) continue;
+      const cc = (parts[6] || '').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
+      if (!cc) continue;
+      const score = parseInt(parts[2] || '0', 10) || 0;
+      const pingRaw = parseInt(parts[3] || '0', 10);
+      const speedBps = parseInt(parts[4] || '0', 10) || 0;
+      const sessions = parseInt(parts[7] || '0', 10) || 0;
+      all.push({
+        host: String(parts[0] || '').trim().slice(0, 64),
+        ip,
+        country: String(parts[5] || cc).trim().slice(0, 48),
+        countryCode: cc,
+        pingMs: Number.isFinite(pingRaw) && pingRaw > 0 ? pingRaw : 0,
+        speedMbps: Number((speedBps / 1_000_000).toFixed(1)),
+        sessions,
+        score,
+        operator: String(parts[12] || '').trim().slice(0, 64),
+        ovpnBase64: (parts[14] || '').trim(),
+      });
+    }
+
+    // Sort by score descending and pick diverse countries first, capped at 40 entries
+    all.sort((a, b) => b.score - a.score);
+    const selected: VpnGateServer[] = [];
+    const seenCountry = new Map<string, number>();
+    for (const srv of all) {
+      const cnt = seenCountry.get(srv.countryCode) || 0;
+      if (cnt < 6) {
+        selected.push(srv);
+        seenCountry.set(srv.countryCode, cnt + 1);
+      }
+      if (selected.length >= 40) break;
+    }
+    if (selected.length < 25) {
+      const used = new Set(selected.map((s) => s.ip));
+      for (const srv of all) {
+        if (used.has(srv.ip)) continue;
+        selected.push(srv);
+        if (selected.length >= 40) break;
+      }
+    }
+
+    vpnGateCache = {
+      fetchedAt: Date.now(),
+      totalAvailable: all.length,
+      servers: selected,
+    };
+    return vpnGateCache;
+  }
+
+  // Same-origin observed client exit IP + real ISP lookup endpoint
+  app.get('/api/my-ip', async (req, res) => {
+    const cleaned = extractClientIp(req);
+    const isPrivate = isPrivateIp(cleaned);
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    const isPrivate =
-      /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[0-1])\.|::1|fc|fd|fe80)/i.test(cleaned);
-    res.status(200).json({ ip: cleaned || 'unknown', isLocal: isPrivate });
+    const info = await lookupIsp(cleaned);
+    res.status(200).json({
+      ip: cleaned || 'unknown',
+      isLocal: isPrivate,
+      isp: info.isp,
+      org: info.org,
+      country: info.country,
+      city: info.city,
+    });
+  });
+
+  // Real free public VPN servers from VPNGate (University of Tsukuba academic project)
+  app.get('/api/vpn/servers', async (req, res) => {
+    const force = req.query.refresh === '1';
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    try {
+      const data = await loadVpnGateServers(force);
+      res.status(200).json({
+        source: 'VPNGate (University of Tsukuba)',
+        fetchedAt: data.fetchedAt,
+        totalAvailable: data.totalAvailable,
+        servers: data.servers.map((s) => ({
+          host: s.host,
+          ip: s.ip,
+          country: s.country,
+          countryCode: s.countryCode,
+          pingMs: s.pingMs,
+          speedMbps: s.speedMbps,
+          sessions: s.sessions,
+          score: s.score,
+          operator: s.operator,
+          hasOvpn: Boolean(s.ovpnBase64),
+        })),
+      });
+    } catch {
+      res.status(502).json({
+        error: 'Unable to fetch public VPN servers list right now.',
+        servers: [],
+      });
+    }
+  });
+
+  // Download decoded .ovpn configuration strictly from our in-memory VPNGate cache
+  app.get('/api/vpn/servers/:ip/ovpn', async (req, res) => {
+    const ip = String(req.params.ip || '').trim();
+    if (!SAFE_IPV4_RE.test(ip)) {
+      res.status(400).send('Invalid server IP');
+      return;
+    }
+    try {
+      const data = await loadVpnGateServers(false);
+      const srv = data.servers.find((s) => s.ip === ip);
+      if (!srv || !srv.ovpnBase64) {
+        res.status(404).send('Server config not found');
+        return;
+      }
+      const decoded = Buffer.from(srv.ovpnBase64, 'base64').toString('utf8');
+      const safeFile = `vpngate_${srv.countryCode}_${ip.replace(/\./g, '_')}.ovpn`;
+      res.setHeader('Content-Type', 'application/x-openvpn-profile; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${safeFile}"`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).send(decoded);
+    } catch {
+      res.status(502).send('Unable to retrieve OpenVPN profile');
+    }
   });
 
   // Real caller connection & anonymity audit (inspects actual incoming request only — zero outbound SSRF)

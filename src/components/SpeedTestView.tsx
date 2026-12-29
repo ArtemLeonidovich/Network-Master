@@ -18,6 +18,7 @@ interface SpeedHistoryEntry {
   id: string;
   timestamp: string;
   ip: string;
+  isp?: string;
   pingMs: number;
   jitterMs: number;
   downloadMbps: number;
@@ -82,6 +83,9 @@ export function SpeedTestView({
   const [errorMsg, setErrorMsg] = useState('');
 
   const [myIp, setMyIp] = useState('');
+  const [myIsp, setMyIsp] = useState('');
+  const [isLocalIp, setIsLocalIp] = useState(false);
+  const [myLocation, setMyLocation] = useState('');
   const [checkingIp, setCheckingIp] = useState(false);
   const [copiedIp, setCopiedIp] = useState(false);
   const [history, setHistory] = useState<SpeedHistoryEntry[]>(() => loadHistory());
@@ -94,10 +98,23 @@ export function SpeedTestView({
     try {
       const res = await fetch('/api/my-ip', { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = (await res.json()) as { ip?: string };
+      const data = (await res.json()) as {
+        ip?: string;
+        isLocal?: boolean;
+        isp?: string;
+        org?: string;
+        country?: string;
+        city?: string;
+      };
       setMyIp(data.ip || 'unknown');
+      setIsLocalIp(Boolean(data.isLocal));
+      setMyIsp(data.isp || data.org || '');
+      const locParts = [data.city, data.country].filter(Boolean);
+      setMyLocation(locParts.join(', '));
     } catch {
       setMyIp('—');
+      setMyIsp('');
+      setMyLocation('');
     } finally {
       setCheckingIp(false);
     }
@@ -148,13 +165,25 @@ export function SpeedTestView({
     try {
       // Refresh IP silently if missing
       let resolvedIp = myIp;
+      let resolvedIsp = myIsp;
       if (!resolvedIp || resolvedIp === '—') {
         try {
           const r = await fetch('/api/my-ip', { cache: 'no-store', signal: ctrl.signal });
           if (r.ok) {
-            const d = (await r.json()) as { ip?: string };
+            const d = (await r.json()) as {
+              ip?: string;
+              isLocal?: boolean;
+              isp?: string;
+              org?: string;
+              country?: string;
+              city?: string;
+            };
             resolvedIp = d.ip || 'unknown';
+            resolvedIsp = d.isp || d.org || '';
             setMyIp(resolvedIp);
+            setIsLocalIp(Boolean(d.isLocal));
+            setMyIsp(resolvedIsp);
+            setMyLocation([d.city, d.country].filter(Boolean).join(', '));
           }
         } catch {
           // ignore
@@ -298,6 +327,7 @@ export function SpeedTestView({
           second: '2-digit',
         }),
         ip: resolvedIp || '—',
+        isp: resolvedIsp || undefined,
         pingMs: finalPing,
         jitterMs: finalJitter,
         downloadMbps: finalDl,
@@ -406,8 +436,30 @@ export function SpeedTestView({
             <span aria-hidden="true">·</span>
             <span>{isUk ? 'Вимірювання через поточний сервер' : 'Measured against active server'}</span>
           </div>
-          <div className="mt-0.5 text-xl font-bold font-mono tabular-nums text-[#171A21] dark:text-white">
-            {checkingIp ? (isUk ? 'Визначення…' : 'Detecting…') : displayedIp}
+          <div className="mt-0.5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <span className="text-xl font-bold font-mono tabular-nums text-[#171A21] dark:text-white">
+              {checkingIp ? (isUk ? 'Визначення…' : 'Detecting…') : displayedIp}
+            </span>
+            <span className="text-xs text-[#4F6070] dark:text-[#B8C7D4]">
+              <span className="text-[#6B7C8D] dark:text-[#8F98A0]">
+                {isUk ? 'Провайдер: ' : 'ISP: '}
+              </span>
+              <span className="font-semibold text-[#171A21] dark:text-[#E3ECF3]">
+                {hideLocalIdentity
+                  ? '•••'
+                  : checkingIp
+                    ? '…'
+                    : myIsp
+                      ? `${myIsp}${myLocation ? ` (${myLocation})` : ''}`
+                      : isLocalIp
+                        ? isUk
+                          ? 'Локальна мережа'
+                          : 'Local network'
+                        : isUk
+                          ? 'Не визначено'
+                          : 'Unavailable'}
+              </span>
+            </span>
           </div>
         </div>
 
@@ -772,7 +824,12 @@ export function SpeedTestView({
                       {row.timestamp}
                     </td>
                     <td className="px-4 py-2.5 font-mono tabular-nums text-[#171A21] dark:text-white">
-                      {hideLocalIdentity ? maskIp(row.ip) : row.ip}
+                      <div>{hideLocalIdentity ? maskIp(row.ip) : row.ip}</div>
+                      {row.isp && (
+                        <div className="text-[10px] font-sans text-[#6B7C8D] dark:text-[#8F98A0] truncate max-w-[180px]">
+                          {hideLocalIdentity ? '•••' : row.isp}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#171A21] dark:text-white">
                       {row.pingMs.toFixed(1)}

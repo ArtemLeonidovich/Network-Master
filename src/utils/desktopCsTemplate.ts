@@ -1327,6 +1327,13 @@ __HOSTS_INIT__
         private string vpnLocationId = "nl-ams";
         private string vpnProtocol = "tor";
         private string lastExternalIp = "";
+        private string lastExternalIsp = "";
+        private string lastExternalLoc = "";
+        private List<string[]> vpnGateServers = new List<string[]>();
+        private string selectedVpnGateIp = "";
+        private string selectedVpnGateCountry = "";
+        private List<string> createdVpnProfiles = new List<string>();
+        private bool autoRollbackVpn = true;
         private Process torProcess = null;
         private bool torConnected = false;
         private bool torConnecting = false;
@@ -1340,11 +1347,11 @@ __HOSTS_INIT__
         private string savedProxyOverride = null;
         private CancellationTokenSource torCts = null;
         private Button btnTopoHideId, btnTopoVpn;
-        private Label lblVpnIpTitle, lblVpnIpValue, lblVpnState, lblVpnLocTitle, lblVpnCfgTitle, lblVpnHint, lblVpnUri;
-        private Button btnVpnCheckIp, btnVpnCopyIp, btnVpnHideIp, btnVpnRefreshProfiles, btnVpnConnect, btnVpnDisconnect, btnVpnNewIp, btnVpnTest, btnVpnOpenWin, btnVpnCopyCmd, btnVpnSaveCmd;
-        private ComboBox cmbVpnLocation, cmbVpnProfiles, cmbVpnProto;
+        private Label lblVpnIpTitle, lblVpnIpValue, lblVpnState, lblVpnLocTitle, lblVpnCfgTitle, lblVpnHint, lblVpnUri, lblVpnServers;
+        private Button btnVpnCheckIp, btnVpnCopyIp, btnVpnHideIp, btnVpnRefreshProfiles, btnVpnFindServers, btnVpnConnect, btnVpnDisconnect, btnVpnNewIp, btnVpnTest, btnVpnOpenWin, btnVpnCopyCmd, btnVpnSaveCmd;
+        private ComboBox cmbVpnLocation, cmbVpnProfiles, cmbVpnProto, cmbVpnServers;
         private TextBox txtVpnProfile, txtVpnUri, txtVpnScript;
-        private CheckBox chkVpnDnsGuard, chkVpnKillSwitch, chkVpnRouteFlag;
+        private CheckBox chkVpnDnsGuard, chkVpnKillSwitch, chkVpnRouteFlag, chkAutoRollbackVpn;
         private ProgressBar prgVpnTor;
         private string[][] vpnLocations = new string[][] {
             new string[] { "auto", "AUTO", "Автоматично — найшвидший", "Automatic — fastest exit", "Tor-Auto", "<YOUR_VPN_SERVER>:51820" },
@@ -1364,7 +1371,7 @@ __HOSTS_INIT__
 
         // Speed Test controls
         private SpeedGaugePanel speedGauge;
-        private Label lblSpeedIpTitle, lblSpeedIpValue, lblSpeedPhase, lblSpeedPingVal, lblSpeedJitterVal, lblSpeedDlVal, lblSpeedUlVal, lblSpeedHistTitle;
+        private Label lblSpeedIpTitle, lblSpeedIpValue, lblSpeedIspValue, lblSpeedPhase, lblSpeedPingVal, lblSpeedJitterVal, lblSpeedDlVal, lblSpeedUlVal, lblSpeedHistTitle;
         private Button btnSpeedStart, btnSpeedCheckIp, btnSpeedCopyIp, btnSpeedHideIp, btnSpeedClearHist;
         private ProgressBar prgSpeedTest;
         private DataGridView gridSpeedHistory;
@@ -4555,6 +4562,7 @@ __HOSTS_INIT__
                     else if (k == "vpnProfileName") vpnProfileName = B64Dec(v);
                     else if (k == "vpnLocationId") { if (!string.IsNullOrEmpty(v)) vpnLocationId = v; }
                     else if (k == "vpnProtocol") { if (v == "tor" || v == "vless" || v == "hysteria2" || v == "tuic" || v == "os" || v == "wireguard" || v == "openvpn") vpnProtocol = v; }
+                    else if (k == "autoRollbackVpn") autoRollbackVpn = v != "0";
                     else if (k == "spdHist")
                     {
                         string[] sh = v.Split('|');
@@ -4648,6 +4656,7 @@ __HOSTS_INIT__
                 if (chkAutoCheck != null) chkAutoCheck.Checked = savedAutoCheck;
                 if (txtVpnProfile != null) txtVpnProfile.Text = vpnProfileName;
                 if (chkVpnRouteFlag != null) chkVpnRouteFlag.Checked = vpnRouteEnabled;
+                if (chkAutoRollbackVpn != null) chkAutoRollbackVpn.Checked = autoRollbackVpn;
                 if (cmbVpnLocation != null)
                 {
                     for (int li = 0; li < vpnLocations.Length; li++)
@@ -4745,6 +4754,7 @@ __HOSTS_INIT__
                 lines.Add("vpnProfileName=" + B64Enc(vpnProfileName ?? ""));
                 lines.Add("vpnLocationId=" + (vpnLocationId ?? "nl-ams"));
                 lines.Add("vpnProtocol=" + (vpnProtocol ?? "tor"));
+                lines.Add("autoRollbackVpn=" + (autoRollbackVpn ? "1" : "0"));
                 int maxSh = Math.Min(15, speedHistory.Count);
                 for (int si = 0; si < maxSh; si++)
                 {
@@ -6037,10 +6047,12 @@ __HOSTS_INIT__
             chkVpnDnsGuard.CheckedChanged += (s, e) => RefreshVpnScript();
             chkVpnKillSwitch = new CheckBox { Text = "Kill Switch (блок поза тунелем)", Location = new Point(430, 105), AutoSize = true, Checked = false, Font = new Font("Segoe UI", 8.4f) };
             chkVpnKillSwitch.CheckedChanged += (s, e) => RefreshVpnScript();
-            chkVpnRouteFlag = new CheckBox { Text = "Позначити VPN активним на схемі", Location = new Point(20, 132), AutoSize = true, Checked = vpnRouteEnabled, Font = new Font("Segoe UI", 8.4f) };
+            chkVpnRouteFlag = new CheckBox { Text = "Позначити VPN активним", Location = new Point(20, 132), AutoSize = true, Checked = vpnRouteEnabled, Font = new Font("Segoe UI", 8.2f) };
             chkVpnRouteFlag.CheckedChanged += (s, e) => { vpnRouteEnabled = chkVpnRouteFlag.Checked; UpdatePrivacyAndVpnButtons(); RefreshTopology(); SaveSettings(); };
+            chkAutoRollbackVpn = new CheckBox { Text = "Видалити створений VPN при закритті", Location = new Point(228, 132), AutoSize = true, Checked = true, Font = new Font("Segoe UI", 8.2f) };
+            chkAutoRollbackVpn.CheckedChanged += (s, e) => { autoRollbackVpn = chkAutoRollbackVpn.Checked; };
 
-            prgVpnTor = new ProgressBar { Location = new Point(430, 135), Size = new Size(434, 14), Style = ProgressBarStyle.Continuous, Minimum = 0, Maximum = 100, Value = 0, Visible = false, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            prgVpnTor = new ProgressBar { Location = new Point(526, 135), Size = new Size(338, 14), Style = ProgressBarStyle.Continuous, Minimum = 0, Maximum = 100, Value = 0, Visible = false, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
 
             lblVpnUri = new Label { Text = "URI (vless://, hysteria2://, hy2://, tuic://):", Location = new Point(20, 160), Size = new Size(844, 16), Font = new Font("Segoe UI", 8.0f), Tag = "muted", Visible = false };
             txtVpnUri = MakeInput("", 20, 178, 844);
@@ -6048,6 +6060,26 @@ __HOSTS_INIT__
             txtVpnUri.Font = new Font("Consolas", 8.6f);
             txtVpnUri.Visible = false;
             txtVpnUri.TextChanged += (s, e) => RefreshVpnScript();
+
+            lblVpnServers = new Label { Text = "Безкоштовні VPN-сервери (VPNGate L2TP/IPsec · PSK/логін/пароль: vpn):", Location = new Point(20, 160), Size = new Size(700, 16), Font = new Font("Segoe UI", 8.0f), Tag = "muted", Visible = false };
+            cmbVpnServers = new ComboBox { Location = new Point(20, 178), Size = new Size(676, 26), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Consolas", 8.2f), Visible = false, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            cmbVpnServers.SelectedIndexChanged += (s, e) =>
+            {
+                int idx = cmbVpnServers.SelectedIndex;
+                if (idx >= 0 && idx < vpnGateServers.Count)
+                {
+                    string[] srv = vpnGateServers[idx];
+                    selectedVpnGateIp = srv[1];
+                    selectedVpnGateCountry = srv[2];
+                    if (txtVpnProfile != null) txtVpnProfile.Text = "ANM-" + srv[3] + "-" + srv[1].Replace(".", "-");
+                    RefreshVpnScript();
+                }
+            };
+            btnVpnFindServers = MakeMiniBtn("Знайти сервери", 704, 177, 160);
+            btnVpnFindServers.Height = 27;
+            btnVpnFindServers.Visible = false;
+            btnVpnFindServers.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnVpnFindServers.Click += async (s, e) => await LoadVpnGateServersAsync(true);
 
             btnVpnConnect = new Button { Location = new Point(20, 214), Size = new Size(178, 36), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.4f, FontStyle.Bold), Cursor = Cursors.Hand };
             btnVpnConnect.FlatAppearance.BorderSize = 0;
@@ -6069,7 +6101,7 @@ __HOSTS_INIT__
             btnVpnOpenWin.FlatAppearance.BorderSize = 1;
             btnVpnOpenWin.Click += (s, e) => { try { Process.Start("ms-settings:network-vpn"); } catch { } };
 
-            cfgCard.Controls.AddRange(new Control[] { lblVpnLocTitle, cmbVpnLocation, lblProf, txtVpnProfile, lblProto, cmbVpnProto, lblSysProf, cmbVpnProfiles, btnVpnRefreshProfiles, chkVpnDnsGuard, chkVpnKillSwitch, chkVpnRouteFlag, prgVpnTor, lblVpnUri, txtVpnUri, btnVpnConnect, btnVpnDisconnect, btnVpnNewIp, btnVpnTest, btnVpnOpenWin });
+            cfgCard.Controls.AddRange(new Control[] { lblVpnLocTitle, cmbVpnLocation, lblProf, txtVpnProfile, lblProto, cmbVpnProto, lblSysProf, cmbVpnProfiles, btnVpnRefreshProfiles, chkVpnDnsGuard, chkVpnKillSwitch, chkVpnRouteFlag, chkAutoRollbackVpn, prgVpnTor, lblVpnUri, txtVpnUri, lblVpnServers, cmbVpnServers, btnVpnFindServers, btnVpnConnect, btnVpnDisconnect, btnVpnNewIp, btnVpnTest, btnVpnOpenWin });
             pnlVpn.Controls.Add(cfgCard);
 
             CardPanel scrCard = new CardPanel { Location = new Point(4, 394), Size = new Size(884, 224), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
@@ -6207,21 +6239,25 @@ __HOSTS_INIT__
             else if (targetOS == "windows")
             {
                 string psEsc = prof.Replace("'", "''");
-                sb.AppendLine("# Requires an EXISTING Windows VPN profile (" + loc[3] + ")");
+                string srvIp = !string.IsNullOrEmpty(selectedVpnGateIp) ? selectedVpnGateIp : "<VPNGATE_SERVER_IP>";
+                string srvCountry = !string.IsNullOrEmpty(selectedVpnGateCountry) ? selectedVpnGateCountry : loc[3];
+                sb.AppendLine("# Auto-create & connect Windows L2TP/IPsec VPN (" + srvCountry + ")");
+                sb.AppendLine("# Public VPNGate credentials: PSK='vpn', user='vpn', pass='vpn'");
+                sb.AppendLine("$server = '" + srvIp + "'");
                 sb.AppendLine("$vpn = Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue");
                 sb.AppendLine("if (-not $vpn) {");
-                sb.AppendLine("  Write-Warning \"VPN profile '" + psEsc + "' not found. Create it in Windows Settings or use Tor mode.\"");
+                sb.AppendLine("  Add-VpnConnection -Name '" + psEsc + "' -ServerAddress $server -TunnelType L2tp -L2tpPsk 'vpn' -AuthenticationMethod Pap,Chap,MSChapv2 -EncryptionLevel Optional -SplitTunneling:$false -RememberCredential:$false -Force");
                 sb.AppendLine("} else {");
                 sb.AppendLine("  Set-VpnConnection -Name '" + psEsc + "' -SplitTunneling $false -RememberCredential $false -Force");
-                sb.AppendLine("  rasdial \"" + prof + "\"");
-                if (dnsG) sb.AppendLine("  Set-DnsClientServerAddress -InterfaceAlias \"" + prof + "\" -ServerAddresses ('1.1.1.1','1.0.0.1') -ErrorAction SilentlyContinue");
-                if (ks) sb.AppendLine("  Get-NetConnectionProfile | Where-Object InterfaceAlias -ne \"" + prof + "\"");
                 sb.AppendLine("}");
+                sb.AppendLine("rasdial \"" + prof + "\" vpn vpn");
+                if (dnsG) sb.AppendLine("Set-DnsClientServerAddress -InterfaceAlias \"" + prof + "\" -ServerAddresses ('1.1.1.1','1.0.0.1') -ErrorAction SilentlyContinue");
+                if (ks) sb.AppendLine("Get-NetConnectionProfile | Where-Object InterfaceAlias -ne \"" + prof + "\"");
                 sb.AppendLine();
-                sb.AppendLine("# Disconnect & restore default route:");
+                sb.AppendLine("# Disconnect & rollback (remove auto-created VPN profile):");
+                sb.AppendLine("rasdial \"" + prof + "\" /disconnect");
                 sb.AppendLine("if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) {");
-                sb.AppendLine("  rasdial \"" + prof + "\" /disconnect");
-                sb.AppendLine("  Set-VpnConnection -Name '" + psEsc + "' -SplitTunneling $true -Force");
+                sb.AppendLine("  Remove-VpnConnection -Name '" + psEsc + "' -Force");
                 sb.AppendLine("}");
             }
             else if (targetOS == "linux")
@@ -7237,6 +7273,118 @@ __HOSTS_INIT__
             }
         }
 
+        private async Task<List<string[]>> FetchVpnGateServersCoreAsync()
+        {
+            List<string[]> list = new List<string[]>();
+            await Task.Run(() =>
+            {
+                try
+                {
+                    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
+                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://www.vpngate.net/api/iphone/");
+                    req.Timeout = 16000;
+                    req.ReadWriteTimeout = 16000;
+                    req.UserAgent = "AdvancedNetworkMaster/" + AppVersion;
+                    using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                    using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    {
+                        string text = sr.ReadToEnd() ?? "";
+                        string[] lines = text.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                        foreach (string line in lines)
+                        {
+                            if (line.StartsWith("*") || line.StartsWith("#")) continue;
+                            string[] p = line.Split(',');
+                            if (p.Length < 15) continue;
+                            string ip = p[1].Trim();
+                            if (!Regex.IsMatch(ip, "^(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)$")) continue;
+                            string cc = Regex.Replace(p[6].Trim().ToUpperInvariant(), "[^A-Z]", "");
+                            if (cc.Length != 2) continue;
+                            int score = ParseIntSafe(p[2].Trim(), 0, 0, int.MaxValue);
+                            int ping = ParseIntSafe(p[3].Trim(), 0, 0, 9999);
+                            long bps = 0;
+                            long.TryParse(p[4].Trim(), out bps);
+                            string mbps = (bps / 1000000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+                            list.Add(new string[] { p[0].Trim(), ip, p[5].Trim(), cc, ping.ToString(), mbps, p[7].Trim(), score.ToString() });
+                        }
+                    }
+                }
+                catch { }
+            });
+            list.Sort((a, b) => ParseIntSafe(b[7], 0, 0, int.MaxValue).CompareTo(ParseIntSafe(a[7], 0, 0, int.MaxValue)));
+            if (list.Count > 35) list = list.GetRange(0, 35);
+            return list;
+        }
+
+        private async Task LoadVpnGateServersAsync(bool showFeedback)
+        {
+            if (btnVpnFindServers != null) btnVpnFindServers.Enabled = false;
+            if (lblVpnState != null) lblVpnState.Text = isEn ? "Fetching live VPNGate servers..." : "Пошук живих VPN-серверів (VPNGate)...";
+            List<string[]> found = await FetchVpnGateServersCoreAsync();
+            if (this.IsDisposed || !this.IsHandleCreated) return;
+            if (btnVpnFindServers != null) btnVpnFindServers.Enabled = true;
+            vpnGateServers = found;
+            if (cmbVpnServers != null)
+            {
+                cmbVpnServers.Items.Clear();
+                foreach (string[] srv in found)
+                {
+                    cmbVpnServers.Items.Add(srv[3] + " · " + srv[2] + "  |  " + srv[1] + "  |  " + srv[4] + " ms  |  " + srv[5] + " Mbps");
+                }
+                if (found.Count > 0)
+                {
+                    cmbVpnServers.SelectedIndex = 0;
+                    selectedVpnGateIp = found[0][1];
+                    selectedVpnGateCountry = found[0][2];
+                }
+            }
+            if (lblVpnState != null)
+                lblVpnState.Text = found.Count > 0
+                    ? (isEn ? "Loaded " + found.Count + " live VPNGate servers (L2TP/IPsec)." : "Знайдено " + found.Count + " живих серверів VPNGate (L2TP/IPsec).")
+                    : (isEn ? "Unable to reach VPNGate right now. Try Tor mode." : "Не вдалося отримати список VPNGate. Спробуйте режим Tor.");
+            if (showFeedback && found.Count == 0)
+                MessageBox.Show(lblVpnState.Text, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        private string[] PickBestVpnGateServer(string targetCc)
+        {
+            if (vpnGateServers == null || vpnGateServers.Count == 0) return null;
+            if (!string.IsNullOrEmpty(selectedVpnGateIp))
+            {
+                foreach (string[] s in vpnGateServers) if (s[1] == selectedVpnGateIp) return s;
+            }
+            if (!string.IsNullOrEmpty(targetCc) && targetCc.Length == 2)
+            {
+                foreach (string[] s in vpnGateServers)
+                    if (string.Equals(s[3], targetCc, StringComparison.OrdinalIgnoreCase)) return s;
+            }
+            return vpnGateServers[0];
+        }
+
+        private void RollbackCreatedVpnProfiles()
+        {
+            if (!autoRollbackVpn) return;
+            if (createdVpnProfiles == null || createdVpnProfiles.Count == 0) return;
+            string[] toRemove = createdVpnProfiles.ToArray();
+            createdVpnProfiles.Clear();
+            foreach (string name in toRemove)
+            {
+                string safe = SanitizeVpnName(name);
+                if (string.IsNullOrEmpty(safe)) continue;
+                try
+                {
+                    string psEsc = safe.Replace("'", "''");
+                    string psCmd = "if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) { rasdial \"" + safe + "\" /disconnect; Remove-VpnConnection -Name '" + psEsc + "' -Force -ErrorAction SilentlyContinue }";
+                    ProcessStartInfo psi = new ProcessStartInfo("powershell", "-NoProfile -Command \"" + psCmd.Replace("\"", "\\\"") + "\"")
+                    {
+                        CreateNoWindow = true,
+                        UseShellExecute = false
+                    };
+                    using (Process p = Process.Start(psi)) { p.WaitForExit(8000); }
+                }
+                catch { }
+            }
+        }
+
         private async Task ConnectFullTunnelVpnAsync()
         {
             string prof = SanitizeVpnName(vpnProfileName);
@@ -7244,7 +7392,12 @@ __HOSTS_INIT__
             lblVpnState.Text = (isEn ? "Checking Windows VPN profile: " : "Перевірка VPN-профілю Windows: ") + prof + "...";
             string resultMsg = "";
             bool exists = false;
+            bool createdNow = false;
             bool ok = false;
+            string usedServerInfo = "";
+            string[] loc = GetSelectedVpnLocation();
+
+            bool profileFoundFirst = false;
             await Task.Run(() =>
             {
                 try
@@ -7261,12 +7414,89 @@ __HOSTS_INIT__
                     {
                         string outTxt = cp.StandardOutput.ReadToEnd();
                         cp.WaitForExit(8000);
-                        exists = outTxt.IndexOf("EXISTS", StringComparison.OrdinalIgnoreCase) >= 0;
+                        profileFoundFirst = outTxt.IndexOf("EXISTS", StringComparison.OrdinalIgnoreCase) >= 0;
                     }
-                    if (!exists) return;
+                }
+                catch { }
+            });
 
-                    string psCmd = "Set-VpnConnection -Name '" + psEsc + "' -SplitTunneling $false -RememberCredential $false -Force -ErrorAction SilentlyContinue; rasdial \"" + prof + "\"";
-                    ProcessStartInfo psi = new ProcessStartInfo("powershell", "-NoProfile -Command \"" + psCmd.Replace("\"", "\\\"") + "\"")
+            exists = profileFoundFirst;
+            string serverIp = "";
+            if (!exists)
+            {
+                if (vpnGateServers.Count == 0)
+                {
+                    if (lblVpnState != null) lblVpnState.Text = isEn ? "Finding live public VPN servers (VPNGate)..." : "Пошук живого безкоштовного VPN-сервера (VPNGate)...";
+                    List<string[]> fetched = await FetchVpnGateServersCoreAsync();
+                    if (!IsDisposed && IsHandleCreated)
+                    {
+                        vpnGateServers = fetched;
+                        if (cmbVpnServers != null && fetched.Count > 0)
+                        {
+                            cmbVpnServers.Items.Clear();
+                            foreach (string[] srv in fetched)
+                                cmbVpnServers.Items.Add(srv[3] + " · " + srv[2] + "  |  " + srv[1] + "  |  " + srv[4] + " ms  |  " + srv[5] + " Mbps");
+                            cmbVpnServers.SelectedIndex = 0;
+                        }
+                    }
+                }
+                string[] picked = PickBestVpnGateServer(loc[1]);
+                if (picked != null)
+                {
+                    serverIp = picked[1];
+                    usedServerInfo = picked[2] + " (" + picked[1] + ")";
+                }
+            }
+
+            if (!exists && string.IsNullOrEmpty(serverIp))
+            {
+                btnVpnConnect.Enabled = true;
+                lblVpnState.Text = isEn
+                    ? "No Windows VPN profile found and VPNGate is unreachable. Switch to Tor (free)."
+                    : "Профіль не знайдено й сервери VPNGate недоступні. Оберіть режим Tor (безкоштовно).";
+                MessageBox.Show(lblVpnState.Text, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (!exists)
+            {
+                if (lblVpnState != null) lblVpnState.Text = (isEn ? "Creating Windows VPN & connecting to " : "Створення VPN у Windows і підключення до ") + usedServerInfo + "...";
+            }
+
+            await Task.Run(() =>
+            {
+                try
+                {
+                    string psEsc = prof.Replace("'", "''");
+                    if (!exists)
+                    {
+                        string addCmd = "Add-VpnConnection -Name '" + psEsc + "' -ServerAddress '" + serverIp + "' -TunnelType L2tp -L2tpPsk 'vpn' -AuthenticationMethod Pap,Chap,MSChapv2 -EncryptionLevel Optional -SplitTunneling:$false -RememberCredential:$false -Force";
+                        ProcessStartInfo aPsi = new ProcessStartInfo("powershell", "-NoProfile -Command \"" + addCmd.Replace("\"", "\\\"") + "\"")
+                        {
+                            CreateNoWindow = true,
+                            UseShellExecute = false,
+                            RedirectStandardOutput = true,
+                            RedirectStandardError = true
+                        };
+                        using (Process ap = Process.Start(aPsi))
+                        {
+                            string aOut = ap.StandardOutput.ReadToEnd();
+                            string aErr = ap.StandardError.ReadToEnd();
+                            ap.WaitForExit(15000);
+                            if (ap.ExitCode != 0)
+                            {
+                                resultMsg = (aOut + " " + aErr).Trim();
+                                return;
+                            }
+                            createdNow = true;
+                            exists = true;
+                        }
+                    }
+
+                    string dialCmd = createdNow
+                        ? "rasdial \"" + prof + "\" vpn vpn"
+                        : "Set-VpnConnection -Name '" + psEsc + "' -SplitTunneling $false -RememberCredential $false -Force -ErrorAction SilentlyContinue; rasdial \"" + prof + "\"";
+                    ProcessStartInfo psi = new ProcessStartInfo("powershell", "-NoProfile -Command \"" + dialCmd.Replace("\"", "\\\"") + "\"")
                     {
                         CreateNoWindow = true,
                         UseShellExecute = false,
@@ -7277,31 +7507,43 @@ __HOSTS_INIT__
                     {
                         string stdout = p.StandardOutput.ReadToEnd();
                         string stderr = p.StandardError.ReadToEnd();
-                        p.WaitForExit(15000);
+                        p.WaitForExit(20000);
                         ok = p.ExitCode == 0;
                         resultMsg = (stdout + " " + stderr).Trim();
                     }
                 }
                 catch (Exception ex) { resultMsg = ex.Message; }
             });
+
+            if (createdNow && !createdVpnProfiles.Contains(prof)) createdVpnProfiles.Add(prof);
             if (this.IsDisposed || !this.IsHandleCreated) return;
             btnVpnConnect.Enabled = true;
-            if (!exists)
-            {
-                lblVpnState.Text = isEn
-                    ? "Profile '" + prof + "' not found in Windows. Switch protocol to Tor (free) or create it in Windows VPN Settings."
-                    : "Профіль «" + prof + "» не створено у Windows. Оберіть режим Tor (безкоштовно) або створіть VPN у Параметрах Windows.";
-                MessageBox.Show(lblVpnState.Text, AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
+
             vpnRouteEnabled = ok;
             if (chkVpnRouteFlag != null) chkVpnRouteFlag.Checked = ok;
             UpdatePrivacyAndVpnButtons();
             RefreshTopology();
-            lblVpnState.Text = ok
-                ? (isEn ? "Full-tunnel VPN connected: " : "Повний тунель VPN підключено: ") + prof
-                : (isEn ? "VPN connection failed: " : "Не вдалося підключити VPN: ") + resultMsg;
-            if (ok) await CheckExternalIpAsync();
+            if (ok)
+            {
+                lblVpnState.Text = (isEn ? "Windows VPN connected: " : "Системний VPN підключено: ") + prof + (string.IsNullOrEmpty(usedServerInfo) ? "" : " · " + usedServerInfo);
+                await CheckExternalIpAsync();
+            }
+            else
+            {
+                lblVpnState.Text = (isEn ? "VPN connection failed: " : "Не вдалося підключити VPN: ") + (string.IsNullOrEmpty(resultMsg) ? "L2TP/IPsec error" : resultMsg);
+                if (createdNow)
+                {
+                    MessageBox.Show(
+                        (isEn
+                            ? "Profile '" + prof + "' was created automatically for " + usedServerInfo + ", but L2TP connection failed (common behind NAT/ISP blocks):\r\n\r\n"
+                            : "Профіль «" + prof + "» створено автоматично для " + usedServerInfo + ", але L2TP-з'єднання не вдалося (часто через NAT або блокування провайдера):\r\n\r\n") +
+                        resultMsg +
+                        (isEn
+                            ? "\r\n\r\nTip: pick another server from the VPNGate dropdown or switch to Tor (free). The temporary profile will be removed on disconnect/close."
+                            : "\r\n\r\nПорада: оберіть інший сервер VPNGate або перейдіть у режим Tor (безкоштовно). Тимчасовий профіль буде видалено при відключенні/закритті."),
+                        AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            }
         }
 
         private async Task DisconnectVpnAsync()
@@ -7312,14 +7554,18 @@ __HOSTS_INIT__
             {
                 try
                 {
+                    bool removeIt = autoRollbackVpn && createdVpnProfiles.Contains(prof);
                     string psEsc = prof.Replace("'", "''");
-                    string psCmd = "if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) { rasdial \"" + prof + "\" /disconnect; Set-VpnConnection -Name '" + psEsc + "' -SplitTunneling $true -Force -ErrorAction SilentlyContinue }";
+                    string psCmd = removeIt
+                        ? "if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) { rasdial \"" + prof + "\" /disconnect; Remove-VpnConnection -Name '" + psEsc + "' -Force -ErrorAction SilentlyContinue }"
+                        : "if (Get-VpnConnection -Name '" + psEsc + "' -ErrorAction SilentlyContinue) { rasdial \"" + prof + "\" /disconnect; Set-VpnConnection -Name '" + psEsc + "' -SplitTunneling $true -Force -ErrorAction SilentlyContinue }";
                     ProcessStartInfo psi = new ProcessStartInfo("powershell", "-NoProfile -Command \"" + psCmd.Replace("\"", "\\\"") + "\"")
                     {
                         CreateNoWindow = true,
                         UseShellExecute = false
                     };
                     using (Process p = Process.Start(psi)) { p.WaitForExit(10000); }
+                    if (removeIt) createdVpnProfiles.Remove(prof);
                 }
                 catch { }
             });
@@ -7329,37 +7575,74 @@ __HOSTS_INIT__
             if (chkVpnRouteFlag != null) chkVpnRouteFlag.Checked = false;
             UpdatePrivacyAndVpnButtons();
             RefreshTopology();
-            lblVpnState.Text = isEn ? "Disconnected — direct routing restored" : "Відключено — відновлено звичайний маршрут";
+            lblVpnState.Text = isEn ? "Disconnected — defaults restored" : "Відключено — стандартні налаштування відновлено";
             await CheckExternalIpAsync();
+        }
+
+        private string JsonGetString(string json, string key)
+        {
+            if (string.IsNullOrEmpty(json) || string.IsNullOrEmpty(key)) return "";
+            Match m = Regex.Match(json, "\"" + Regex.Escape(key) + "\"\\s*:\\s*\"([^\"]*)\"");
+            return m.Success ? m.Groups[1].Value : "";
         }
 
         private async Task CheckExternalIpAsync()
         {
             if (lblVpnIpValue != null) lblVpnIpValue.Text = isEn ? "Checking..." : "Перевірка...";
             if (lblSpeedIpValue != null) lblSpeedIpValue.Text = isEn ? "Checking..." : "Перевірка...";
+            if (lblSpeedIspValue != null) lblSpeedIspValue.Text = isEn ? "ISP: checking..." : "Провайдер: визначення...";
             bool useProxy = torConnected || singBoxConnected;
             int pPort = activeProxyPort;
-            string resolved = "";
+            string resolvedIp = "";
+            string resolvedIsp = "";
+            string resolvedLoc = "";
             await Task.Run(() =>
             {
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
                 try
                 {
-                    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls;
-                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://api.ipify.org");
+                    HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://ipwho.is/");
                     if (useProxy) req.Proxy = new WebProxy("127.0.0.1", pPort);
-                    req.Timeout = useProxy ? 12000 : 5000;
-                    req.ReadWriteTimeout = useProxy ? 12000 : 5000;
+                    req.Timeout = useProxy ? 12000 : 6000;
+                    req.ReadWriteTimeout = useProxy ? 12000 : 6000;
                     req.UserAgent = "AdvancedNetworkMaster/" + AppVersion;
                     using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
                     using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
                     {
-                        resolved = (sr.ReadToEnd() ?? "").Trim();
+                        string body = sr.ReadToEnd() ?? "";
+                        resolvedIp = JsonGetString(body, "ip");
+                        resolvedIsp = JsonGetString(body, "isp");
+                        if (string.IsNullOrEmpty(resolvedIsp)) resolvedIsp = JsonGetString(body, "org");
+                        string city = JsonGetString(body, "city");
+                        string country = JsonGetString(body, "country");
+                        if (!string.IsNullOrEmpty(city) && !string.IsNullOrEmpty(country)) resolvedLoc = city + ", " + country;
+                        else resolvedLoc = string.IsNullOrEmpty(country) ? city : country;
                     }
                 }
-                catch { resolved = ""; }
+                catch { }
+
+                if (string.IsNullOrEmpty(resolvedIp))
+                {
+                    try
+                    {
+                        HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://api.ipify.org");
+                        if (useProxy) req.Proxy = new WebProxy("127.0.0.1", pPort);
+                        req.Timeout = useProxy ? 12000 : 5000;
+                        req.ReadWriteTimeout = useProxy ? 12000 : 5000;
+                        req.UserAgent = "AdvancedNetworkMaster/" + AppVersion;
+                        using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                        using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                        {
+                            resolvedIp = (sr.ReadToEnd() ?? "").Trim();
+                        }
+                    }
+                    catch { resolvedIp = ""; }
+                }
             });
             if (this.IsDisposed || !this.IsHandleCreated) return;
-            lastExternalIp = string.IsNullOrEmpty(resolved) ? "—" : resolved;
+            lastExternalIp = string.IsNullOrEmpty(resolvedIp) ? "—" : resolvedIp;
+            lastExternalIsp = resolvedIsp ?? "";
+            lastExternalLoc = resolvedLoc ?? "";
             UpdateDisplayedIpLabels();
         }
 
@@ -7370,6 +7653,14 @@ __HOSTS_INIT__
                 : (string.IsNullOrEmpty(lastExternalIp) ? "—" : lastExternalIp);
             if (lblVpnIpValue != null) lblVpnIpValue.Text = shown;
             if (lblSpeedIpValue != null) lblSpeedIpValue.Text = shown;
+            if (lblSpeedIspValue != null)
+            {
+                string ispLabel = isEn ? "ISP: " : "Провайдер: ";
+                if (hideLocalIdentity) lblSpeedIspValue.Text = ispLabel + "•••";
+                else if (!string.IsNullOrEmpty(lastExternalIsp))
+                    lblSpeedIspValue.Text = ispLabel + lastExternalIsp + (string.IsNullOrEmpty(lastExternalLoc) ? "" : " (" + lastExternalLoc + ")");
+                else lblSpeedIspValue.Text = ispLabel + (isEn ? "—" : "не визначено");
+            }
             RefreshSpeedHistoryGrid();
         }
 
@@ -7408,8 +7699,24 @@ __HOSTS_INIT__
             {
                 btnVpnTest.Text = isEn ? "Security Test" : "Тест безпеки";
             }
+            bool showPubServers = vpnProtocol == "os" || vpnProtocol == "openvpn";
             if (lblVpnUri != null) lblVpnUri.Visible = isSb;
             if (txtVpnUri != null) txtVpnUri.Visible = isSb;
+            if (lblVpnServers != null)
+            {
+                lblVpnServers.Visible = showPubServers;
+                lblVpnServers.Text = isEn
+                    ? "Free live VPNGate servers (auto-creates Windows L2TP/IPsec · PSK/user/pass: vpn):"
+                    : "Живі безкоштовні сервери VPNGate (автостворення L2TP/IPsec у Windows · PSK/логін/пароль: vpn):";
+            }
+            if (cmbVpnServers != null) cmbVpnServers.Visible = showPubServers;
+            if (btnVpnFindServers != null)
+            {
+                btnVpnFindServers.Visible = showPubServers;
+                btnVpnFindServers.Text = isEn ? "Find servers" : "Знайти сервери";
+            }
+            if (chkAutoRollbackVpn != null)
+                chkAutoRollbackVpn.Text = isEn ? "Remove created VPN on exit" : "Видалити створений VPN при закритті";
             if (lblVpnHint != null)
             {
                 lblVpnHint.Text = vpnProtocol == "tor"
@@ -7451,22 +7758,23 @@ __HOSTS_INIT__
             pnlSpeedTest = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Visible = false };
             contentHost.Controls.Add(pnlSpeedTest);
 
-            CardPanel ipCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 72), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            lblSpeedIpTitle = new Label { Location = new Point(20, 12), Size = new Size(340, 18), Font = new Font("Segoe UI", 8.2f), Tag = "muted" };
-            lblSpeedIpValue = new Label { Text = "—", Location = new Point(20, 31), Size = new Size(360, 28), Font = new Font("Consolas", 15f, FontStyle.Bold), Tag = "title" };
-            btnSpeedCheckIp = new Button { Location = new Point(492, 20), Size = new Size(110, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            CardPanel ipCard = new CardPanel { Location = new Point(4, 4), Size = new Size(884, 88), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblSpeedIpTitle = new Label { Location = new Point(20, 10), Size = new Size(340, 18), Font = new Font("Segoe UI", 8.2f), Tag = "muted" };
+            lblSpeedIpValue = new Label { Text = "—", Location = new Point(20, 29), Size = new Size(440, 28), Font = new Font("Consolas", 15f, FontStyle.Bold), Tag = "title" };
+            lblSpeedIspValue = new Label { Text = "Провайдер: —", Location = new Point(20, 60), Size = new Size(455, 18), AutoSize = false, AutoEllipsis = true, Font = new Font("Segoe UI", 8.4f, FontStyle.Bold), Tag = "accent" };
+            btnSpeedCheckIp = new Button { Location = new Point(492, 28), Size = new Size(110, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnSpeedCheckIp.FlatAppearance.BorderSize = 1;
             btnSpeedCheckIp.Click += async (s, e) => await CheckExternalIpAsync();
-            btnSpeedCopyIp = new Button { Location = new Point(610, 20), Size = new Size(92, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnSpeedCopyIp = new Button { Location = new Point(610, 28), Size = new Size(92, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnSpeedCopyIp.FlatAppearance.BorderSize = 1;
             btnSpeedCopyIp.Click += (s, e) => { if (!hideLocalIdentity && !string.IsNullOrEmpty(lastExternalIp)) Clipboard.SetText(lastExternalIp); };
-            btnSpeedHideIp = new Button { Location = new Point(710, 20), Size = new Size(154, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnSpeedHideIp = new Button { Location = new Point(710, 28), Size = new Size(154, 30), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.2f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnSpeedHideIp.FlatAppearance.BorderSize = 1;
             btnSpeedHideIp.Click += (s, e) => ToggleHideLocalIdentity();
-            ipCard.Controls.AddRange(new Control[] { lblSpeedIpTitle, lblSpeedIpValue, btnSpeedCheckIp, btnSpeedCopyIp, btnSpeedHideIp });
+            ipCard.Controls.AddRange(new Control[] { lblSpeedIpTitle, lblSpeedIpValue, lblSpeedIspValue, btnSpeedCheckIp, btnSpeedCopyIp, btnSpeedHideIp });
             pnlSpeedTest.Controls.Add(ipCard);
 
-            CardPanel mainCard = new CardPanel { Location = new Point(4, 86), Size = new Size(884, 294), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            CardPanel mainCard = new CardPanel { Location = new Point(4, 102), Size = new Size(884, 294), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             speedGauge = new SpeedGaugePanel { Location = new Point(16, 14), Size = new Size(852, 206), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, DarkMode = darkMode };
 
             lblSpeedPhase = new Label { Location = new Point(20, 226), Size = new Size(260, 20), Font = new Font("Segoe UI", 8.5f, FontStyle.Bold), Tag = "muted" };
@@ -7487,15 +7795,15 @@ __HOSTS_INIT__
             mainCard.Controls.AddRange(new Control[] { speedGauge, lblSpeedPhase, prgSpeedTest, btnSpeedStart, lP, lblSpeedPingVal, lJ, lblSpeedJitterVal, lD, lblSpeedDlVal, lU, lblSpeedUlVal });
             pnlSpeedTest.Controls.Add(mainCard);
 
-            lblSpeedHistTitle = new Label { Location = new Point(8, 392), AutoSize = true, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Tag = "title" };
-            btnSpeedClearHist = MakeMiniBtn("Очистити", 784, 388, 100);
+            lblSpeedHistTitle = new Label { Location = new Point(8, 408), AutoSize = true, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Tag = "title" };
+            btnSpeedClearHist = MakeMiniBtn("Очистити", 784, 404, 100);
             btnSpeedClearHist.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnSpeedClearHist.Click += (s, e) => { speedHistory.Clear(); RefreshSpeedHistoryGrid(); SaveSettings(); };
 
             gridSpeedHistory = new DataGridView
             {
-                Location = new Point(4, 418),
-                Size = new Size(884, 150),
+                Location = new Point(4, 434),
+                Size = new Size(884, 134),
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
@@ -7763,6 +8071,7 @@ __HOSTS_INIT__
             if (disposing)
             {
                 StopTorAndRestoreProxy();
+                RollbackCreatedVpnProfiles();
                 if (speedCts != null) { try { speedCts.Cancel(); speedCts.Dispose(); } catch { } speedCts = null; }
                 if (appLogoImage != null) { appLogoImage.Dispose(); appLogoImage = null; }
                 if (appIconSmall != null && appIconSmall != appIconBig) { appIconSmall.Dispose(); appIconSmall = null; }
