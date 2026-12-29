@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.1.1';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,18 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.1',
+    date: '2026-12-29',
+    changes: {
+      uk: [
+        'Виправлено помилки компіляції C# (CS0103) у windows/NetworkMaster.cs під час малювання індикатора «VPN ON» на схемі мережі: замінено неоголошені UiDraw.RoundedRect та cachedMetaFont на CardPanel.RoundedRect, cachedBadgeFont і кешований cachedCenterFmt.',
+      ],
+      en: [
+        'Fixed C# compiler errors (CS0103) in windows/NetworkMaster.cs when drawing the "VPN ON" badge on the network diagram by replacing undeclared UiDraw.RoundedRect and cachedMetaFont with CardPanel.RoundedRect, cachedBadgeFont, and cachedCenterFmt.',
+      ],
+    },
+  },
   {
     version: '1.1.0',
     date: '2026-12-29',

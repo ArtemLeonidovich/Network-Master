@@ -872,7 +872,7 @@ namespace NetworkMasterPortable
                 if (VpnRouteEnabled)
                 {
                     Rectangle vpnBadge = new Rectangle(routerRect.Left - 80, routerRect.Top + 17, 68, 26);
-                    using (GraphicsPath vp = UiDraw.RoundedRect(vpnBadge, 6))
+                    using (GraphicsPath vp = CardPanel.RoundedRect(vpnBadge, 6))
                     using (SolidBrush vb = new SolidBrush(Color.FromArgb(36, 16, 185, 129)))
                     using (Pen vpen = new Pen(Color.FromArgb(16, 185, 129), 1.2f))
                     using (Pen vline = new Pen(Color.FromArgb(16, 185, 129), 1.5f))
@@ -882,8 +882,7 @@ namespace NetworkMasterPortable
                         g.DrawLine(vline, vpnBadge.Right, vpnBadge.Top + 13, routerRect.Left, routerRect.Top + 30);
                         g.FillPath(vb, vp);
                         g.DrawPath(vpen, vp);
-                        StringFormat vsf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                        g.DrawString("VPN ON", cachedMetaFont, vtb, vpnBadge, vsf);
+                        g.DrawString("VPN ON", cachedBadgeFont, vtb, vpnBadge, cachedCenterFmt);
                     }
                 }
                 nodeHits.Add(new NodeHit
