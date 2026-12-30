@@ -1,6 +1,6 @@
 {
   "name": "Advanced Network Master",
-  "description": "Advanced Network Master v1.1.17 — швидке автоматичне налаштування локальної мережі та підключення мережевих принтерів. Developed by Artem Leonidovych.",
+  "description": "Advanced Network Master v1.1.18 — швидке автоматичне налаштування локальної мережі та підключення мережевих принтерів. Developed by Artem Leonidovych.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.17';
+export const APP_VERSION = '1.1.18';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.18',
+    date: '2026-12-30',
+    changes: {
+      uk: [
+        'Повне автоматичне налаштування всіх параметрів Windows 11 (включно з 25H2, збірка 26200) перед запуском точки доступу Wi-Fi: автоматичне ввімкнення прихованого адаптера Microsoft Wi-Fi Direct Virtual Adapter (через PnP і Get-NetAdapter -IncludeHidden), автоконфігурація реєстру SharedAccess/icssvc/політик та запуск служб WlanSvc, RmSvc, WdiServiceHost, SharedAccess, icssvc.',
+        'Усунено помилку «WiFiDeviceOff: On (access:Allowed)» на Windows 11 25H2: вимикається режим сну D3 для Wi-Fi адаптера, примусово активується WlanSvc autoconfig та програмний радіомодуль кожного PHY через системний wlanapi.dll (WlanSetInterface + WlanScan), а при повторі автоматично перезапускається icssvc з перестворенням WinRT-менеджера та діапазоном Auto (і безпечним перезапуском незадіяного Wi-Fi адаптера без торкання Ethernet).',
+        'Розширено діагностику «Тест Wi-Fi» (додано статус прихованого Wi-Fi Direct Virtual Adapter PnP та реєстру SharedAccess) і пряме відкриття параметрів Мобільного хот-споту Windows за апаратного блокування.',
+      ],
+      en: [
+        'Full automatic Windows 11 (including 25H2 Build 26200) Mobile Hotspot provisioning before startup: auto-enables hidden Microsoft Wi-Fi Direct Virtual Adapter via PnP and Get-NetAdapter -IncludeHidden, configures SharedAccess/icssvc/policy registry flags, and starts WlanSvc, RmSvc, WdiServiceHost, SharedAccess, and icssvc in the proper sequence.',
+        'Fixed "WiFiDeviceOff: On (access:Allowed)" on Windows 11 25H2: disables Wi-Fi NIC D3 power-save sleep, forces WlanSvc autoconfig ON and per-PHY software radio ON via native wlanapi.dll (WlanSetInterface + WlanScan), restarts icssvc with a fresh WinRT manager and Auto-band fallback on retry, and safely cycles an idle Wi-Fi NIC only when it does not carry the PC default route.',
+        'Expanded "Test Wi-Fi" readiness diagnostics with hidden Wi-Fi Direct Virtual Adapter PnP status and SharedAccess registry state, plus a direct shortcut to Windows Mobile Hotspot Settings if hardware RF kill is active.',
+      ],
+    },
+  },
   {
     version: '1.1.17',
     date: '2026-12-30',

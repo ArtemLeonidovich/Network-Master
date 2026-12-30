@@ -4124,8 +4124,8 @@ __HOSTS_INIT__
             if (lblTopoZoomHint != null) lblTopoZoomHint.Text = zoomHintTxt;
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Fixed Windows Wi-Fi Hotspot 'WiFiDeviceOff' error by automatically waking the Windows Wi-Fi software radio (WinRT Windows.Devices.Radios + RmSvc) with multi-step retry before starting SoftAP, stripped raw PowerShell CLIXML progress/error XML from dialogs, added direct link to Windows Wi-Fi Settings if hardware switch is off, and added Wi-Fi radio state to the 'Test Wi-Fi' diagnostic.\r\nv1.1.16 — Fixed Firewall Block>Allow precedence bug, moved Enable/Disable Wi-Fi Hotspot button to top action bar, and added compact Live Packet Monitor window.\r\nv1.1.15 — Rewrote Wi-Fi Hotspot around a 3-stage isolated pipeline keeping PC network & apps 100% untouched."
-                : "v" + AppVersion + " — Виправлено помилку запуску точки Wi-Fi «WiFiDeviceOff»: додано автоматичне ввімкнення Wi-Fi радіомодуля Windows (WinRT Windows.Devices.Radios + служба RmSvc) з очікуванням ініціалізації та розумним повтором запуску SoftAP, прибрано сирий XML (CLIXML) із повідомлень про помилки, додано швидкий перехід у налаштування Wi-Fi Windows за апаратного блокування та перевірку стану Wi-Fi радіомодуля в кнопці «Тест Wi-Fi».\r\nv1.1.16 — Виправлено помилку пріоритету брандмауера Block>Allow, перенесено кнопку «Увімкнути/Вимкнути точку Wi-Fi» вгору та додано живий монітор пакетів даних.\r\nv1.1.15 — Переписано точку Wi-Fi за 3-етапним ізольованим принципом без впливу на мережу ПК.";
+                ? "v" + AppVersion + " — Windows 11 25H2 (Build 26200) automatic Wi-Fi Hotspot provisioning: auto-enables hidden Microsoft Wi-Fi Direct Virtual Adapter (PnP & hidden NetAdapter), configures SharedAccess/icssvc/WlanSvc registry & services, disables Wi-Fi D3 power-save sleep, wakes per-interface WlanApi software radio + autoconfig, restarts icssvc with fresh WinRT manager & Auto-band fallback on WiFiDeviceOff, and expands 'Test Wi-Fi' diagnostics.\r\nv1.1.17 — Added WinRT Wi-Fi radio wake-up and stripped raw PowerShell CLIXML from dialogs.\r\nv1.1.16 — Fixed Firewall Block>Allow precedence bug, moved Enable/Disable Wi-Fi Hotspot button to top action bar, and added compact Live Packet Monitor window."
+                : "v" + AppVersion + " — Повне автоматичне налаштування точки Wi-Fi для Windows 11 25H2 (26200): автоувімкнення прихованого адаптера Microsoft Wi-Fi Direct Virtual Adapter (PnP та NetAdapter -IncludeHidden), автоналаштування реєстру і служб SharedAccess/icssvc/WlanSvc/RmSvc, вимкнення енергозбереження D3 для Wi-Fi, примусове пробудження програмного радіо через wlanapi.dll + autoconfig, перезапуск icssvc з перестворенням WinRT-менеджера й автопідбором діапазону Auto при WiFiDeviceOff, а також розширена діагностика «Тест Wi-Fi».\r\nv1.1.17 — Додано пробудження Wi-Fi радіо (WinRT) та очищення сирого CLIXML у діалогах.\r\nv1.1.16 — Виправлено пріоритет брандмауера Block>Allow, перенесено кнопку запуску вгору та додано живий монітор пакетів.";
 
             ApplyVpnAndSpeedLanguage();
             ApplyTooltips();
@@ -11431,30 +11431,139 @@ __HOSTS_INIT__
             sb.AppendLine("$HotspotDns = @('" + dns1 + "', '" + dns2 + "')");
             sb.AppendLine();
 
-            sb.AppendLine("# === STAGE 1: KEEP PC MAIN NETWORK UNTOUCHED (unblock WlanSvc / RmSvc / SharedAccess / icssvc) ===");
-            sb.AppendLine("try {");
-            sb.AppendLine("  foreach ($svcName in @('WlanSvc','RmSvc','SharedAccess','icssvc')) {");
-            sb.AppendLine("    $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue");
-            sb.AppendLine("    if ($svc) {");
-            sb.AppendLine("      $stType = (Get-CimInstance Win32_Service -Filter (\"Name='\" + $svcName + \"'\") -ErrorAction SilentlyContinue).StartMode");
-            sb.AppendLine("      if ($stType -eq 'Disabled') { Set-Service -Name $svcName -StartupType Manual -ErrorAction SilentlyContinue }");
+            sb.AppendLine("# === STAGE 1: AUTO-PROVISION ALL WINDOWS 11 (incl. 25H2 Build 26200) HOTSPOT PREREQUISITES ===");
+            sb.AppendLine("# Main PC LAN / Gateway / DNS / WinINET / WinHTTP Proxy remain 100% UNTOUCHED.");
+            sb.AppendLine("$script:wfdEnabledNow = $false");
+            sb.AppendLine("$script:physWifi = $null");
+            sb.AppendLine("$script:wlanApiInfo = 'NotRun'");
+            sb.AppendLine("$script:wfdPnpInfo = 'Unknown'");
+            sb.AppendLine("$script:airplaneMode = '0'");
+            sb.AppendLine("function Invoke-HotspotAutoProvision {");
+            sb.AppendLine("  try {");
+            sb.AppendLine("    # 1. Registry prerequisites (SharedAccess Enabled=1, disable idle PeerlessTimeout, clear blocking policy)");
+            sb.AppendLine("    $saKey = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\SharedAccess'");
+            sb.AppendLine("    if (-not (Test-Path $saKey)) { New-Item -Path $saKey -Force -ErrorAction SilentlyContinue | Out-Null }");
+            sb.AppendLine("    Set-ItemProperty -Path $saKey -Name 'Enabled' -Value 1 -Type DWord -ErrorAction SilentlyContinue");
+            sb.AppendLine("    $icsSetKey = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\icssvc\\Settings'");
+            sb.AppendLine("    if (-not (Test-Path $icsSetKey)) { New-Item -Path $icsSetKey -Force -ErrorAction SilentlyContinue | Out-Null }");
+            sb.AppendLine("    Set-ItemProperty -Path $icsSetKey -Name 'PeerlessTimeoutEnabled' -Value 0 -Type DWord -ErrorAction SilentlyContinue");
+            sb.AppendLine("    $ncPol = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\NetworkConnections'");
+            sb.AppendLine("    if (Test-Path $ncPol) {");
+            sb.AppendLine("      $blk = (Get-ItemProperty -Path $ncPol -Name 'NC_ShowSharedAccessUI' -ErrorAction SilentlyContinue).NC_ShowSharedAccessUI");
+            sb.AppendLine("      if ($null -ne $blk -and [int]$blk -eq 0) { Remove-ItemProperty -Path $ncPol -Name 'NC_ShowSharedAccessUI' -ErrorAction SilentlyContinue }");
             sb.AppendLine("    }");
+            sb.AppendLine("    $apKey = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\RadioManagement\\SystemRadioState'");
+            sb.AppendLine("    if (Test-Path $apKey) {");
+            sb.AppendLine("      $apVal = (Get-ItemProperty -Path $apKey -ErrorAction SilentlyContinue).'(default)'");
+            sb.AppendLine("      if ($null -ne $apVal) { $script:airplaneMode = $apVal.ToString() }");
+            sb.AppendLine("    }");
+            sb.AppendLine("    # 2. Unblock & start all required Windows Hotspot services BEFORE starting icssvc");
+            sb.AppendLine("    foreach ($svcName in @('WlanSvc','RmSvc','WdiServiceHost','SharedAccess','icssvc')) {");
+            sb.AppendLine("      $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue");
+            sb.AppendLine("      if ($svc) {");
+            sb.AppendLine("        $stType = (Get-CimInstance Win32_Service -Filter (\"Name='\" + $svcName + \"'\") -ErrorAction SilentlyContinue).StartMode");
+            sb.AppendLine("        if ($stType -eq 'Disabled') { Set-Service -Name $svcName -StartupType Manual -ErrorAction SilentlyContinue }");
+            sb.AppendLine("      }");
+            sb.AppendLine("    }");
+            sb.AppendLine("    Set-Service -Name 'WlanSvc' -StartupType Automatic -ErrorAction SilentlyContinue");
+            sb.AppendLine("    foreach ($coreSvc in @('WlanSvc','RmSvc','WdiServiceHost')) {");
+            sb.AppendLine("      if ((Get-Service -Name $coreSvc -ErrorAction SilentlyContinue).Status -ne 'Running') { Start-Service -Name $coreSvc -ErrorAction SilentlyContinue }");
+            sb.AppendLine("    }");
+            sb.AppendLine("    # 3. Auto-enable hidden Microsoft Wi-Fi Direct Virtual Adapter & Wi-Fi PnP devices (CRITICAL on Windows 11 24H2/25H2)");
+            sb.AppendLine("    $wfdDevs = Get-PnpDevice -Class Net -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -match 'Wi-Fi Direct|Hosted Network|Wi-Fi|Wireless|WLAN|802\\.11' }");
+            sb.AppendLine("    $wfdStates = @()");
+            sb.AppendLine("    foreach ($dev in $wfdDevs) {");
+            sb.AppendLine("      if ($dev.Status -ne 'OK') {");
+            sb.AppendLine("        Enable-PnpDevice -InstanceId $dev.InstanceId -Confirm:$false -ErrorAction SilentlyContinue");
+            sb.AppendLine("        $script:wfdEnabledNow = $true");
+            sb.AppendLine("      }");
+            sb.AppendLine("      if ($dev.FriendlyName -match 'Wi-Fi Direct') { $wfdStates += $dev.Status }");
+            sb.AppendLine("    }");
+            sb.AppendLine("    $script:wfdPnpInfo = if ($wfdStates.Count -gt 0) { ($wfdStates -join ',') } else { 'NoWfdDev' }");
+            sb.AppendLine("    $hidAdaps = Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue | Where-Object { ($_.InterfaceDescription -match 'Wi-Fi Direct|Hosted Network|Wi-Fi|Wireless|WLAN|802\\.11' -or $_.Name -match 'Wi-Fi|WLAN') -and $_.Status -eq 'Disabled' }");
+            sb.AppendLine("    foreach ($ha in $hidAdaps) {");
+            sb.AppendLine("      Enable-NetAdapter -Name $ha.Name -Confirm:$false -ErrorAction SilentlyContinue");
+            sb.AppendLine("      $script:wfdEnabledNow = $true");
+            sb.AppendLine("    }");
+            sb.AppendLine("    # 4. Wake physical Wi-Fi NIC out of D3 power-save sleep & ensure WlanSvc autoconfig is ON");
+            sb.AppendLine("    $script:physWifi = Get-NetAdapter -Name '" + wifiAd + "' -ErrorAction SilentlyContinue");
+            sb.AppendLine("    if (-not $script:physWifi) { $script:physWifi = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceDescription -match 'Wi-Fi|Wireless|802\\.11|WLAN' -or $_.Name -match 'Wi-Fi|WLAN' } | Select-Object -First 1 }");
+            sb.AppendLine("    if ($script:physWifi) {");
+            sb.AppendLine("      if ($script:physWifi.Status -eq 'Disabled') { Enable-NetAdapter -Name $script:physWifi.Name -Confirm:$false -ErrorAction SilentlyContinue; $script:wfdEnabledNow = $true; Start-Sleep -Seconds 2 }");
+            sb.AppendLine("      Set-NetAdapterPowerManagement -Name $script:physWifi.Name -AllowComputerToTurnOffDevice Disabled -ErrorAction SilentlyContinue");
+            sb.AppendLine("      $q34 = [char]34; try { cmd /c ('netsh wlan set autoconfig enabled=yes interface=' + $q34 + $script:physWifi.Name + $q34) 2>nul | Out-Null } catch {}");
+            sb.AppendLine("    }");
+            sb.AppendLine("    try { cmd /c \"netsh wlan show networks\" 2>nul | Out-Null } catch {}");
+            sb.AppendLine("    if ($script:wfdEnabledNow) { Start-Sleep -Seconds 2 }");
+            sb.AppendLine("  } catch {}");
+            sb.AppendLine("}");
+            sb.AppendLine("function Wake-WlanApiRadio {");
+            sb.AppendLine("  try {");
+            sb.AppendLine("    if (-not ('AnmWlanRadioHelper' -as [type])) {");
+            sb.AppendLine("      $wlanSrc = @'");
+            sb.AppendLine("using System;");
+            sb.AppendLine("using System.Runtime.InteropServices;");
+            sb.AppendLine("public static class AnmWlanRadioHelper {");
+            sb.AppendLine("  [StructLayout(LayoutKind.Sequential)]");
+            sb.AppendLine("  struct WLAN_PHY_RADIO_STATE { public uint dwPhyIndex; public uint dot11SoftwareRadioState; public uint dot11HardwareRadioState; }");
+            sb.AppendLine("  [DllImport(\"wlanapi.dll\")] static extern uint WlanOpenHandle(uint v, IntPtr r, out uint nv, out IntPtr h);");
+            sb.AppendLine("  [DllImport(\"wlanapi.dll\")] static extern uint WlanCloseHandle(IntPtr h, IntPtr r);");
+            sb.AppendLine("  [DllImport(\"wlanapi.dll\")] static extern uint WlanEnumInterfaces(IntPtr h, IntPtr r, out IntPtr p);");
+            sb.AppendLine("  [DllImport(\"wlanapi.dll\")] static extern void WlanFreeMemory(IntPtr p);");
+            sb.AppendLine("  [DllImport(\"wlanapi.dll\")] static extern uint WlanQueryInterface(IntPtr h, ref Guid g, int op, IntPtr r, out uint sz, out IntPtr d, IntPtr vt);");
+            sb.AppendLine("  [DllImport(\"wlanapi.dll\")] static extern uint WlanSetInterface(IntPtr h, ref Guid g, int op, uint sz, ref WLAN_PHY_RADIO_STATE d, IntPtr r);");
+            sb.AppendLine("  [DllImport(\"wlanapi.dll\")] static extern uint WlanScan(IntPtr h, ref Guid g, IntPtr s, IntPtr ie, IntPtr r);");
+            sb.AppendLine("  public static string WakeAll() {");
+            sb.AppendLine("    IntPtr h = IntPtr.Zero; IntPtr lp = IntPtr.Zero;");
+            sb.AppendLine("    try {");
+            sb.AppendLine("      uint nv; uint rc = WlanOpenHandle(2, IntPtr.Zero, out nv, out h);");
+            sb.AppendLine("      if (rc != 0) return \"OpenErr:\" + rc;");
+            sb.AppendLine("      rc = WlanEnumInterfaces(h, IntPtr.Zero, out lp);");
+            sb.AppendLine("      if (rc != 0 || lp == IntPtr.Zero) return \"EnumErr:\" + rc;");
+            sb.AppendLine("      int cnt = Marshal.ReadInt32(lp, 0); if (cnt <= 0) return \"Ifs:0\";");
+            sb.AppendLine("      int setOk = 0; int hwOff = 0; int swOff = 0; int scanOk = 0;");
+            sb.AppendLine("      for (int i = 0; i < cnt; i++) {");
+            sb.AppendLine("        IntPtr ip = new IntPtr(lp.ToInt64() + 8 + (long)i * 532);");
+            sb.AppendLine("        byte[] gb = new byte[16]; Marshal.Copy(ip, gb, 0, 16); Guid g = new Guid(gb);");
+            sb.AppendLine("        int phys = 4; IntPtr qp = IntPtr.Zero; uint qsz = 0;");
+            sb.AppendLine("        if (WlanQueryInterface(h, ref g, 4, IntPtr.Zero, out qsz, out qp, IntPtr.Zero) == 0 && qp != IntPtr.Zero) {");
+            sb.AppendLine("          try {");
+            sb.AppendLine("            int n = Marshal.ReadInt32(qp, 0); if (n > 0 && n <= 16) phys = n;");
+            sb.AppendLine("            if (qsz >= (uint)(4 + phys * 12)) {");
+            sb.AppendLine("              for (int p = 0; p < phys; p++) {");
+            sb.AppendLine("                if (Marshal.ReadInt32(qp, 4 + p * 12 + 4) == 2) swOff++;");
+            sb.AppendLine("                if (Marshal.ReadInt32(qp, 4 + p * 12 + 8) == 2) hwOff++;");
+            sb.AppendLine("              }");
+            sb.AppendLine("            }");
+            sb.AppendLine("          } finally { WlanFreeMemory(qp); }");
+            sb.AppendLine("        }");
+            sb.AppendLine("        for (uint p = 0; p < (uint)phys; p++) {");
+            sb.AppendLine("          WLAN_PHY_RADIO_STATE st = new WLAN_PHY_RADIO_STATE(); st.dwPhyIndex = p; st.dot11SoftwareRadioState = 1; st.dot11HardwareRadioState = 0;");
+            sb.AppendLine("          if (WlanSetInterface(h, ref g, 4, 12, ref st, IntPtr.Zero) == 0) setOk++;");
+            sb.AppendLine("        }");
+            sb.AppendLine("        if (WlanScan(h, ref g, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero) == 0) scanOk++;");
+            sb.AppendLine("      }");
+            sb.AppendLine("      return \"Ifs:\" + cnt + \",SetOn:\" + setOk + \",HwOff:\" + hwOff + \",SwOff:\" + swOff + \",Scan:\" + scanOk;");
+            sb.AppendLine("    } catch (Exception ex) { return \"Ex:\" + ex.GetType().Name; }");
+            sb.AppendLine("    finally { if (lp != IntPtr.Zero) WlanFreeMemory(lp); if (h != IntPtr.Zero) WlanCloseHandle(h, IntPtr.Zero); }");
             sb.AppendLine("  }");
-            sb.AppendLine("  Set-Service -Name 'WlanSvc' -StartupType Automatic -ErrorAction SilentlyContinue");
-            sb.AppendLine("  if ((Get-Service -Name 'WlanSvc' -ErrorAction SilentlyContinue).Status -ne 'Running') { Start-Service -Name 'WlanSvc' -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1 }");
-            sb.AppendLine("  if ((Get-Service -Name 'RmSvc' -ErrorAction SilentlyContinue).Status -ne 'Running') { Start-Service -Name 'RmSvc' -ErrorAction SilentlyContinue }");
-            sb.AppendLine("  $physWifi = Get-NetAdapter -Name '" + wifiAd + "' -ErrorAction SilentlyContinue");
-            sb.AppendLine("  if (-not $physWifi) { $physWifi = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceDescription -match 'Wi-Fi|Wireless|802\\.11|WLAN' -or $_.Name -match 'Wi-Fi|WLAN' } | Select-Object -First 1 }");
-            sb.AppendLine("  if ($physWifi -and $physWifi.Status -eq 'Disabled') { Enable-NetAdapter -Name $physWifi.Name -Confirm:$false -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }");
-            sb.AppendLine("} catch {}");
+            sb.AppendLine("}");
+            sb.AppendLine("'@");
+            sb.AppendLine("      Add-Type -TypeDefinition $wlanSrc -ErrorAction SilentlyContinue | Out-Null");
+            sb.AppendLine("    }");
+            sb.AppendLine("    if ('AnmWlanRadioHelper' -as [type]) { $script:wlanApiInfo = [AnmWlanRadioHelper]::WakeAll() }");
+            sb.AppendLine("  } catch { $script:wlanApiInfo = 'WlanApiErr' }");
+            sb.AppendLine("}");
+            sb.AppendLine("Invoke-HotspotAutoProvision");
+            sb.AppendLine("Wake-WlanApiRadio");
             sb.AppendLine();
 
             if (hsDedicatedGw)
             {
                 sb.AppendLine("# Configure isolated Hotspot-only gateway only when custom subnet differs from default 192.168.137.1");
+                sb.AppendLine("$needIcsRestart = $script:wfdEnabledNow");
                 sb.AppendLine("if ($HotspotGw -ne '192.168.137.1') {");
                 sb.AppendLine("  $icsKey = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters'");
-                sb.AppendLine("  $needIcsRestart = $false");
                 sb.AppendLine("  if (Test-Path $icsKey) {");
                 sb.AppendLine("    $curScope = (Get-ItemProperty -Path $icsKey -Name 'ScopeAddress' -ErrorAction SilentlyContinue).ScopeAddress");
                 sb.AppendLine("    if ($curScope -and -not (Get-ItemProperty -Path $icsKey -Name 'AnmOrigScopeAddress' -ErrorAction SilentlyContinue).AnmOrigScopeAddress) {");
@@ -11466,13 +11575,19 @@ __HOSTS_INIT__
                 sb.AppendLine("      $needIcsRestart = $true");
                 sb.AppendLine("    }");
                 sb.AppendLine("  }");
-                sb.AppendLine("  if ($needIcsRestart) { Restart-Service -Name 'icssvc' -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }");
                 sb.AppendLine("}");
-                sb.AppendLine("if ((Get-Service -Name 'icssvc' -ErrorAction SilentlyContinue).Status -ne 'Running') { Start-Service -Name 'icssvc' -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 800 }");
+                sb.AppendLine("if ($needIcsRestart) { Restart-Service -Name 'icssvc' -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }");
+                sb.AppendLine("elseif ((Get-Service -Name 'icssvc' -ErrorAction SilentlyContinue).Status -ne 'Running') { Start-Service -Name 'icssvc' -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 900 }");
+                sb.AppendLine();
+            }
+            else
+            {
+                sb.AppendLine("if ($script:wfdEnabledNow) { Restart-Service -Name 'icssvc' -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }");
+                sb.AppendLine("elseif ((Get-Service -Name 'icssvc' -ErrorAction SilentlyContinue).Status -ne 'Running') { Start-Service -Name 'icssvc' -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 900 }");
                 sb.AppendLine();
             }
 
-            sb.AppendLine("# === STAGE 3 PREP: AUTO-WAKE WI-FI RADIO + START SOFTAP (WinRT) ===");
+            sb.AppendLine("# === STAGE 3 PREP: AUTO-WAKE WI-FI RADIO + START SOFTAP (WinRT + Self-Healing Retries) ===");
             sb.AppendLine("Add-Type -AssemblyName System.Runtime.WindowsRuntime");
             sb.AppendLine("[Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime] | Out-Null");
             sb.AppendLine("[Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime] | Out-Null");
@@ -11513,62 +11628,100 @@ __HOSTS_INIT__
             sb.AppendLine("    $script:wifiRadioInfo = if ($foundWifi) { $lastSt + ' (access:' + $acc.ToString() + ')' } else { 'NoWiFiRadio' }");
             sb.AppendLine("  } catch { $script:wifiRadioInfo = 'RadioApiUnavailable' }");
             sb.AppendLine("}");
-            sb.AppendLine("Enable-WiFiRadio");
-            sb.AppendLine("$candidates = @()");
-            sb.AppendLine("$inetProf = [Windows.Networking.Connectivity.NetworkInformation,Windows.Networking.Connectivity,ContentType=WindowsRuntime]::GetInternetConnectionProfile()");
-            sb.AppendLine("if ($inetProf) { $candidates += $inetProf }");
-            sb.AppendLine("$allProfs = [Windows.Networking.Connectivity.NetworkInformation,Windows.Networking.Connectivity,ContentType=WindowsRuntime]::GetConnectionProfiles()");
-            sb.AppendLine("foreach ($cp in $allProfs) { if ($cp -and $cp.GetNetworkConnectivityLevel().ToString() -ne 'None') { $candidates += $cp } }");
-            sb.AppendLine("foreach ($cp in $allProfs) { if ($cp) { $candidates += $cp } }");
-            sb.AppendLine("$profile = $null");
-            sb.AppendLine("$lastCap = 'NoProfile'");
-            sb.AppendLine("foreach ($cand in $candidates) {");
-            sb.AppendLine("  try {");
-            sb.AppendLine("    $cVal = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::GetTetheringCapabilityFromConnectionProfile($cand).ToString()");
-            sb.AppendLine("    $lastCap = $cVal");
-            sb.AppendLine("    if ($cVal -eq 'Enabled') { $profile = $cand; break }");
-            sb.AppendLine("  } catch {}");
+            sb.AppendLine("function Get-HotspotDiagDetail {");
+            sb.AppendLine("  $wn = if ($script:physWifi) { $script:physWifi.Name + ':' + $script:physWifi.Status } else { 'NoWifiNic' }");
+            sb.AppendLine("  return ('Radio=' + $script:wifiRadioInfo + '; WlanApi=' + $script:wlanApiInfo + '; Wfd=' + $script:wfdPnpInfo + '; Nic=' + $wn + '; Airplane=' + $script:airplaneMode)");
             sb.AppendLine("}");
-            sb.AppendLine("if (-not $profile) { Write-Output ('HOTSPOT_ERR|' + $lastCap + '|' + $script:wifiRadioInfo); exit 1 }");
-            sb.AppendLine("$mgr = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::CreateFromConnectionProfile($profile)");
+            sb.AppendLine("function Get-TetheringManagerAndProfile {");
+            sb.AppendLine("  $candidates = @()");
+            sb.AppendLine("  $inetProf = [Windows.Networking.Connectivity.NetworkInformation,Windows.Networking.Connectivity,ContentType=WindowsRuntime]::GetInternetConnectionProfile()");
+            sb.AppendLine("  if ($inetProf) { $candidates += $inetProf }");
+            sb.AppendLine("  $allProfs = [Windows.Networking.Connectivity.NetworkInformation,Windows.Networking.Connectivity,ContentType=WindowsRuntime]::GetConnectionProfiles()");
+            sb.AppendLine("  foreach ($cp in $allProfs) { if ($cp -and $cp.GetNetworkConnectivityLevel().ToString() -ne 'None') { $candidates += $cp } }");
+            sb.AppendLine("  foreach ($cp in $allProfs) { if ($cp) { $candidates += $cp } }");
+            sb.AppendLine("  $prof = $null; $lc = 'NoProfile'");
+            sb.AppendLine("  foreach ($cand in $candidates) {");
+            sb.AppendLine("    try {");
+            sb.AppendLine("      $cVal = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::GetTetheringCapabilityFromConnectionProfile($cand).ToString()");
+            sb.AppendLine("      $lc = $cVal");
+            sb.AppendLine("      if ($cVal -eq 'Enabled') { $prof = $cand; break }");
+            sb.AppendLine("    } catch {}");
+            sb.AppendLine("  }");
+            sb.AppendLine("  $script:lastCap = $lc");
+            sb.AppendLine("  if (-not $prof) { return $null }");
+            sb.AppendLine("  return [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::CreateFromConnectionProfile($prof)");
+            sb.AppendLine("}");
+            sb.AppendLine("function Apply-HotspotApConfig($mObj, $forceAutoBand) {");
+            sb.AppendLine("  $c = $mObj.GetCurrentAccessPointConfiguration()");
+            sb.AppendLine("  $c.Ssid = $Ssid");
+            sb.AppendLine("  $c.Passphrase = $Pass");
+            sb.AppendLine("  try {");
+            sb.AppendLine("    if ($forceAutoBand) {");
+            sb.AppendLine("      $c.Band = [Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::Auto");
+            sb.AppendLine("    } else {");
+            sb.AppendLine("      $desiredBand = [Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::" + winrtBand);
+            sb.AppendLine("      if ($c.IsBandSupported($desiredBand)) { $c.Band = $desiredBand }");
+            sb.AppendLine("      elseif ($c.IsBandSupported([Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::TwoPointFourGigahertz)) { $c.Band = [Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::TwoPointFourGigahertz }");
+            sb.AppendLine("      else { $c.Band = [Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::Auto }");
+            sb.AppendLine("    }");
+            sb.AppendLine("  } catch {}");
+            sb.AppendLine("  try {");
+            sb.AppendLine("    $asTaskAction.Invoke($null, @($mObj.ConfigureAccessPointAsync($c))).Wait() | Out-Null");
+            sb.AppendLine("  } catch {");
+            sb.AppendLine("    $c.Band = [Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::Auto");
+            sb.AppendLine("    $asTaskAction.Invoke($null, @($mObj.ConfigureAccessPointAsync($c))).Wait() | Out-Null");
+            sb.AppendLine("  }");
+            sb.AppendLine("}");
+            sb.AppendLine("Enable-WiFiRadio");
+            sb.AppendLine("$script:lastCap = 'NoProfile'");
+            sb.AppendLine("$mgr = Get-TetheringManagerAndProfile");
+            sb.AppendLine("if (-not $mgr) { Write-Output ('HOTSPOT_ERR|' + $script:lastCap + '|' + (Get-HotspotDiagDetail)); exit 1 }");
             sb.AppendLine("if ($mgr.TetheringOperationalState.ToString() -eq 'On') {");
             sb.AppendLine("  try { Invoke-WinRTAsync ($mgr.StopTetheringAsync()) ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]) | Out-Null; Start-Sleep -Seconds 1 } catch {}");
             sb.AppendLine("}");
-            sb.AppendLine("$cfg = $mgr.GetCurrentAccessPointConfiguration()");
-            sb.AppendLine("$cfg.Ssid = $Ssid");
-            sb.AppendLine("$cfg.Passphrase = $Pass");
-            sb.AppendLine("try {");
-            sb.AppendLine("  $desiredBand = [Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::" + winrtBand);
-            sb.AppendLine("  if ($cfg.IsBandSupported($desiredBand)) { $cfg.Band = $desiredBand }");
-            sb.AppendLine("  elseif ($cfg.IsBandSupported([Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::TwoPointFourGigahertz)) { $cfg.Band = [Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::TwoPointFourGigahertz }");
-            sb.AppendLine("  else { $cfg.Band = [Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::Auto }");
-            sb.AppendLine("} catch {}");
-            sb.AppendLine("try {");
-            sb.AppendLine("  $asTaskAction.Invoke($null, @($mgr.ConfigureAccessPointAsync($cfg))).Wait() | Out-Null");
-            sb.AppendLine("} catch {");
-            sb.AppendLine("  $cfg.Band = [Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::Auto");
-            sb.AppendLine("  $asTaskAction.Invoke($null, @($mgr.ConfigureAccessPointAsync($cfg))).Wait() | Out-Null");
-            sb.AppendLine("}");
+            sb.AppendLine("Apply-HotspotApConfig $mgr $false");
             sb.AppendLine("$stStr = 'Unknown'");
             sb.AppendLine("for ($attempt = 1; $attempt -le 3; $attempt++) {");
             sb.AppendLine("  $res = Invoke-WinRTAsync ($mgr.StartTetheringAsync()) ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime])");
             sb.AppendLine("  $stStr = $res.Status.ToString()");
             sb.AppendLine("  if ($stStr -eq 'Success' -or $mgr.TetheringOperationalState.ToString() -eq 'On') { break }");
-            sb.AppendLine("  if ($stStr -eq 'WiFiDeviceOff') {");
-            sb.AppendLine("    Enable-WiFiRadio");
-            sb.AppendLine("    Start-Sleep -Seconds 2");
+            sb.AppendLine("  if ($stStr -eq 'WiFiDeviceOff' -or $stStr -eq 'Unknown') {");
+            sb.AppendLine("    if ($attempt -eq 1) {");
+            sb.AppendLine("      # Recovery Stage A: re-enable hidden Wi-Fi Direct PnP, wake WlanApi + Radio, restart icssvc, recreate fresh WinRT manager & switch Band=Auto");
+            sb.AppendLine("      Invoke-HotspotAutoProvision");
+            sb.AppendLine("      Enable-WiFiRadio");
+            sb.AppendLine("      Wake-WlanApiRadio");
+            sb.AppendLine("      Restart-Service -Name 'icssvc' -Force -ErrorAction SilentlyContinue");
+            sb.AppendLine("      Start-Sleep -Milliseconds 2500");
+            sb.AppendLine("      $freshMgr = Get-TetheringManagerAndProfile");
+            sb.AppendLine("      if ($freshMgr) { $mgr = $freshMgr }");
+            sb.AppendLine("      Apply-HotspotApConfig $mgr $true");
+            sb.AppendLine("    } elseif ($attempt -eq 2) {");
+            sb.AppendLine("      # Recovery Stage B: ONLY if Wi-Fi NIC is NOT carrying PC's default internet route (PC is on Ethernet), safely cycle Wi-Fi NIC to wake it from Windows 11 D3 sleep");
+            sb.AppendLine("      if ($script:physWifi) {");
+            sb.AppendLine("        $wifiHasDefRoute = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceIndex -eq $script:physWifi.ifIndex }");
+            sb.AppendLine("        if (-not $wifiHasDefRoute) {");
+            sb.AppendLine("          try { Restart-NetAdapter -Name $script:physWifi.Name -Confirm:$false -ErrorAction SilentlyContinue; Start-Sleep -Seconds 3 } catch {}");
+            sb.AppendLine("        }");
+            sb.AppendLine("      }");
+            sb.AppendLine("      Invoke-HotspotAutoProvision");
+            sb.AppendLine("      Enable-WiFiRadio");
+            sb.AppendLine("      Wake-WlanApiRadio");
+            sb.AppendLine("      Restart-Service -Name 'icssvc' -Force -ErrorAction SilentlyContinue");
+            sb.AppendLine("      Start-Sleep -Milliseconds 2500");
+            sb.AppendLine("      $freshMgr = Get-TetheringManagerAndProfile");
+            sb.AppendLine("      if ($freshMgr) { $mgr = $freshMgr }");
+            sb.AppendLine("      Apply-HotspotApConfig $mgr $true");
+            sb.AppendLine("    }");
             sb.AppendLine("  } elseif ($stStr -eq 'OperationInProgress') {");
             sb.AppendLine("    Start-Sleep -Seconds 2");
             sb.AppendLine("    if ($mgr.TetheringOperationalState.ToString() -eq 'On') { $stStr = 'Success'; break }");
-            sb.AppendLine("  } elseif ($stStr -eq 'BandNotSupported' -or $stStr -eq 'Unknown') {");
-            sb.AppendLine("    try {");
-            sb.AppendLine("      $cfg.Band = [Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::Auto");
-            sb.AppendLine("      $asTaskAction.Invoke($null, @($mgr.ConfigureAccessPointAsync($cfg))).Wait() | Out-Null");
-            sb.AppendLine("    } catch {}");
+            sb.AppendLine("  } elseif ($stStr -eq 'BandNotSupported') {");
+            sb.AppendLine("    Apply-HotspotApConfig $mgr $true");
             sb.AppendLine("    Start-Sleep -Milliseconds 1200");
             sb.AppendLine("  } else { break }");
             sb.AppendLine("}");
-            sb.AppendLine("if ($stStr -ne 'Success' -and $mgr.TetheringOperationalState.ToString() -ne 'On') { Write-Output ('HOTSPOT_ERR|' + $stStr + '|' + $script:wifiRadioInfo); exit 1 }");
+            sb.AppendLine("if ($stStr -ne 'Success' -and $mgr.TetheringOperationalState.ToString() -ne 'On') { Write-Output ('HOTSPOT_ERR|' + $stStr + '|' + (Get-HotspotDiagDetail)); exit 1 }");
             sb.AppendLine();
 
             sb.AppendLine("# Wait for Wi-Fi Direct Virtual Adapter to come UP and read live Hotspot gateway IP");
@@ -11808,7 +11961,7 @@ __HOSTS_INIT__
 
                 string ps = starting ? BuildHotspotStartPsScript() : BuildHotspotStopPsScript();
                 int ec = 0;
-                string res = await Task.Run(() => RunPowerShellPossiblyElevated(ps, 45000, out ec));
+                string res = await Task.Run(() => RunPowerShellPossiblyElevated(ps, 65000, out ec));
                 if (starting)
                 {
                     if (ec == 0 && res.IndexOf("HOTSPOT_OK|", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -11857,14 +12010,23 @@ __HOSTS_INIT__
                         if (string.Equals(errCode, "WiFiDeviceOff", StringComparison.OrdinalIgnoreCase)
                             || (cleanMsg != null && cleanMsg.IndexOf("WiFiDeviceOff", StringComparison.OrdinalIgnoreCase) >= 0))
                         {
+                            bool hwSwitchOff = !string.IsNullOrEmpty(errDetail) && errDetail.IndexOf("HwOff:0", StringComparison.OrdinalIgnoreCase) < 0 && errDetail.IndexOf("HwOff:", StringComparison.OrdinalIgnoreCase) >= 0;
+                            bool airplaneOn = !string.IsNullOrEmpty(errDetail) && errDetail.IndexOf("Airplane=1", StringComparison.OrdinalIgnoreCase) >= 0;
+                            string causeHint = hwSwitchOff
+                                ? (isEn ? "Windows reports the HARDWARE Wi-Fi switch (Fn+Wi-Fi / physical switch / BIOS RF Kill) is OFF." : "Windows повідомляє, що вимкнено АПАРАТНИЙ перемикач Wi-Fi (клавіша Fn+Wi-Fi / перемикач на корпусі / BIOS).")
+                                : (airplaneOn
+                                    ? (isEn ? "Windows Airplane Mode is currently ON." : "У Windows зараз увімкнено «Режим польоту».")
+                                    : (isEn ? "All Windows 11 services, hidden Wi-Fi Direct Virtual Adapter, WlanApi software radio & power settings were auto-applied, but Windows still reported WiFiDeviceOff (check Wi-Fi driver SoftAP support or toggle Mobile Hotspot once in Windows Settings)." : "Усі служби Windows 11, прихований адаптер Microsoft Wi-Fi Direct Virtual Adapter, WlanApi радіо та живлення було налаштовано автоматично, але драйвер Wi-Fi все одно повернув WiFiDeviceOff (перевірте драйвер Wi-Fi / підтримку SoftAP або перемикач Mobile Hotspot у параметрах Windows)."));
                             DialogResult openWifi = MessageBox.Show(
-                                isEn
-                                    ? "Wi-Fi radio is turned OFF on this PC (WiFiDeviceOff" + (string.IsNullOrEmpty(errDetail) ? "" : ": " + errDetail) + ").\n\nAutomatic wake-up could not turn on the Wi-Fi transmitter (check hardware Wi-Fi switch / Fn+Wi-Fi key / Airplane Mode / Windows Wi-Fi toggle).\n\nOpen Windows Wi-Fi Settings now?"
-                                    : "Wi-Fi радіомодуль на ПК вимкнено (WiFiDeviceOff" + (string.IsNullOrEmpty(errDetail) ? "" : ": " + errDetail) + ").\n\nАвтоматичне ввімкнення не змогло активувати передавач Wi-Fi (перевірте апаратний перемикач / клавішу Fn+Wi-Fi / Режим польоту / перемикач Wi-Fi у Windows).\n\nВідкрити налаштування Wi-Fi Windows зараз?",
+                                (isEn ? "Windows could not activate Wi-Fi SoftAP (WiFiDeviceOff).\n\n" : "Windows не змогла активувати передавач точки Wi-Fi (WiFiDeviceOff).\n\n")
+                                + causeHint
+                                + (string.IsNullOrEmpty(errDetail) ? "" : "\n\n[" + errDetail + "]")
+                                + (isEn ? "\n\nOpen Windows Mobile Hotspot Settings now?" : "\n\nВідкрити параметри Мобільного хот-споту Windows зараз?"),
                                 AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
                             if (openWifi == DialogResult.Yes)
                             {
-                                try { Process.Start(new ProcessStartInfo("ms-settings:network-wifi") { UseShellExecute = true }); } catch { }
+                                try { Process.Start(new ProcessStartInfo("ms-settings:network-mobilehotspot") { UseShellExecute = true }); }
+                                catch { try { Process.Start(new ProcessStartInfo("ms-settings:network-wifi") { UseShellExecute = true }); } catch { } }
                             }
                         }
                         else if (!string.IsNullOrEmpty(errCode))
@@ -11975,6 +12137,10 @@ __HOSTS_INIT__
                 "$i = (Get-Service -Name 'icssvc').Status\r\n" +
                 "$wifi = Get-NetAdapter -Physical | Where-Object { $_.InterfaceDescription -match 'Wi-Fi|Wireless|802\\.11|WLAN' -or $_.Name -match 'Wi-Fi|WLAN' } | Select-Object -First 1\r\n" +
                 "$wName = if ($wifi) { $wifi.Name + ' (' + $wifi.Status + ')' } else { 'NONE' }\r\n" +
+                "$wfdPnp = Get-PnpDevice -Class Net | Where-Object { $_.FriendlyName -match 'Wi-Fi Direct Virtual Adapter' }\r\n" +
+                "$wfdSt = if ($wfdPnp) { (($wfdPnp | ForEach-Object { $_.Status }) -join ',') } else { 'Hidden/None' }\r\n" +
+                "$saEn = (Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\SharedAccess' -Name 'Enabled' -ErrorAction SilentlyContinue).Enabled\r\n" +
+                "$saTxt = if ($null -ne $saEn) { $saEn.ToString() } else { 'unset' }\r\n" +
                 "$radioState = 'Unknown'\r\n" +
                 "try {\r\n" +
                 "  Add-Type -AssemblyName System.Runtime.WindowsRuntime\r\n" +
@@ -12006,7 +12172,7 @@ __HOSTS_INIT__
                 "$vIp = if ($vAdap) { (Get-NetIPAddress -InterfaceIndex $vAdap.ifIndex -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1 -ExpandProperty IPAddress) } else { '' }\r\n" +
                 "$tUp = $false\r\n" +
                 "try { $tc = New-Object System.Net.Sockets.TcpClient; $ar = $tc.BeginConnect('127.0.0.1', " + hsHttpPort + ", $null, $null); if ($ar.AsyncWaitHandle.WaitOne(800, $false) -and $tc.Connected) { $tUp = $true }; $tc.Close() } catch {}\r\n" +
-                "Write-Output ('TEST|' + $w + '|' + $s + '|' + $i + '|' + $wName + '|' + $cap + '|' + $state + '|' + $vIp + '|' + $tUp + '|' + $radioState + '|' + $r)";
+                "Write-Output ('TEST|' + $w + '|' + $s + '|' + $i + '|' + $wName + '|' + $cap + '|' + $state + '|' + $vIp + '|' + $tUp + '|' + $radioState + '|' + $r + '|' + $wfdSt + '|' + $saTxt)";
             int ec = 0;
             string outTxt = await Task.Run(() => RunPowerShellEncoded(probe, 14000, out ec));
             string[] p = new string[0];
@@ -12014,7 +12180,7 @@ __HOSTS_INIT__
             {
                 if (ln.StartsWith("TEST|")) { p = ln.Split('|'); break; }
             }
-            if (p.Length < 11)
+            if (p.Length < 13)
             {
                 MessageBox.Show(isEn ? "Hotspot diagnostic probe returned no data." : "Діагностика точки Wi-Fi не повернула даних.", AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -12022,20 +12188,23 @@ __HOSTS_INIT__
             bool capOk = string.Equals(p[5], "Enabled", StringComparison.OrdinalIgnoreCase);
             bool wifiOk = p[4] != "NONE";
             bool radioOn = string.Equals(p[9], "On", StringComparison.OrdinalIgnoreCase);
+            bool wfdOk = p[11].IndexOf("OK", StringComparison.OrdinalIgnoreCase) >= 0;
             StringBuilder msg = new StringBuilder();
-            msg.AppendLine(isEn ? "Wi-Fi Hotspot Readiness Diagnostics" : "Діагностика готовності точки доступу Wi-Fi");
+            msg.AppendLine(isEn ? "Wi-Fi Hotspot Readiness Diagnostics (Windows 11)" : "Діагностика готовності точки доступу Wi-Fi (Windows 11)");
             msg.AppendLine("----------------------------------------");
             msg.AppendLine((wifiOk ? "[OK] " : "[ERR] ") + (isEn ? "Wi-Fi Adapter: " : "Wi-Fi адаптер: ") + p[4]);
-            msg.AppendLine((radioOn ? "[OK] " : "[WARN] ") + (isEn ? "Wi-Fi Radio State: " : "Стан Wi-Fi радіомодуля: ") + p[9]
-                + (radioOn ? "" : (isEn ? " (will auto-turn ON when starting Hotspot)" : " (буде автоматично ввімкнено при старті точки)")));
+            msg.AppendLine((wfdOk ? "[OK] " : "[AUTO] ") + (isEn ? "Wi-Fi Direct Virtual Adapter (PnP): " : "Wi-Fi Direct Virtual Adapter (PnP): ") + p[11]
+                + (wfdOk ? "" : (isEn ? " (auto-enabled on Hotspot start)" : " (буде автоувімкнено при запуску)")));
+            msg.AppendLine((radioOn ? "[OK] " : "[AUTO] ") + (isEn ? "Wi-Fi Radio State: " : "Стан Wi-Fi радіомодуля: ") + p[9]
+                + (radioOn ? "" : (isEn ? " (auto-turned ON on Hotspot start)" : " (буде автоувімкнено при запуску)")));
             msg.AppendLine((capOk ? "[OK] " : "[ERR] ") + (isEn ? "WinRT Tethering Capability: " : "Підтримка Mobile Hotspot (WinRT): ") + p[5]);
             msg.AppendLine("[INFO] " + (isEn ? "Hotspot State: " : "Поточний стан Hotspot: ") + p[6] + (string.IsNullOrEmpty(p[7]) ? "" : " (" + p[7] + ")"));
-            msg.AppendLine("[INFO] Services — WlanSvc: " + p[1] + " | RmSvc: " + p[10] + " | SharedAccess: " + p[2] + " | icssvc: " + p[3]);
+            msg.AppendLine("[INFO] Services — WlanSvc: " + p[1] + " | RmSvc: " + p[10] + " | SharedAccess: " + p[2] + " (Reg=" + p[12] + ") | icssvc: " + p[3]);
             msg.AppendLine((p[8] == "True" ? "[OK] " : "[INFO] ") + (isEn ? "Isolated Proxy Port 127.0.0.1:" : "Ізольований проксі 127.0.0.1:") + hsHttpPort + " — " + (p[8] == "True" ? "LISTENING" : (isEn ? "starts automatically on Hotspot ON" : "запуститься автоматично при ввімкненні")));
             msg.AppendLine();
             msg.AppendLine(capOk && wifiOk
-                ? (isEn ? "Result: Ready to broadcast Wi-Fi Hotspot." : "Результат: Система готова до запуску точки Wi-Fi.")
-                : (isEn ? "Action: Enable Wi-Fi in Windows Settings and ensure the PC has an active Ethernet or Wi-Fi connection." : "Рекомендація: Увімкніть Wi-Fi у параметрах Windows і переконайтесь, що ПК підключено до Ethernet або Wi-Fi."));
+                ? (isEn ? "Result: Ready — all Windows 11 Hotspot prerequisites apply automatically on Start." : "Результат: Готово — усі налаштування Windows 11 застосуються автоматично при запуску.")
+                : (isEn ? "Action: Ensure Wi-Fi adapter is present and PC has an active Ethernet or Wi-Fi connection." : "Рекомендація: Переконайтесь, що Wi-Fi адаптер присутній і ПК підключено до Ethernet або Wi-Fi."));
             MessageBox.Show(msg.ToString(), AppName, MessageBoxButtons.OK, (capOk && wifiOk) ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
         }
 
