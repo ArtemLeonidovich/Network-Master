@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.16';
+export const APP_VERSION = '1.1.17';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.17',
+    date: '2026-12-30',
+    changes: {
+      uk: [
+        'Виправлено помилку запуску точки доступу Wi-Fi «WiFiDeviceOff»: додано автоматичне ввімкнення програмного Wi-Fi радіомодуля Windows через WinRT (Windows.Devices.Radios.Radio + запуск служби RmSvc) з очікуванням ініціалізації Wi-Fi Direct і 3-етапним повтором запуску SoftAP.',
+        'Прибрано сирий технічний XML (#< CLIXML / Preparing modules for first use) з усіх повідомлень PowerShell у програмі — тепер помилки відображаються зрозумілою мовою, а при апаратному блокуванні Wi-Fi пропонується одним кліком відкрити налаштування Wi-Fi Windows.',
+        'У кнопку «Тест Wi-Fi» додано відображення живого стану Wi-Fi радіомодуля та служби RmSvc.',
+      ],
+      en: [
+        'Fixed the Windows Wi-Fi Hotspot "WiFiDeviceOff" startup error by automatically waking the Windows Wi-Fi software radio via WinRT (Windows.Devices.Radios.Radio + RmSvc service wake-up) with initialization polling and a 3-attempt SoftAP retry loop.',
+        'Eliminated raw PowerShell CLIXML ("#< CLIXML / Preparing modules for first use") from error dialogs via $ProgressPreference = SilentlyContinue and a clean CLIXML parser, plus added a direct prompt to open Windows Wi-Fi Settings if hardware RF kill is active.',
+        'Added live Wi-Fi Radio state and RmSvc status to the "Test Wi-Fi" readiness diagnostic.',
+      ],
+    },
+  },
   {
     version: '1.1.16',
     date: '2026-12-30',
