@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.14';
+export const APP_VERSION = '1.1.15';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.15',
+    date: '2026-12-29',
+    changes: {
+      uk: [
+        'Повністю переписано архітектуру точки доступу Wi-Fi за 3-етапним ізольованим принципом: (1) основна мережа ПК, шлюз, DNS, системний проксі та всі програми ПК (WhatsApp Desktop, браузери, ігри, локальні сервіси) залишаються 100% без змін; (2) окремий ізольований захищений і зашифрований канал Proxy/VPN (Tor / sing-box VLESS+Reality / Hysteria 2 / TUIC або Split-Tunnel Windows VPN) запускається виключно для клієнтів точки Wi-Fi без увімкнення системного проксі Windows; (3) роздача Wi-Fi Hotspot працює у власній ізольованій підмережі.',
+        'Усунено причину порушення роботи програм ПК при ввімкненні захисту точки Wi-Fi: режим «Захист і шифрування каналу Wi-Fi» тепер застосовує правила DNS-захисту (UDP+TCP 53) та ізоляції клієнтів від LAN суворо на інтерфейсі точки доступу (-InterfaceAlias) і більше ніколи не змінює глобальний проксі, DNS або брандмауер самого ПК.',
+        'Додано візуальну схему 3-етапного ізольованого маршруту в інтерфейсі та автоматичний запуск/зупинку ізольованого шифрованого каналу одним кліком при старті/зупинці точки доступу Wi-Fi.',
+      ],
+      en: [
+        'Rewrote the Wi-Fi Hotspot architecture around a strict 3-stage isolated pipeline: (1) the PC’s main network, gateway, DNS, system proxy, and desktop apps (WhatsApp Desktop, browsers, games, LAN tools) remain 100% untouched; (2) a dedicated isolated encrypted Proxy/VPN channel (Tor / sing-box VLESS+Reality / Hysteria 2 / TUIC or Split-Tunnel Windows VPN) runs exclusively for Wi-Fi Hotspot clients with applySystemProxy = false; (3) Wi-Fi Hotspot broadcasts on its own isolated subnet.',
+        'Eliminated PC app interference when enabling Hotspot security: "Channel Protection & Encryption" now scopes all DNS leak-guard (UDP+TCP 53) and client-to-LAN isolation firewall rules strictly to the Hotspot virtual interface (-InterfaceAlias) and never alters the PC’s global proxy, DNS, or firewall.',
+        'Added a visual 3-stage isolated pipeline indicator in the UI and automatic one-click lifecycle management for the isolated encrypted tunnel when starting or stopping Wi-Fi Hotspot.',
+      ],
+    },
+  },
   {
     version: '1.1.14',
     date: '2026-12-29',

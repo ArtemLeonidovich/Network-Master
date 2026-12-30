@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRight,
   Check,
   ChevronDown,
   Copy,
@@ -9,6 +10,8 @@ import {
   EyeOff,
   Info,
   KeyRound,
+  Lock,
+  Monitor,
   Network,
   Radio,
   ShieldAlert,
@@ -260,11 +263,11 @@ export function HotspotView({
               <ShieldAlert className="w-3.5 h-3.5" />
               {config.maxSecurity
                 ? isUk
-                  ? 'Макс. захист: УВІМК'
-                  : 'Max Security: ON'
+                  ? 'Захист і шифрування: УВІМК'
+                  : 'Protection & Encryption: ON'
                 : isUk
-                  ? 'Макс. захист'
-                  : 'Max Security'}
+                  ? 'Захист і шифрування'
+                  : 'Protection & Encryption'}
             </button>
             <button
               type="button"
@@ -298,6 +301,89 @@ export function HotspotView({
               <Download className="w-3.5 h-3.5" />
               {isUk ? 'Завантажити скрипт запуску' : 'Download start script'}
             </button>
+          </div>
+        </div>
+
+        {/* 3-Stage Isolated Architecture Pipeline */}
+        <div className="mt-4 pt-4 border-t border-[#D7E2EC] dark:border-[#3A5A75]/60 grid grid-cols-1 md:grid-cols-[1fr_auto_1fr_auto_1fr] items-stretch gap-2.5">
+          {/* Stage 1: PC Main Network Untouched */}
+          <div className="rounded-lg bg-[#F4F7FA] dark:bg-[#101822]/90 border border-emerald-300/70 dark:border-emerald-700/50 p-3">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+              <Monitor className="w-3.5 h-3.5 shrink-0" />
+              {isUk ? '1. Мережа ПК — БЕЗ ЗМІН' : '1. PC Network — UNTOUCHED'}
+            </div>
+            <p className="mt-1 text-[11px] text-[#4F6070] dark:text-[#B8C7D4] leading-snug">
+              {isUk
+                ? `Основний інтернет (${network.adapterName || 'LAN'}) та системний Proxy не змінюються. WhatsApp, браузер і всі програми ПК працюють напряму.`
+                : `Primary internet (${network.adapterName || 'LAN'}) and system proxy stay untouched. WhatsApp and desktop apps run directly.`}
+            </p>
+          </div>
+
+          <div className="hidden md:flex items-center justify-center text-[#5B6E7F] dark:text-[#66C0F4]">
+            <ArrowRight className="w-4 h-4" />
+          </div>
+
+          {/* Stage 2: Isolated Encrypted Proxy / VPN Channel */}
+          <div
+            className={`rounded-lg p-3 border ${
+              config.routeViaVpn
+                ? config.maxSecurity
+                  ? 'bg-indigo-50/70 dark:bg-indigo-950/35 border-indigo-300 dark:border-indigo-600/60'
+                  : 'bg-[#EEF5FC] dark:bg-[#162738] border-[#8EC5F0] dark:border-[#2F6A9A]'
+                : 'bg-[#F4F7FA] dark:bg-[#101822]/70 border-[#C5D2DF] dark:border-[#3A5A75]'
+            }`}
+          >
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-800 dark:text-indigo-300">
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              {config.routeViaVpn
+                ? isUk
+                  ? `2. Ізольований канал (${
+                      config.vpnSource === 'tor'
+                        ? 'Tor Proxy'
+                        : config.vpnSource === 'singbox'
+                          ? 'sing-box Proxy/VPN'
+                          : 'VPN Split-Tunnel'
+                    })`
+                  : `2. Isolated Channel (${
+                      config.vpnSource === 'tor'
+                        ? 'Tor Proxy'
+                        : config.vpnSource === 'singbox'
+                          ? 'sing-box Proxy/VPN'
+                          : 'VPN Split-Tunnel'
+                    })`
+                : isUk
+                  ? '2. Прямий міст (без VPN)'
+                  : '2. Direct Bridge (no VPN)'}
+            </div>
+            <p className="mt-1 text-[11px] text-[#4F6070] dark:text-[#B8C7D4] leading-snug">
+              {config.routeViaVpn
+                ? config.maxSecurity
+                  ? isUk
+                    ? 'Шифрування каналу + DNS-захист 1.1.1.1/9.9.9.9 + ізоляція від LAN ПК діють ЛИШЕ для точки Wi-Fi.'
+                    : 'Channel encryption + DNS guard 1.1.1.1/9.9.9.9 + PC LAN isolation apply ONLY to Wi-Fi Hotspot.'
+                  : isUk
+                    ? 'Трафік точки Wi-Fi йде через ізольований тунель без впливу на основне підключення ПК.'
+                    : 'Hotspot traffic routes via the isolated tunnel without altering the PC main connection.'
+                : isUk
+                  ? 'Увімкніть тунель або «Захист і шифрування», щоб шифрувати трафік Wi-Fi клієнтів.'
+                  : 'Enable tunnel or Protection & Encryption to encrypt Wi-Fi client traffic.'}
+            </p>
+          </div>
+
+          <div className="hidden md:flex items-center justify-center text-[#5B6E7F] dark:text-[#66C0F4]">
+            <ArrowRight className="w-4 h-4" />
+          </div>
+
+          {/* Stage 3: Wi-Fi Hotspot Output */}
+          <div className="rounded-lg bg-[#F4F7FA] dark:bg-[#101822]/90 border border-[#B4C4D4] dark:border-[#3A5A75] p-3">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#1A75B8] dark:text-[#66C0F4]">
+              <Wifi className="w-3.5 h-3.5 shrink-0" />
+              {isUk ? '3. Роздача Wi-Fi Hotspot' : '3. Wi-Fi Hotspot Output'}
+            </div>
+            <p className="mt-1 text-[11px] font-mono text-[#171A21] dark:text-[#C7D5E0] leading-snug">
+              {effectiveConfig.ssid} · {effectiveConfig.gatewayIp}/{validation.cidr}
+              {isProxyVpn ? ` · :${effectiveConfig.proxyPort}` : ''}
+            </p>
           </div>
         </div>
       </section>
@@ -449,23 +535,25 @@ export function HotspotView({
 
             {/* VPN Routing Switch & Source */}
             <div className="pt-3 border-t border-[#D7E2EC] dark:border-[#3A5A75]/60 space-y-3">
-              {/* Max Security Toggle (same protection stack as VPN) */}
+              {/* Hotspot-ONLY Channel Protection & Encryption Toggle */}
               <div className="rounded-lg bg-indigo-50/70 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-700/50 p-3 flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
                     <ShieldAlert className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                    {isUk ? 'Максимальний захист точки Wi-Fi (як у VPN)' : 'Hotspot Max Security (same as VPN)'}
+                    {isUk
+                      ? 'Захист і шифрування каналу Wi-Fi (мережа ПК незмінна)'
+                      : 'Wi-Fi Channel Protection & Encryption (PC network untouched)'}
                   </div>
                   <p className="mt-0.5 text-[11px] text-indigo-800/85 dark:text-indigo-300/85">
                     {isUk
-                      ? 'Автоматично активує шифрований тунель (Tor / sing-box), захист від витоку DNS (1.1.1.1 / 9.9.9.9), ізоляцію клієнтів від локальної мережі ПК та Kill Switch брандмауера.'
-                      : 'Automatically enables encrypted tunnel (Tor / sing-box), DNS leak guard (1.1.1.1 / 9.9.9.9), client-to-LAN isolation, and firewall Kill Switch.'}
+                      ? 'Вмикає ізольований шифрований канал (Tor / sing-box), DNS-захист 1.1.1.1 / 9.9.9.9, ізоляцію Wi-Fi клієнтів від LAN ПК та 16-символьний WPA2/WPA3 пароль ЛИШЕ для точки доступу — системний Proxy і програми на ПК (WhatsApp тощо) не чіпаються.'
+                      : 'Enables an isolated encrypted channel (Tor / sing-box), DNS leak guard (1.1.1.1 / 9.9.9.9), client-to-LAN isolation, and a 16-char WPA2/WPA3 key ONLY for the Hotspot — PC system proxy and desktop apps stay untouched.'}
                   </p>
                 </div>
                 <ToggleSwitch
                   checked={!!config.maxSecurity}
                   onChange={(v) => toggleHotspotMaxSecurity(v)}
-                  ariaLabel={isUk ? 'Максимальний захист точки Wi-Fi' : 'Hotspot Max Security'}
+                  ariaLabel={isUk ? 'Захист і шифрування каналу Wi-Fi' : 'Wi-Fi Channel Protection & Encryption'}
                 />
               </div>
 
@@ -473,18 +561,18 @@ export function HotspotView({
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-[#171A21] dark:text-white flex items-center gap-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    {isUk ? 'Роздавати Wi-Fi вже з VPN' : 'Share Wi-Fi through VPN'}
+                    {isUk ? 'Роздавати Wi-Fi через ізольований Proxy / VPN канал' : 'Route Wi-Fi through isolated Proxy / VPN channel'}
                   </div>
                   <p className="mt-0.5 text-[11px] text-[#5B6E7F] dark:text-[#8F98A0]">
                     {isUk
-                      ? 'Усі підключені до точки доступу пристрої виходитимуть в інтернет через обраний VPN-тунель.'
-                      : 'All devices connected to this Wi-Fi hotspot will route their traffic through the selected VPN tunnel.'}
+                      ? 'Основний інтернет ПК лишається без змін, а трафік точки Wi-Fi проходить через обраний шифрований канал.'
+                      : 'Your PC internet stays untouched while Wi-Fi Hotspot clients route through the selected encrypted channel.'}
                   </p>
                 </div>
                 <ToggleSwitch
                   checked={config.routeViaVpn}
                   onChange={(v) => patch({ routeViaVpn: v })}
-                  ariaLabel={isUk ? 'Роздавати Wi-Fi вже з VPN' : 'Share Wi-Fi through VPN'}
+                  ariaLabel={isUk ? 'Роздавати Wi-Fi через ізольований Proxy / VPN канал' : 'Route Wi-Fi through isolated Proxy / VPN channel'}
                 />
               </div>
 
@@ -492,7 +580,7 @@ export function HotspotView({
                 <div className="space-y-3">
                   <div className="space-y-1">
                     <label className="text-xs font-medium text-[#4F6070] dark:text-[#B8C7D4]">
-                      {isUk ? 'Джерело VPN для роздачі Wi-Fi' : 'VPN source for Wi-Fi sharing'}
+                      {isUk ? 'Ізольований канал Proxy / VPN для Wi-Fi' : 'Isolated Proxy / VPN channel for Wi-Fi'}
                     </label>
                     <select
                       value={config.vpnSource}
@@ -506,25 +594,25 @@ export function HotspotView({
                       }}
                       className="w-full px-3 py-2 text-xs rounded-md bg-[#F4F7FA] dark:bg-[#101822] border border-[#B4C4D4] dark:border-[#3A5A75] text-[#171A21] dark:text-white focus:outline-none focus:border-[#1A9FFF]"
                     >
-                      <option value="auto-vpn">
-                        {isUk
-                          ? 'Активний Windows VPN-адаптер (SSTP / L2TP / TUN — прозорий NAT)'
-                          : 'Active Windows VPN adapter (SSTP / L2TP / TUN — transparent NAT)'}
-                      </option>
-                      <option value="custom-adapter">
-                        {isUk
-                          ? 'Конкретний VPN-адаптер за назвою'
-                          : 'Specific VPN adapter by name'}
-                      </option>
                       <option value="tor">
                         {isUk
-                          ? 'Локальний тунель Tor (ізольований проксі-шлюз)'
-                          : 'Local Tor tunnel (isolated hotspot proxy gateway)'}
+                          ? 'Ізольований шифрований Tor Proxy (рекомендовано — мережа ПК без змін)'
+                          : 'Isolated Encrypted Tor Proxy (recommended — PC network untouched)'}
                       </option>
                       <option value="singbox">
                         {isUk
-                          ? 'sing-box — VLESS + Reality / Hysteria 2 / TUIC v5'
-                          : 'sing-box — VLESS + Reality / Hysteria 2 / TUIC v5'}
+                          ? 'Ізольований sing-box — VLESS + Reality / Hysteria 2 / TUIC v5 (мережа ПК без змін)'
+                          : 'Isolated sing-box — VLESS + Reality / Hysteria 2 / TUIC v5 (PC network untouched)'}
+                      </option>
+                      <option value="auto-vpn">
+                        {isUk
+                          ? 'Windows VPN-адаптер (Split-Tunneling — основний шлюз ПК без змін)'
+                          : 'Windows VPN adapter (Split-Tunneling — PC main gateway untouched)'}
+                      </option>
+                      <option value="custom-adapter">
+                        {isUk
+                          ? 'Конкретний VPN-адаптер за назвою (WireGuard / OpenVPN)'
+                          : 'Specific VPN adapter by name (WireGuard / OpenVPN)'}
                       </option>
                     </select>
                   </div>

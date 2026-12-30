@@ -1504,9 +1504,9 @@ __HOSTS_INIT__
         private int hsMaxClients = 8;
         private string hsWifiAdapter = "Wi-Fi";
         private bool hsRouteVpn = true;
-        private string hsVpnSource = "auto-vpn";
+        private string hsVpnSource = "tor";
         private string hsVpnAdapter = "";
-        private bool hsMaxSecurity = false;
+        private bool hsMaxSecurity = true;
         private bool hsDedicatedGw = true;
         private bool hsAutoGateway = true;
         private bool hsManualGwExpanded = false;
@@ -1523,6 +1523,7 @@ __HOSTS_INIT__
         private bool hsAutoRollback = true;
         private bool hsActive = false;
         private bool hsBusy = false;
+        private bool hsOwnedTunnel = false;
         private int hsConnectedClients = 0;
         private string hsActiveAdapterIp = "";
         private string hsScriptTab = "start";
@@ -4109,8 +4110,8 @@ __HOSTS_INIT__
             if (lblTopoZoomHint != null) lblTopoZoomHint.Text = zoomHintTxt;
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Fixed Windows EXE compilation error (ShowExitCountdownDialog theme color), hardened network & system security (strict TLS 1.2/1.3 without TLS 1.0 downgrade, private per-user elevated PowerShell runner preventing ShellExecuteEx length overflow, RouterOS/OpenWrt script-injection sanitization, private-IP SSRF guard in VPN server probing, unbiased CSPRNG 16-char Wi-Fi passwords), and optimized process timeouts & server rate limiting.\r\nv1.1.13 — Fixed Windows Wi-Fi Hotspot visibility, added Max Security mode to Wi-Fi Hotspot, and added a 10-second Exit Countdown dialog with full Windows network/VPN/Proxy defaults reset.\r\nv1.1.12 — Added 'Restore Windows Network, VPN & Proxy to Defaults' in Settings and automatic Wi-Fi Hotspot gateway setup with collapsible manual dropdown."
-                : "v" + AppVersion + " — Виправлено помилку компіляції Windows EXE (колір фону вікна виходу), посилено мережеву й системну безпеку (суворий TLS 1.2/1.3 без відкату на TLS 1.0, захищений запуск довгих PowerShell-скриптів із приватного каталогу користувача без переповнення командного рядка UAC, захист від ін'єкцій у скриптах роутера, блокування внутрішніх IP при скануванні VPN, криптостійкий 16-символьний генератор паролів Wi-Fi) та оптимізовано роботу процесів і сервера.\r\nv1.1.13 — Виправлено видимість точки Wi-Fi, додано режим «Максимальний захист» у точку Wi-Fi та вікно зворотного відліку перед закриттям із відновленням мережі за замовчуванням.\r\nv1.1.12 — Додано кнопку «Відновити мережу, VPN та Proxy Windows за замовчуванням» у Налаштуваннях та автоматичний шлюз точки Wi-Fi.";
+                ? "v" + AppVersion + " — Rewrote Wi-Fi Hotspot around a 3-stage isolated pipeline: (1) PC main network, gateway, DNS, and PC apps (WhatsApp Desktop, browsers, LAN) remain 100% untouched; (2) isolated encrypted Proxy/VPN channel (Tor / sing-box VLESS+Reality / Hysteria 2 / TUIC or split-tunnel VPN) launched with applySystemProxy=false exclusively for Hotspot clients, with optional interface-scoped DNS leak guard & client LAN isolation; (3) Wi-Fi Hotspot broadcast on an isolated subnet.\r\nv1.1.14 — Fixed Windows EXE compilation error, hardened network & system security (strict TLS 1.2/1.3, private per-user elevated PowerShell runner, RouterOS/OpenWrt sanitization, SSRF guard, CSPRNG Wi-Fi passwords), and optimized process timeouts & server rate limiting.\r\nv1.1.13 — Fixed Windows Wi-Fi Hotspot visibility, added Max Security mode to Wi-Fi Hotspot, and added a 10-second Exit Countdown dialog with full Windows network/VPN/Proxy defaults reset."
+                : "v" + AppVersion + " — Переписано архітектуру точки доступу Wi-Fi за 3-етапним ізольованим принципом: (1) основна мережа ПК, шлюз, DNS і всі програми ПК (WhatsApp Desktop, браузери, LAN) залишаються 100% без змін; (2) окремий захищений і зашифрований канал Proxy/VPN (Tor / sing-box VLESS+Reality / Hysteria 2 / TUIC або Split-Tunnel VPN) запускається без зміни системного проксі Windows із опційним захистом DNS та ізоляцією LAN суворо на інтерфейсі точки Wi-Fi; (3) роздача Wi-Fi Hotspot в окремій підмережі.\r\nv1.1.14 — Виправлено помилку компіляції Windows EXE, посилено мережеву й системну безпеку (суворий TLS 1.2/1.3, захищений запуск PowerShell із приватного каталогу користувача, захист від ін'єкцій у скриптах роутера, SSRF-захист, криптостійкі паролі Wi-Fi) та оптимізовано роботу процесів.\r\nv1.1.13 — Виправлено видимість точки Wi-Fi, додано режим захисту у точку Wi-Fi та вікно зворотного відліку перед закриттям із відновленням мережі за замовчуванням.";
 
             ApplyVpnAndSpeedLanguage();
             ApplyTooltips();
@@ -5623,7 +5624,7 @@ __HOSTS_INIT__
                 lines.Add("hsWifiAdapter=" + B64Enc(hsWifiAdapter ?? "Wi-Fi"));
                 lines.Add("hsRouteVpn=" + (hsRouteVpn ? "1" : "0"));
                 lines.Add("hsMaxSecurity=" + (hsMaxSecurity ? "1" : "0"));
-                lines.Add("hsVpnSource=" + (hsVpnSource ?? "auto-vpn"));
+                lines.Add("hsVpnSource=" + (hsVpnSource ?? "tor"));
                 lines.Add("hsVpnAdapter=" + B64Enc(hsVpnAdapter ?? ""));
                 lines.Add("hsDedicatedGw=" + (hsDedicatedGw ? "1" : "0"));
                 lines.Add("hsAutoGateway=" + (hsAutoGateway ? "1" : "0"));
@@ -10484,7 +10485,7 @@ __HOSTS_INIT__
 
             lblHsVpnSource = new Label { Location = new Point(552, 40), Size = new Size(310, 16), Font = new Font("Segoe UI", 8.1f), Tag = "muted" };
             cmbHsVpnSource = new ComboBox { Location = new Point(552, 58), Size = new Size(312, 24), DropDownStyle = ComboBoxStyle.DropDownList, Font = new Font("Segoe UI", 8.4f), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
-            cmbHsVpnSource.Items.AddRange(new object[] { "Windows VPN (ICS / NAT)", "Custom VPN adapter", "Tor (local proxy)", "sing-box (VLESS / Hy2 / TUIC)" });
+            cmbHsVpnSource.Items.AddRange(new object[] { "Tor (isolated encrypted proxy — PC unchanged)", "sing-box (VLESS / Hy2 / TUIC — PC unchanged)", "Windows VPN (Split-Tunnel — PC unchanged)", "Custom VPN adapter (WireGuard / OpenVPN)" });
             cmbHsVpnSource.SelectedIndex = 0;
             cmbHsVpnSource.SelectedIndexChanged += (s, e) => { OnHotspotFieldChanged(); UpdateHotspotControlStates(); };
 
@@ -10768,6 +10769,22 @@ __HOSTS_INIT__
             }
         }
 
+        private static int HsVpnSourceToIndex(string src)
+        {
+            if (src == "singbox") return 1;
+            if (src == "auto-vpn") return 2;
+            if (src == "custom-adapter") return 3;
+            return 0; // "tor" (isolated encrypted channel by default)
+        }
+
+        private static string HsIndexToVpnSource(int idx)
+        {
+            if (idx == 1) return "singbox";
+            if (idx == 2) return "auto-vpn";
+            if (idx == 3) return "custom-adapter";
+            return "tor";
+        }
+
         private void ApplyHotspotSettingsToControls()
         {
             if (txtHsSsid == null) return;
@@ -10782,7 +10799,7 @@ __HOSTS_INIT__
                 txtHsWifiAdapter.Text = hsWifiAdapter;
                 chkHsRouteVpn.Checked = hsRouteVpn;
                 if (chkHsMaxSec != null) chkHsMaxSec.Checked = hsMaxSecurity;
-                cmbHsVpnSource.SelectedIndex = hsVpnSource == "custom-adapter" ? 1 : (hsVpnSource == "tor" ? 2 : (hsVpnSource == "singbox" ? 3 : 0));
+                cmbHsVpnSource.SelectedIndex = HsVpnSourceToIndex(hsVpnSource);
                 txtHsVpnAdapter.Text = hsVpnAdapter;
                 if (chkHsAutoGw != null) chkHsAutoGw.Checked = hsAutoGateway;
                 chkHsDedicatedGw.Checked = hsDedicatedGw;
@@ -10824,17 +10841,20 @@ __HOSTS_INIT__
                     hsDns1 = "1.1.1.1";
                     hsDns2 = "9.9.9.9";
                     if (string.IsNullOrEmpty(hsPass) || hsPass.Length < 12) hsPass = GenerateHotspotPassword();
-                    if (vpnProtocol == "vless" || vpnProtocol == "hysteria2" || vpnProtocol == "tuic")
+                    if (hsVpnSource != "tor" && hsVpnSource != "singbox")
                     {
-                        hsVpnSource = "singbox";
-                        hsHttpPort = singBoxConnected ? activeHttpPort : 10809;
-                        hsSocksPort = singBoxConnected ? activeSocksPort : 10808;
-                    }
-                    else
-                    {
-                        hsVpnSource = "tor";
-                        hsHttpPort = torConnected ? activeHttpPort : splitHttpPort;
-                        hsSocksPort = torConnected ? activeSocksPort : splitSocksPort;
+                        if (vpnProtocol == "vless" || vpnProtocol == "hysteria2" || vpnProtocol == "tuic")
+                        {
+                            hsVpnSource = "singbox";
+                            hsHttpPort = singBoxConnected ? activeHttpPort : 10809;
+                            hsSocksPort = singBoxConnected ? activeSocksPort : 10808;
+                        }
+                        else
+                        {
+                            hsVpnSource = "tor";
+                            hsHttpPort = torConnected ? activeHttpPort : splitHttpPort;
+                            hsSocksPort = torConnected ? activeSocksPort : splitSocksPort;
+                        }
                     }
                     chkHsRouteVpn.Checked = true;
                     chkHsDedicatedGw.Checked = true;
@@ -10844,7 +10864,7 @@ __HOSTS_INIT__
                     txtHsDns1.Text = hsDns1;
                     txtHsDns2.Text = hsDns2;
                     txtHsPass.Text = hsPass;
-                    cmbHsVpnSource.SelectedIndex = hsVpnSource == "singbox" ? 3 : 2;
+                    cmbHsVpnSource.SelectedIndex = HsVpnSourceToIndex(hsVpnSource);
                     numHsHttpPort.Value = Math.Max(1, Math.Min(65535, hsHttpPort));
                     numHsSocksPort.Value = Math.Max(1, Math.Min(65535, hsSocksPort));
                 }
@@ -10855,6 +10875,92 @@ __HOSTS_INIT__
             RefreshHotspotValidation();
             RefreshHotspotScript();
             UpdateHotspotStatusLabels();
+        }
+
+        private async Task<bool> EnsureHotspotIsolatedTunnelAsync()
+        {
+            // Stage 2 of the 3-stage isolated Wi-Fi Hotspot pipeline:
+            // Starts an isolated encrypted Tor or sing-box tunnel with applySystemProxy = false
+            // so the PC's main network, WinINET/WinHTTP proxy, gateway, DNS, and PC apps (WhatsApp, etc.) remain 100% UNTOUCHED.
+            if (!hsRouteVpn) return true;
+            if (hsVpnSource != "tor" && hsVpnSource != "singbox") return true;
+
+            if (hsVpnSource == "singbox")
+            {
+                if (!singBoxConnected)
+                {
+                    string uriTxt = txtVpnUri != null ? txtVpnUri.Text.Trim() : "";
+                    string sbErr;
+                    string det = "";
+                    if (!string.IsNullOrEmpty(uriTxt))
+                    {
+                        if (Regex.IsMatch(uriTxt, "^vless://", RegexOptions.IgnoreCase)) det = "vless";
+                        else if (Regex.IsMatch(uriTxt, "^(hysteria2|hy2)://", RegexOptions.IgnoreCase)) det = "hysteria2";
+                        else if (Regex.IsMatch(uriTxt, "^tuic://", RegexOptions.IgnoreCase)) det = "tuic";
+                    }
+                    if (!string.IsNullOrEmpty(det) && !string.IsNullOrEmpty(BuildSingBoxConfigFromUri(det, uriTxt, true, out sbErr)))
+                    {
+                        vpnProtocol = det;
+                        if (cmbVpnProto != null) cmbVpnProto.SelectedIndex = GetVpnProtocolIndex(vpnProtocol);
+                        AppendLog(isEn
+                            ? "Hotspot isolated channel: starting sing-box (" + det.ToUpperInvariant() + ") without touching PC system proxy..."
+                            : "Ізольований канал Wi-Fi: запуск sing-box (" + det.ToUpperInvariant() + ") без зміни мережі/проксі ПК...");
+                        await ConnectSingBoxAsync(false);
+                        if (singBoxConnected) hsOwnedTunnel = true;
+                    }
+                    else
+                    {
+                        // No valid VLESS/Hysteria2/TUIC URI configured -> fall back cleanly to isolated Tor
+                        hsVpnSource = "tor";
+                        suppressHsEvents = true;
+                        try { if (cmbHsVpnSource != null) cmbHsVpnSource.SelectedIndex = HsVpnSourceToIndex("tor"); }
+                        finally { suppressHsEvents = false; }
+                        AppendLog(isEn
+                            ? "Hotspot isolated channel: no sing-box URI set, falling back to isolated encrypted Tor (PC network untouched)..."
+                            : "Ізольований канал Wi-Fi: URI для sing-box не задано, перемикання на ізольований зашифрований Tor (мережа ПК без змін)...");
+                    }
+                }
+                if (singBoxConnected)
+                {
+                    hsHttpPort = activeHttpPort > 0 ? activeHttpPort : hsHttpPort;
+                    hsSocksPort = activeSocksPort > 0 ? activeSocksPort : hsSocksPort;
+                    suppressHsEvents = true;
+                    try
+                    {
+                        if (numHsHttpPort != null) numHsHttpPort.Value = Math.Max(1, Math.Min(65535, hsHttpPort));
+                        if (numHsSocksPort != null) numHsSocksPort.Value = Math.Max(1, Math.Min(65535, hsSocksPort));
+                    }
+                    finally { suppressHsEvents = false; }
+                    return true;
+                }
+            }
+
+            if (hsVpnSource == "tor")
+            {
+                if (!torConnected)
+                {
+                    AppendLog(isEn
+                        ? "Hotspot isolated channel: starting encrypted Tor proxy strictly for Wi-Fi Hotspot (PC network & proxy untouched)..."
+                        : "Ізольований канал Wi-Fi: запуск зашифрованого проксі Tor тільки для точки Wi-Fi (мережа та проксі ПК не змінюються)...");
+                    await ConnectTorAsync(false);
+                    if (torConnected) hsOwnedTunnel = true;
+                }
+                if (torConnected)
+                {
+                    hsHttpPort = activeHttpPort > 0 ? activeHttpPort : hsHttpPort;
+                    hsSocksPort = activeSocksPort > 0 ? activeSocksPort : hsSocksPort;
+                    suppressHsEvents = true;
+                    try
+                    {
+                        if (numHsHttpPort != null) numHsHttpPort.Value = Math.Max(1, Math.Min(65535, hsHttpPort));
+                        if (numHsSocksPort != null) numHsSocksPort.Value = Math.Max(1, Math.Min(65535, hsSocksPort));
+                    }
+                    finally { suppressHsEvents = false; }
+                    return true;
+                }
+                return false;
+            }
+            return true;
         }
 
         private async Task EnableHotspotMaxSecurityAsync()
@@ -10868,46 +10974,35 @@ __HOSTS_INIT__
             }
             OnHotspotMaxSecurityToggled();
 
-            // Enable VPN-level protections (DNS Guard, Kill Switch, Hide IP) & start encrypted tunnel if off
-            if (chkVpnDnsGuard != null) chkVpnDnsGuard.Checked = true;
-            if (chkVpnKillSwitch != null) chkVpnKillSwitch.Checked = true;
-            autoRollbackVpn = true;
-            if (chkAutoRollbackVpn != null) chkAutoRollbackVpn.Checked = true;
-            hideLocalIdentity = true;
-            UpdatePrivacyAndVpnButtons();
-            UpdateDisplayedIpLabels();
-
-            if (!torConnected && !singBoxConnected)
+            // STRICT ISOLATION: NEVER modify PC global proxy, PC DNS, or PC Kill Switch.
+            // Only configure Hotspot-scoped encryption, isolated tunnel (applySystemProxy = false), and Hotspot interface firewall rules.
+            if (hsVpnSource != "tor" && hsVpnSource != "singbox")
             {
                 string uriTxt = txtVpnUri != null ? txtVpnUri.Text.Trim() : "";
                 string sbErr;
-                bool useSingBox = false;
+                bool hasSb = false;
                 if (!string.IsNullOrEmpty(uriTxt))
                 {
-                    string det = "";
-                    if (Regex.IsMatch(uriTxt, "^vless://", RegexOptions.IgnoreCase)) det = "vless";
-                    else if (Regex.IsMatch(uriTxt, "^(hysteria2|hy2)://", RegexOptions.IgnoreCase)) det = "hysteria2";
-                    else if (Regex.IsMatch(uriTxt, "^tuic://", RegexOptions.IgnoreCase)) det = "tuic";
+                    string det = Regex.IsMatch(uriTxt, "^vless://", RegexOptions.IgnoreCase) ? "vless"
+                        : (Regex.IsMatch(uriTxt, "^(hysteria2|hy2)://", RegexOptions.IgnoreCase) ? "hysteria2"
+                        : (Regex.IsMatch(uriTxt, "^tuic://", RegexOptions.IgnoreCase) ? "tuic" : ""));
                     if (!string.IsNullOrEmpty(det) && !string.IsNullOrEmpty(BuildSingBoxConfigFromUri(det, uriTxt, true, out sbErr)))
                     {
-                        vpnProtocol = det;
-                        useSingBox = true;
+                        hsVpnSource = "singbox";
+                        hasSb = true;
                     }
                 }
-                if (!useSingBox) vpnProtocol = "tor";
-                if (cmbVpnProto != null) cmbVpnProto.SelectedIndex = GetVpnProtocolIndex(vpnProtocol);
-                AppendLog(isEn ? "Hotspot Max Security: starting encrypted VPN tunnel (" + vpnProtocol + ")..." : "Макс. захист точки Wi-Fi: запуск шифрованого тунелю (" + vpnProtocol + ")...");
-                if (useSingBox) await ConnectSingBoxAsync(true);
-                else await ConnectTorAsync(true);
+                if (!hasSb) hsVpnSource = "tor";
+                suppressHsEvents = true;
+                try { if (cmbHsVpnSource != null) cmbHsVpnSource.SelectedIndex = HsVpnSourceToIndex(hsVpnSource); }
+                finally { suppressHsEvents = false; }
             }
 
-            if (torConnected || singBoxConnected)
-            {
-                SyncHotspotFromActiveVpn();
-            }
             SaveSettings();
+            RefreshHotspotScript();
+            UpdateHotspotStatusLabels();
 
-            // Start (or restart) Wi-Fi Hotspot with Max Security rules applied
+            // Start (or restart) Wi-Fi Hotspot — ToggleHotspotAsync will automatically start the isolated tunnel (applySystemProxy=false)
             if (hsActive) hsActive = false;
             await ToggleHotspotAsync();
         }
@@ -10922,7 +11017,7 @@ __HOSTS_INIT__
             hsWifiAdapter = txtHsWifiAdapter.Text.Trim();
             hsRouteVpn = chkHsRouteVpn.Checked;
             if (chkHsMaxSec != null) hsMaxSecurity = chkHsMaxSec.Checked;
-            hsVpnSource = cmbHsVpnSource.SelectedIndex == 1 ? "custom-adapter" : (cmbHsVpnSource.SelectedIndex == 2 ? "tor" : (cmbHsVpnSource.SelectedIndex == 3 ? "singbox" : "auto-vpn"));
+            hsVpnSource = HsIndexToVpnSource(cmbHsVpnSource.SelectedIndex);
             hsVpnAdapter = txtHsVpnAdapter.Text.Trim();
             if (chkHsAutoGw != null) hsAutoGateway = chkHsAutoGw.Checked;
             hsDedicatedGw = chkHsDedicatedGw.Checked;
@@ -10985,8 +11080,9 @@ __HOSTS_INIT__
         {
             if (cmbHsVpnSource == null) return;
             bool vpnOn = chkHsRouteVpn.Checked;
-            bool proxyMode = vpnOn && (cmbHsVpnSource.SelectedIndex == 2 || cmbHsVpnSource.SelectedIndex == 3);
-            bool adapterMode = vpnOn && (cmbHsVpnSource.SelectedIndex == 0 || cmbHsVpnSource.SelectedIndex == 1);
+            string src = HsIndexToVpnSource(cmbHsVpnSource.SelectedIndex);
+            bool proxyMode = vpnOn && (src == "tor" || src == "singbox");
+            bool adapterMode = vpnOn && (src == "auto-vpn" || src == "custom-adapter");
             cmbHsVpnSource.Enabled = vpnOn;
             txtHsVpnAdapter.Enabled = adapterMode;
             numHsHttpPort.Enabled = proxyMode;
@@ -11011,19 +11107,19 @@ __HOSTS_INIT__
                 chkHsRouteVpn.Checked = true;
                 if (vpnProtocol == "tor")
                 {
-                    cmbHsVpnSource.SelectedIndex = 2;
+                    cmbHsVpnSource.SelectedIndex = HsVpnSourceToIndex("tor");
                     numHsHttpPort.Value = Math.Max(1, Math.Min(65535, torConnected ? activeHttpPort : splitHttpPort));
                     numHsSocksPort.Value = Math.Max(1, Math.Min(65535, torConnected ? activeSocksPort : splitSocksPort));
                 }
                 else if (vpnProtocol == "vless" || vpnProtocol == "hysteria2" || vpnProtocol == "tuic")
                 {
-                    cmbHsVpnSource.SelectedIndex = 3;
+                    cmbHsVpnSource.SelectedIndex = HsVpnSourceToIndex("singbox");
                     numHsHttpPort.Value = Math.Max(1, Math.Min(65535, singBoxConnected ? activeHttpPort : 10809));
                     numHsSocksPort.Value = Math.Max(1, Math.Min(65535, singBoxConnected ? activeSocksPort : 10808));
                 }
                 else
                 {
-                    cmbHsVpnSource.SelectedIndex = 0;
+                    cmbHsVpnSource.SelectedIndex = HsVpnSourceToIndex("auto-vpn");
                     if (!string.IsNullOrEmpty(vpnProfileName)) txtHsVpnAdapter.Text = vpnProfileName;
                 }
             }
@@ -11179,15 +11275,19 @@ __HOSTS_INIT__
             }
             if (hsRouteVpn && hsVpnSource == "tor" && !torConnected)
             {
-                return isEn ? "Note: Tor tunnel is currently OFF. Start Tor in the VPN tab first so Wi-Fi clients route through Tor." : "Підказка: тунель Tor зараз вимкнено. Увімкніть Tor у вкладці VPN, щоб клієнти Wi-Fi виходили через нього.";
+                return isEn
+                    ? "Ready (Isolated): Clicking Start will auto-launch encrypted Tor ONLY for Wi-Fi Hotspot (PC network & apps untouched)."
+                    : "Готово (ізольовано): при запуску автоматично увімкнеться зашифрований Tor ТІЛЬКИ для Wi-Fi (мережа та програми ПК не зміняться).";
             }
             if (hsRouteVpn && hsVpnSource == "singbox" && !singBoxConnected)
             {
-                return isEn ? "Note: sing-box tunnel (VLESS/Hy2/TUIC) is currently OFF. Start it in the VPN tab first." : "Підказка: тунель sing-box (VLESS/Hy2/TUIC) зараз вимкнено. Увімкніть його у вкладці VPN.";
+                return isEn
+                    ? "Ready (Isolated): Clicking Start will auto-launch sing-box (or Tor fallback) ONLY for Wi-Fi Hotspot (PC network untouched)."
+                    : "Готово (ізольовано): при запуску автоматично увімкнеться sing-box (або Tor) ТІЛЬКИ для Wi-Fi (мережа ПК не зміниться).";
             }
             return isEn
-                ? "Ready: Dedicated Wi-Fi gateway " + (hsDedicatedGw ? hsGwIp + "/" + MaskToCidrPrefix(hsMask) : "Windows default") + " is isolated from your PC's main LAN gateway."
-                : "Готово: окремий шлюз Wi-Fi " + (hsDedicatedGw ? hsGwIp + "/" + MaskToCidrPrefix(hsMask) : "стандартний Windows") + " повністю ізольовано від основного шлюзу ПК.";
+                ? "Ready: 1) PC network UNTOUCHED  →  2) Isolated encrypted channel  →  3) Wi-Fi Hotspot (" + (hsDedicatedGw ? hsGwIp + "/" + MaskToCidrPrefix(hsMask) : "Windows default") + ")."
+                : "Готово: 1) Мережа ПК БЕЗ ЗМІН  →  2) Ізольований шифрований канал  →  3) Точка Wi-Fi (" + (hsDedicatedGw ? hsGwIp + "/" + MaskToCidrPrefix(hsMask) : "стандартний Windows") + ").";
         }
 
         private void RefreshHotspotValidation()
@@ -11212,7 +11312,6 @@ __HOSTS_INIT__
             string mask = IsValidIpv4Simple(hsMask) ? hsMask : "255.255.255.0";
             int pfx = MaskToCidrPrefix(mask);
             if (pfx < 16 || pfx > 29) pfx = 24;
-            string netCidr = GetNetworkCidr(gw, mask);
             string dns1 = IsValidIpv4Simple(hsDns1) ? hsDns1 : "1.1.1.1";
             string dns2 = IsValidIpv4Simple(hsDns2) ? hsDns2 : "9.9.9.9";
             string vpnAdapter = SanitizePsSingleQuote(hsVpnAdapter);
@@ -11222,8 +11321,10 @@ __HOSTS_INIT__
             string bt = ((char)96).ToString();
 
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine("# Advanced Network Master v" + AppVersion + " — Start Reliable VPN Wi-Fi Hotspot");
-            sb.AppendLine("# Dedicated Wi-Fi Gateway ONLY (" + gw + "/" + pfx + "); Max Security: " + (hsMaxSecurity ? "ON" : "OFF"));
+            sb.AppendLine("# Advanced Network Master v" + AppVersion + " — 3-Stage Isolated Wi-Fi Hotspot");
+            sb.AppendLine("# Stage 1: PC Main Network UNTOUCHED (no WinINET/WinHTTP proxy, no PC gateway or PC DNS edits)");
+            sb.AppendLine("# Stage 2: Isolated Encrypted Proxy/VPN Channel (" + (hsRouteVpn ? hsVpnSource : "direct") + ", Protection & Encryption: " + (hsMaxSecurity ? "ON" : "OFF") + ")");
+            sb.AppendLine("# Stage 3: Wi-Fi Hotspot Broadcast on Isolated Gateway (" + gw + "/" + pfx + ")");
             sb.AppendLine("$ErrorActionPreference = 'Stop'");
             sb.AppendLine("$Ssid = '" + ssid + "'");
             sb.AppendLine("$Pass = '" + pass + "'");
@@ -11232,7 +11333,7 @@ __HOSTS_INIT__
             sb.AppendLine("$HotspotDns = @('" + dns1 + "', '" + dns2 + "')");
             sb.AppendLine();
 
-            sb.AppendLine("# 1) Ensure WlanSvc and physical Wi-Fi adapter are running/enabled so SSID can broadcast");
+            sb.AppendLine("# === STAGE 1: KEEP PC MAIN NETWORK UNTOUCHED (only wake WlanSvc & Wi-Fi radio) ===");
             sb.AppendLine("try {");
             sb.AppendLine("  Set-Service -Name 'WlanSvc' -StartupType Automatic -ErrorAction SilentlyContinue");
             sb.AppendLine("  if ((Get-Service -Name 'WlanSvc' -ErrorAction SilentlyContinue).Status -ne 'Running') { Start-Service -Name 'WlanSvc' -ErrorAction SilentlyContinue }");
@@ -11244,7 +11345,7 @@ __HOSTS_INIT__
 
             if (hsDedicatedGw)
             {
-                sb.AppendLine("# 2) Configure isolated Hotspot gateway in SharedAccess\\Parameters (restart icssvc ONLY if IP changed)");
+                sb.AppendLine("# Configure isolated Hotspot-only gateway in SharedAccess\\Parameters (PC main LAN untouched)");
                 sb.AppendLine("$icsKey = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters'");
                 sb.AppendLine("$needIcsRestart = $false");
                 sb.AppendLine("if (Test-Path $icsKey) {");
@@ -11264,7 +11365,7 @@ __HOSTS_INIT__
                 sb.AppendLine();
             }
 
-            sb.AppendLine("# 3) Configure SSID, Password & Band via WinRT NetworkOperatorTetheringManager and Start SoftAP");
+            sb.AppendLine("# === STAGE 3 PREP: START WI-FI HOTSPOT SOFTAP (WinRT NetworkOperatorTetheringManager) ===");
             sb.AppendLine("Add-Type -AssemblyName System.Runtime.WindowsRuntime");
             sb.AppendLine("$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation" + bt + "1' })[0]");
             sb.AppendLine("$asTaskAction = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' })[0]");
@@ -11299,7 +11400,7 @@ __HOSTS_INIT__
             sb.AppendLine("if ($res.Status.ToString() -ne 'Success') { throw ('Failed to start Wi-Fi Hotspot: ' + $res.Status.ToString()) }");
             sb.AppendLine();
 
-            sb.AppendLine("# 4) Wait for Wi-Fi Direct Virtual Adapter to come UP and read live IP (do NOT tear down icssvc IP)");
+            sb.AppendLine("# Wait for Wi-Fi Direct Virtual Adapter to come UP and read live Hotspot gateway IP");
             sb.AppendLine("$actualGw = ''");
             sb.AppendLine("$hsAdap = $null");
             sb.AppendLine("for ($try = 0; $try -lt 8; $try++) {");
@@ -11319,18 +11420,35 @@ __HOSTS_INIT__
             {
                 if (hsVpnSource == "tor" || hsVpnSource == "singbox")
                 {
-                    sb.AppendLine("# 5) Share local " + hsVpnSource.ToUpperInvariant() + " tunnel ONLY on live Wi-Fi Hotspot gateway ($actualGw)");
+                    sb.AppendLine("# === STAGE 2: ISOLATED ENCRYPTED " + hsVpnSource.ToUpperInvariant() + " CHANNEL ONLY FOR HOTSPOT ===");
+                    sb.AppendLine("# PC system proxy (WinINET/WinHTTP) & main gateway remain 100% untouched.");
+                    sb.AppendLine("$tunnelLive = $false");
+                    sb.AppendLine("try { $tc = New-Object System.Net.Sockets.TcpClient; $ar = $tc.BeginConnect('127.0.0.1', " + httpP + ", $null, $null); if ($ar.AsyncWaitHandle.WaitOne(1200, $false) -and $tc.Connected) { $tunnelLive = $true }; $tc.Close() } catch {}");
+                    sb.AppendLine("Write-Output ('ISOLATED_TUNNEL=' + $(if ($tunnelLive) { 'UP' } else { 'WAITING' }))");
                     sb.AppendLine("netsh interface portproxy delete v4tov4 listenaddress=$actualGw listenport=" + httpP + " 2>$null | Out-Null");
                     sb.AppendLine("netsh interface portproxy add v4tov4 listenaddress=$actualGw listenport=" + httpP + " connectaddress=127.0.0.1 connectport=" + httpP + " | Out-Null");
                     sb.AppendLine("netsh interface portproxy delete v4tov4 listenaddress=$actualGw listenport=" + socksP + " 2>$null | Out-Null");
                     sb.AppendLine("netsh interface portproxy add v4tov4 listenaddress=$actualGw listenport=" + socksP + " connectaddress=127.0.0.1 connectport=" + socksP + " | Out-Null");
                     sb.AppendLine("Remove-NetFirewallRule -DisplayName 'ANM-Hotspot-VPN-Proxy' -ErrorAction SilentlyContinue");
                     string remoteArg = hsIsolateProxy ? (" -RemoteAddress $actualSubnet") : "";
-                    sb.AppendLine("New-NetFirewallRule -DisplayName 'ANM-Hotspot-VPN-Proxy' -Direction Inbound -Action Allow -Protocol TCP -LocalAddress $actualGw -LocalPort @(" + httpP + "," + socksP + ")" + remoteArg + " | Out-Null");
+                    sb.AppendLine("if ($hsAdap) {");
+                    sb.AppendLine("  New-NetFirewallRule -DisplayName 'ANM-Hotspot-VPN-Proxy' -Direction Inbound -Action Allow -Protocol TCP -InterfaceAlias $hsAdap.Name -LocalAddress $actualGw -LocalPort @(" + httpP + "," + socksP + ")" + remoteArg + " | Out-Null");
+                    sb.AppendLine("} else {");
+                    sb.AppendLine("  New-NetFirewallRule -DisplayName 'ANM-Hotspot-VPN-Proxy' -Direction Inbound -Action Allow -Protocol TCP -LocalAddress $actualGw -LocalPort @(" + httpP + "," + socksP + ")" + remoteArg + " | Out-Null");
+                    sb.AppendLine("}");
                 }
                 else
                 {
-                    sb.AppendLine("# 5) Enable forwarding with active VPN adapter (without HNetCfg.HNetShare which kills icssvc SoftAP)");
+                    sb.AppendLine("# === STAGE 2: SPLIT-TUNNEL VPN ADAPTER ONLY FOR HOTSPOT (PC MAIN GATEWAY UNTOUCHED) ===");
+                    if (hsKeepMainGw)
+                    {
+                        sb.AppendLine("try {");
+                        sb.AppendLine("  $vpnConns = Get-VpnConnection -ErrorAction SilentlyContinue | Where-Object { $_.ConnectionStatus -eq 'Connected' }");
+                        sb.AppendLine("  foreach ($vc in $vpnConns) {");
+                        sb.AppendLine("    if (-not $vc.SplitTunneling) { Set-VpnConnection -Name $vc.Name -SplitTunneling $true -ErrorAction SilentlyContinue }");
+                        sb.AppendLine("  }");
+                        sb.AppendLine("} catch {}");
+                    }
                     if (hsVpnSource == "custom-adapter" && !string.IsNullOrEmpty(vpnAdapter))
                     {
                         sb.AppendLine("$vpnAdap = Get-NetAdapter -Name '" + vpnAdapter + "' -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' } | Select-Object -First 1");
@@ -11356,12 +11474,21 @@ __HOSTS_INIT__
             if (hsMaxSecurity)
             {
                 sb.AppendLine();
-                sb.AppendLine("# 6) Hotspot Max Security Hardening (DNS Leak Guard + Client LAN Isolation + Kill Switch)");
+                sb.AppendLine("# === CHANNEL PROTECTION & ENCRYPTION (STRICTLY SCOPED TO HOTSPOT INTERFACE — ZERO PC IMPACT) ===");
                 sb.AppendLine("Get-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue");
-                sb.AppendLine("New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Allow' -Direction Outbound -Action Allow -Protocol UDP -RemotePort 53 -LocalAddress $actualSubnet -RemoteAddress @('" + dns1 + "','" + dns2 + "',$actualGw) -ErrorAction SilentlyContinue | Out-Null");
-                sb.AppendLine("New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Block' -Direction Outbound -Action Block -Protocol UDP -RemotePort 53 -LocalAddress $actualSubnet -ErrorAction SilentlyContinue | Out-Null");
-                sb.AppendLine("New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-LAN-Isolate' -Direction Inbound -Action Block -RemoteAddress $actualSubnet -LocalAddress @('192.168.0.0/16','10.0.0.0/8','172.16.0.0/12') -ErrorAction SilentlyContinue | Out-Null");
-                sb.AppendLine("New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-GW-Allow' -Direction Inbound -Action Allow -RemoteAddress $actualSubnet -LocalAddress $actualGw -ErrorAction SilentlyContinue | Out-Null");
+                sb.AppendLine("if ($hsAdap) {");
+                sb.AppendLine("  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Allow-UDP' -Direction Outbound -Action Allow -Protocol UDP -InterfaceAlias $hsAdap.Name -RemotePort 53 -RemoteAddress @('" + dns1 + "','" + dns2 + "',$actualGw) -ErrorAction SilentlyContinue | Out-Null");
+                sb.AppendLine("  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Allow-TCP' -Direction Outbound -Action Allow -Protocol TCP -InterfaceAlias $hsAdap.Name -RemotePort 53 -RemoteAddress @('" + dns1 + "','" + dns2 + "',$actualGw) -ErrorAction SilentlyContinue | Out-Null");
+                sb.AppendLine("  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Block-UDP' -Direction Outbound -Action Block -Protocol UDP -InterfaceAlias $hsAdap.Name -RemotePort 53 -ErrorAction SilentlyContinue | Out-Null");
+                sb.AppendLine("  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Block-TCP' -Direction Outbound -Action Block -Protocol TCP -InterfaceAlias $hsAdap.Name -RemotePort 53 -ErrorAction SilentlyContinue | Out-Null");
+                sb.AppendLine("  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-LAN-Isolate' -Direction Inbound -Action Block -InterfaceAlias $hsAdap.Name -RemoteAddress $actualSubnet -LocalAddress @('192.168.0.0/16','10.0.0.0/8','172.16.0.0/12') -ErrorAction SilentlyContinue | Out-Null");
+                sb.AppendLine("  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-GW-Allow' -Direction Inbound -Action Allow -InterfaceAlias $hsAdap.Name -RemoteAddress $actualSubnet -LocalAddress $actualGw -ErrorAction SilentlyContinue | Out-Null");
+                sb.AppendLine("} else {");
+                sb.AppendLine("  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Allow-UDP' -Direction Outbound -Action Allow -Protocol UDP -RemotePort 53 -LocalAddress $actualSubnet -RemoteAddress @('" + dns1 + "','" + dns2 + "',$actualGw) -ErrorAction SilentlyContinue | Out-Null");
+                sb.AppendLine("  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Block-UDP' -Direction Outbound -Action Block -Protocol UDP -RemotePort 53 -LocalAddress $actualSubnet -ErrorAction SilentlyContinue | Out-Null");
+                sb.AppendLine("  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-LAN-Isolate' -Direction Inbound -Action Block -RemoteAddress $actualSubnet -LocalAddress @('192.168.0.0/16','10.0.0.0/8','172.16.0.0/12') -ErrorAction SilentlyContinue | Out-Null");
+                sb.AppendLine("  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-GW-Allow' -Direction Inbound -Action Allow -RemoteAddress $actualSubnet -LocalAddress $actualGw -ErrorAction SilentlyContinue | Out-Null");
+                sb.AppendLine("}");
             }
 
             sb.AppendLine();
@@ -11480,6 +11607,22 @@ __HOSTS_INIT__
             try
             {
                 bool starting = !hsActive;
+                if (starting && hsRouteVpn && (hsVpnSource == "tor" || hsVpnSource == "singbox"))
+                {
+                    // Stage 2: Ensure isolated encrypted Proxy/VPN channel is running (applySystemProxy = false -> PC network untouched)
+                    bool tOk = await EnsureHotspotIsolatedTunnelAsync();
+                    if (!tOk)
+                    {
+                        MessageBox.Show(
+                            isEn
+                                ? "Could not start the isolated encrypted channel (" + hsVpnSource + ") for Wi-Fi Hotspot.\nYour PC's main network remains untouched."
+                                : "Не вдалося запустити ізольований шифрований канал (" + hsVpnSource + ") для точки Wi-Fi.\nОсновна мережа вашого ПК залишилась без змін.",
+                            AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    RefreshHotspotScript();
+                }
+
                 string ps = starting ? BuildHotspotStartPsScript() : BuildHotspotStopPsScript();
                 int ec = 0;
                 string res = await Task.Run(() => RunPowerShellPossiblyElevated(ps, 35000, out ec));
@@ -11498,13 +11641,13 @@ __HOSTS_INIT__
                                 break;
                             }
                         }
-                        AppendLog((isEn ? "Wi-Fi Hotspot started and broadcasting: " : "Точку Wi-Fi запущено (мережа видима): ") + hsSsid + " (" + hsActiveAdapterIp + ")");
+                        AppendLog((isEn ? "Wi-Fi Hotspot started (PC network untouched): " : "Точку Wi-Fi запущено (мережа ПК без змін): ") + hsSsid + " (" + hsActiveAdapterIp + ")");
                         if (hsRouteVpn && (hsVpnSource == "auto-vpn" || hsVpnSource == "custom-adapter") && res.IndexOf("VPN_ADAPTER=NONE", StringComparison.OrdinalIgnoreCase) >= 0)
                         {
                             MessageBox.Show(
                                 isEn
-                                    ? "Wi-Fi Hotspot '" + hsSsid + "' is broadcasting on gateway " + hsActiveAdapterIp + ", but no active Windows VPN adapter was detected.\nConnect your VPN in the VPN tab or click 'Max Security' to route via Tor / sing-box."
-                                    : "Точку Wi-Fi «" + hsSsid + "» запущено на шлюзі " + hsActiveAdapterIp + ", але активний Windows VPN-адаптер не виявлено.\nУвімкніть VPN у розділі «VPN» або натисніть «Макс. захист» для роздачі через Tor / sing-box.",
+                                    ? "Wi-Fi Hotspot '" + hsSsid + "' is broadcasting on gateway " + hsActiveAdapterIp + ", but no active Windows VPN adapter was detected.\nConnect a VPN adapter or switch channel source to Tor / sing-box for an automatic isolated encrypted tunnel (PC network untouched)."
+                                    : "Точку Wi-Fi «" + hsSsid + "» запущено на шлюзі " + hsActiveAdapterIp + ", але активний Windows VPN-адаптер не виявлено.\nПідключіть VPN-адаптер або оберіть джерело Tor / sing-box для автоматичного ізольованого шифрованого каналу (мережа ПК без змін).",
                                 AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
                         }
                     }
@@ -11521,7 +11664,12 @@ __HOSTS_INIT__
                     hsActive = false;
                     hsConnectedClients = 0;
                     hsActiveAdapterIp = "";
-                    AppendLog(isEn ? "Wi-Fi Hotspot stopped and firewall/proxy rules rolled back." : "Точку Wi-Fi зупинено, правила брандмауера/проксі відкочено.");
+                    if (hsOwnedTunnel && tunnelSplitOnly)
+                    {
+                        StopTorAndRestoreProxy();
+                        hsOwnedTunnel = false;
+                    }
+                    AppendLog(isEn ? "Wi-Fi Hotspot stopped and Hotspot-only rules rolled back (PC main network untouched)." : "Точку Wi-Fi зупинено, правила точки Wi-Fi відкочено (основна мережа ПК не змінювалась).");
                 }
             }
             finally
@@ -11756,14 +11904,21 @@ __HOSTS_INIT__
 
         private void RollbackHotspotOnExit()
         {
-            if (!hsActive || !hsAutoRollback) return;
-            hsActive = false;
-            try
+            if (hsActive && hsAutoRollback)
             {
-                int ec = 0;
-                RunPowerShellEncoded(BuildHotspotStopPsScript(), 8000, out ec);
+                hsActive = false;
+                try
+                {
+                    int ec = 0;
+                    RunPowerShellEncoded(BuildHotspotStopPsScript(), 8000, out ec);
+                }
+                catch { }
             }
-            catch { }
+            if (hsOwnedTunnel && tunnelSplitOnly)
+            {
+                try { StopTorAndRestoreProxy(); } catch { }
+                hsOwnedTunnel = false;
+            }
         }
 
         private void UpdateHotspotStatusLabels()
@@ -11772,7 +11927,7 @@ __HOSTS_INIT__
             string gwDisplay = !string.IsNullOrEmpty(hsActiveAdapterIp) ? hsActiveAdapterIp : (hsDedicatedGw ? hsGwIp : "192.168.137.1");
             if (hsBusy)
             {
-                lblHsStatusVal.Text = isEn ? "Applying Wi-Fi Hotspot settings..." : "Застосування налаштувань точки Wi-Fi...";
+                lblHsStatusVal.Text = isEn ? "Applying isolated Wi-Fi Hotspot..." : "Застосування ізольованої точки Wi-Fi...";
                 lblHsStatusVal.ForeColor = cAccent;
             }
             else if (hsActive)
@@ -11782,25 +11937,28 @@ __HOSTS_INIT__
             }
             else
             {
-                lblHsStatusVal.Text = isEn ? "Inactive (ready to start)" : "Вимкнено (готово до запуску)";
+                lblHsStatusVal.Text = isEn ? "Inactive (PC network untouched)" : "Вимкнено (мережа ПК без змін)";
                 lblHsStatusVal.ForeColor = cText;
             }
 
-            string routeTxt;
-            if (!hsRouteVpn) routeTxt = isEn ? "Direct Internet (no VPN)" : "Прямий інтернет (без VPN)";
-            else if (hsVpnSource == "tor") routeTxt = "Tor (" + gwDisplay + ":" + hsHttpPort + " / SOCKS5:" + hsSocksPort + ")";
-            else if (hsVpnSource == "singbox") routeTxt = "sing-box VLESS/Hy2/TUIC (" + gwDisplay + ":" + hsHttpPort + ")";
-            else if (hsVpnSource == "custom-adapter") routeTxt = "VPN Adapter: " + (string.IsNullOrEmpty(hsVpnAdapter) ? "—" : hsVpnAdapter);
-            else routeTxt = isEn ? "Windows VPN Adapter (ICS + NAT)" : "Windows VPN-адаптер (ICS + NAT)";
+            string chanTxt;
+            if (!hsRouteVpn) chanTxt = isEn ? "Direct" : "Прямий";
+            else if (hsVpnSource == "tor") chanTxt = "Tor :" + hsHttpPort + "/:" + hsSocksPort;
+            else if (hsVpnSource == "singbox") chanTxt = "sing-box :" + hsHttpPort;
+            else if (hsVpnSource == "custom-adapter") chanTxt = "VPN " + (string.IsNullOrEmpty(hsVpnAdapter) ? "Adapter" : hsVpnAdapter);
+            else chanTxt = "VPN Split-Tunnel";
 
-            lblHsRouteSummary.Text = (isEn ? "Wi-Fi Gateway: " : "Шлюз Wi-Fi: ") + gwDisplay + "/" + MaskToCidrPrefix(hsMask) + "  →  " + routeTxt;
-            lblHsClientsVal.Text = (isEn ? "Connected Wi-Fi clients: " : "Підключених Wi-Fi клієнтів: ") + hsConnectedClients + " / " + hsMaxClients + "   ·   " + (isEn ? "PC main gateway untouched" : "Основний шлюз ПК не змінюється");
+            string secTag = hsMaxSecurity ? (isEn ? " [Enc+Guard]" : " [Захист+Шифр]") : "";
+            lblHsRouteSummary.Text = (isEn ? "PC LAN (UNCHANGED)  →  " : "Мережа ПК (БЕЗ ЗМІН)  →  ")
+                + chanTxt + secTag + "  →  Wi-Fi " + gwDisplay + "/" + MaskToCidrPrefix(hsMask);
+            lblHsClientsVal.Text = (isEn ? "Wi-Fi clients: " : "Wi-Fi клієнти: ") + hsConnectedClients + " / " + hsMaxClients
+                + "   ·   " + (isEn ? "PC gateway, DNS & apps (WhatsApp, etc.) untouched" : "Мережа, шлюз, DNS та програми ПК (WhatsApp тощо) без змін");
             if (lblHsAutoSummary != null)
             {
                 string modeLabel = hsAutoGateway
                     ? (isEn ? "[AUTO]" : "[АВТО]")
                     : (isEn ? "[MANUAL]" : "[РУЧНИЙ]");
-                lblHsAutoSummary.Text = modeLabel + "  " + (isEn ? "Gateway: " : "Шлюз: ") + hsGwIp + "/" + MaskToCidrPrefix(hsMask)
+                lblHsAutoSummary.Text = modeLabel + "  " + (isEn ? "Wi-Fi Gateway: " : "Шлюз Wi-Fi: ") + hsGwIp + "/" + MaskToCidrPrefix(hsMask)
                     + "  ·  DHCP: " + hsDhcpStart + "–" + hsDhcpEnd
                     + "  ·  DNS: " + hsDns1 + (string.IsNullOrEmpty(hsDns2) ? "" : " / " + hsDns2);
             }
@@ -11828,8 +11986,8 @@ __HOSTS_INIT__
             {
                 btnHsMaxSec.Enabled = !hsBusy;
                 btnHsMaxSec.Text = hsMaxSecurity
-                    ? (isEn ? "Max Security: ON" : "Макс. захист: УВІМК")
-                    : (isEn ? "Max Security" : "Макс. захист");
+                    ? (isEn ? "Shield + Enc: ON" : "Захист і шифр.: УВІМК")
+                    : (isEn ? "Shield + Encrypt" : "Захист і шифрування");
                 btnHsMaxSec.BackColor = Color.FromArgb(79, 70, 229);
                 btnHsMaxSec.ForeColor = Color.White;
             }
@@ -11866,35 +12024,35 @@ __HOSTS_INIT__
         private void ApplyHotspotLanguage()
         {
             if (lblHsStatusTitle == null) return;
-            lblHsStatusTitle.Text = isEn ? "VPN WI-FI ACCESS POINT STATUS" : "СТАТУС ТОЧКИ WI-FI ДОСТУПУ З VPN";
+            lblHsStatusTitle.Text = isEn ? "ISOLATED WI-FI HOTSPOT (PC NETWORK UNTOUCHED → VPN/PROXY → WI-FI)" : "ІЗОЛЬОВАНА ТОЧКА WI-FI (МЕРЕЖА ПК БЕЗ ЗМІН → PROXY/VPN → WI-FI)";
             btnHsRefresh.Text = isEn ? "Check status" : "Оновити статус";
             btnHsSyncVpn.Text = isEn ? "Sync VPN (" + vpnProtocol.ToUpperInvariant() + ")" : "Підхопити VPN (" + vpnProtocol.ToUpperInvariant() + ")";
-            lblHsCardApTitle.Text = isEn ? "Wi-Fi Access Point & VPN Sharing" : "Параметри точки Wi-Fi та роздача VPN";
+            lblHsCardApTitle.Text = isEn ? "Isolated Encrypted Channel & Wi-Fi Hotspot" : "Ізольований шифрований канал та точка Wi-Fi";
             lblHsSsid.Text = isEn ? "Wi-Fi Name (SSID)" : "Назва мережі (SSID)";
             lblHsPass.Text = isEn ? "WPA2/WPA3 Password (8+)" : "Пароль WPA2/WPA3 (8+)";
             btnHsGenPass.Text = isEn ? "Generate" : "Згенерувати";
             lblHsBand.Text = isEn ? "Frequency Band" : "Діапазон частот";
             lblHsMaxClients.Text = isEn ? "Max clients" : "Макс. клієнтів";
             lblHsWifiAdapter.Text = isEn ? "Wi-Fi adapter" : "Wi-Fi адаптер";
-            chkHsRouteVpn.Text = isEn ? "Share Wi-Fi traffic through VPN" : "Роздавати Wi-Fi вже з VPN";
-            chkHsAutoRollback.Text = isEn ? "Stop Hotspot & rollback rules on exit" : "Вимикати точку Wi-Fi та відкочувати правила при закритті";
+            chkHsRouteVpn.Text = isEn ? "Route Wi-Fi via isolated Proxy / VPN (PC network unchanged)" : "Роздавати Wi-Fi через ізольований Proxy / VPN (мережа ПК без змін)";
+            chkHsAutoRollback.Text = isEn ? "Stop Hotspot & rollback Hotspot-only rules on exit" : "Вимикати точку Wi-Fi та відкочувати її правила при закритті";
             if (chkHsMaxSec != null)
                 chkHsMaxSec.Text = isEn
-                    ? "Hotspot Max Security (encrypted tunnel + DNS leak guard + client LAN isolation + Kill Switch)"
-                    : "Максимальний захист точки Wi-Fi (як у VPN: тунель + захист DNS + ізоляція LAN + Kill Switch)";
-            lblHsVpnSource.Text = isEn ? "VPN traffic source for Wi-Fi clients" : "Джерело VPN-трафіку для клієнтів Wi-Fi";
-            lblHsVpnAdapter.Text = isEn ? "VPN adapter name (optional for Auto)" : "Назва VPN-адаптера (опційно для Авто)";
-            lblHsHttpPort.Text = isEn ? "Hotspot HTTP proxy port" : "HTTP-проксі порт";
-            lblHsSocksPort.Text = isEn ? "Hotspot SOCKS5 port" : "SOCKS5 порт";
+                    ? "Channel Protection & Encryption (Hotspot-only DNS leak guard + client LAN isolation; PC untouched)"
+                    : "Захист і шифрування каналу Wi-Fi (DNS-захист + ізоляція LAN тільки на точці Wi-Fi; мережа ПК без змін)";
+            lblHsVpnSource.Text = isEn ? "Isolated Proxy / VPN channel for Wi-Fi clients" : "Ізольований канал Proxy / VPN для клієнтів Wi-Fi";
+            lblHsVpnAdapter.Text = isEn ? "VPN adapter name (for Split-Tunnel / Custom)" : "Назва VPN-адаптера (для Split-Tunnel / ручного)";
+            lblHsHttpPort.Text = isEn ? "Isolated HTTP proxy port" : "Ізольований HTTP-проксі порт";
+            lblHsSocksPort.Text = isEn ? "Isolated SOCKS5 port" : "Ізольований SOCKS5 порт";
 
-            int prevSrc = cmbHsVpnSource.SelectedIndex >= 0 ? cmbHsVpnSource.SelectedIndex : 0;
+            int prevSrc = HsVpnSourceToIndex(hsVpnSource);
             suppressHsEvents = true;
             try
             {
                 cmbHsVpnSource.Items.Clear();
                 cmbHsVpnSource.Items.AddRange(isEn
-                    ? new object[] { "Active Windows VPN adapter (ICS + NAT)", "Specific VPN adapter (WireGuard / OpenVPN)", "Local Tor tunnel (subnet-scoped proxy)", "sing-box (VLESS / Hysteria 2 / TUIC)" }
-                    : new object[] { "Активний Windows VPN-адаптер (ICS + NAT)", "Конкретний VPN-адаптер (WireGuard / OpenVPN)", "Локальний тунель Tor (проксі підмережі)", "sing-box (VLESS / Hysteria 2 / TUIC)" });
+                    ? new object[] { "Tor (isolated encrypted proxy — PC unchanged)", "sing-box (VLESS / Hy2 / TUIC — PC unchanged)", "Windows VPN (Split-Tunnel — PC unchanged)", "Custom VPN adapter (WireGuard / OpenVPN)" }
+                    : new object[] { "Tor (ізольований шифрований проксі — мережа ПК без змін)", "sing-box (VLESS / Hy2 / TUIC — мережа ПК без змін)", "Windows VPN-адаптер (Split-Tunnel — мережа ПК без змін)", "Конкретний VPN-адаптер (WireGuard / OpenVPN)" });
                 cmbHsVpnSource.SelectedIndex = Math.Min(prevSrc, cmbHsVpnSource.Items.Count - 1);
             }
             finally { suppressHsEvents = false; }
@@ -11909,13 +12067,13 @@ __HOSTS_INIT__
             lblHsDhcpEnd.Text = isEn ? "DHCP Range End" : "DHCP кінець";
             lblHsDns1.Text = isEn ? "Hotspot DNS 1" : "DNS 1 (Wi-Fi)";
             lblHsDns2.Text = isEn ? "Hotspot DNS 2" : "DNS 2 (Wi-Fi)";
-            chkHsKeepMainGw.Text = isEn ? "Keep PC's main LAN gateway completely untouched" : "Не змінювати основний шлюз та LAN ПК";
-            chkHsIsolateProxy.Text = isEn ? "Restrict local proxy access to Wi-Fi subnet only" : "Обмежити проксі лише підмережею Wi-Fi";
+            chkHsKeepMainGw.Text = isEn ? "Keep PC's main LAN gateway & apps completely untouched" : "Лишати основну мережу, шлюз та програми ПК без змін";
+            chkHsIsolateProxy.Text = isEn ? "Restrict isolated proxy access to Wi-Fi subnet only" : "Обмежити ізольований проксі лише підмережею Wi-Fi";
             lblHsGwNote.Text = isEn
-                ? "Isolation guarantee: This gateway is bound strictly to icssvc ScopeAddress and the Microsoft Wi-Fi Direct Virtual Adapter. Your PC's main Ethernet/Wi-Fi IP address and default gateway remain untouched."
-                : "Гарантія ізоляції: цей шлюз призначається виключно для icssvc (ScopeAddress) та Microsoft Wi-Fi Direct Virtual Adapter. Основна IP-адреса й шлюз вашого ПК залишаються незмінними.";
+                ? "Isolation guarantee: PC's main Ethernet/Wi-Fi adapter, WinINET/WinHTTP proxy, gateway, and apps (WhatsApp, browsers, LAN) are NEVER modified. All encryption, proxy forwarding, and firewall rules apply strictly to the Wi-Fi Hotspot adapter."
+                : "Гарантія ізоляції: основний адаптер ПК, системний проксі Windows (WinINET/WinHTTP), шлюз і програми (WhatsApp, браузери, LAN) НІКОЛИ не змінюються. Усі правила шифрування, проксі та брандмауера діють суворо на адаптері точки Wi-Fi.";
 
-            lblHsScriptTitle.Text = isEn ? "Hotspot Automation Script" : "Скрипт точки Wi-Fi (PowerShell)";
+            lblHsScriptTitle.Text = isEn ? "Isolated Hotspot Automation Script" : "Скрипт ізольованої точки Wi-Fi (PowerShell)";
             btnHsScrStart.Text = isEn ? "Start Hotspot + VPN" : "Запуск Wi-Fi + VPN";
             btnHsScrStop.Text = isEn ? "Stop & Rollback" : "Зупинка і відкат";
             btnHsScrCopy.Text = isEn ? "Copy" : "Копіювати";

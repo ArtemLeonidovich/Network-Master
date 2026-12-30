@@ -37,9 +37,9 @@ export const DEFAULT_HOTSPOT_CONFIG: HotspotConfig = {
   maxClients: 8,
   wifiAdapter: 'Wi-Fi',
   routeViaVpn: true,
-  vpnSource: 'auto-vpn',
+  vpnSource: 'tor',
   vpnAdapterName: 'VPN-Netherlands-Amsterdam',
-  maxSecurity: false,
+  maxSecurity: true,
   dedicatedGatewayOnly: true,
   gatewayMode: 'auto',
   gatewayIp: '192.168.137.1',
@@ -293,8 +293,8 @@ export function validateHotspotConfig(
   if (cfg.routeViaVpn && (cfg.vpnSource === 'tor' || cfg.vpnSource === 'singbox')) {
     warnings.push(
       isUk
-        ? `Для ${cfg.vpnSource === 'tor' ? 'Tor' : 'sing-box'} точка доступу піднімає ізольований проксі-шлюз (${cfg.gatewayIp}:${cfg.proxyPort}) доступний лише клієнтам Wi-Fi. Для прозорої маршрутизації всіх додатків без налаштування проксі на телефоні оберіть активний Windows VPN-адаптер.`
-        : `For ${cfg.vpnSource === 'tor' ? 'Tor' : 'sing-box'}, the hotspot exposes an isolated proxy gateway (${cfg.gatewayIp}:${cfg.proxyPort}) reachable only by Wi-Fi clients. For transparent routing of all apps without client proxy settings, use an active Windows VPN adapter.`
+        ? `Ізольований канал ${cfg.vpnSource === 'tor' ? 'Tor (Onion + TLS)' : 'sing-box (VLESS+Reality / Hy2 / TUIC)'}: мережа ПК лишається БЕЗ ЗМІН (WhatsApp та всі програми ПК працюють напряму), а точка Wi-Fi відкриває шифрований проксі-шлюз ${cfg.gatewayIp}:${cfg.proxyPort} виключно для підключених Wi-Fi клієнтів.`
+        : `Isolated ${cfg.vpnSource === 'tor' ? 'Tor (Onion + TLS)' : 'sing-box (VLESS+Reality / Hy2 / TUIC)'} channel: your PC's main network stays UNTOUCHED (WhatsApp & desktop apps work directly), while the Wi-Fi Hotspot exposes encrypted proxy gateway ${cfg.gatewayIp}:${cfg.proxyPort} exclusively to Hotspot clients.`
     );
   }
 
@@ -338,12 +338,13 @@ export function buildHotspotScripts(
 
     const lines: string[] = [
       '#Requires -RunAsAdministrator',
-      '# Advanced Network Master — Reliable Windows Wi-Fi Hotspot over VPN',
-      `# SSID: ${ssid} | Band: ${cfg.band.toUpperCase()} | Max Security: ${cfg.maxSecurity ? 'ON' : 'OFF'}`,
-      `# Dedicated Wi-Fi Gateway ONLY: ${gw}/${cidr} (${netCidr}) — PC main LAN stays untouched.`,
+      '# Advanced Network Master — 3-Stage Isolated Wi-Fi Hotspot Pipeline',
+      '# [Stage 1: PC Main Network UNTOUCHED] -> [Stage 2: Isolated Encrypted Proxy/VPN Channel] -> [Stage 3: Wi-Fi Hotspot]',
+      `# SSID: ${ssid} | Band: ${cfg.band.toUpperCase()} | Channel Protection & Encryption: ${cfg.maxSecurity ? 'ON' : 'OFF'}`,
+      `# Dedicated Wi-Fi Gateway ONLY: ${gw}/${cidr} (${netCidr}) — PC LAN, Gateway, DNS, WinINET & WinHTTP Proxy stay 100% UNCHANGED.`,
       "$ErrorActionPreference = 'Stop'",
       '',
-      '# 1. Ensure Wi-Fi radio & Windows Mobile Hotspot services (WlanSvc, icssvc) are enabled and running',
+      '# STAGE 1: Keep PC main internet untouched — only ensure Wi-Fi radio & WlanSvc are ready for SoftAP',
       'try {',
       "  Set-Service -Name 'WlanSvc' -StartupType Automatic -ErrorAction SilentlyContinue",
       "  if ((Get-Service -Name 'WlanSvc' -ErrorAction SilentlyContinue).Status -ne 'Running') { Start-Service -Name 'WlanSvc' -ErrorAction SilentlyContinue }",
@@ -356,7 +357,7 @@ export function buildHotspotScripts(
 
     if (cfg.dedicatedGatewayOnly) {
       lines.push(
-        '# 2. Configure dedicated Hotspot gateway in SharedAccess\\Parameters (ONLY restart icssvc if IP changed)',
+        '# Configure isolated Hotspot subnet in SharedAccess\\Parameters (ONLY restart icssvc if IP changed; PC LAN untouched)',
         "$icsKey = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters'",
         '$needIcsRestart = $false',
         'if (Test-Path $icsKey) {',
@@ -378,7 +379,7 @@ export function buildHotspotScripts(
     }
 
     lines.push(
-      '# 3. Configure SSID, WPA2/WPA3 Passphrase, Band & Start Windows Mobile Hotspot (WinRT)',
+      '# STAGE 3 (SoftAP Setup): Configure SSID, WPA2/WPA3 Passphrase, Compatible Band & Start Windows Mobile Hotspot',
       'Add-Type -AssemblyName System.Runtime.WindowsRuntime',
       '$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq \'AsTask\' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq \'IAsyncOperation`1\' })[0]',
       '$asTaskAction = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq \'AsTask\' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq \'IAsyncAction\' })[0]',
@@ -414,7 +415,7 @@ export function buildHotspotScripts(
       '$startRes = Await-WinRt ($mgr.StartTetheringAsync()) ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult])',
       "if ($startRes.Status.ToString() -ne 'Success') { throw ('Failed to start Wi-Fi Hotspot: ' + $startRes.Status.ToString()) }",
       '',
-      '# 4. Verify SoftAP is ON and read live Wi-Fi Direct Virtual Adapter IP (never tear down icssvc IP)',
+      '# Detect live Wi-Fi Direct Virtual Adapter IP (never tear down icssvc IP or touch PC main adapter)',
       '$actualGw = \'\'',
       '$hsAdapter = $null',
       'for ($try = 0; $try -lt 8; $try++) {',
@@ -442,21 +443,40 @@ export function buildHotspotScripts(
             : `Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and ($_.Name -match 'VPN|ANM-|WireGuard|Tun|TAP' -or $_.InterfaceDescription -match 'WAN Miniport|SSTP|L2TP|WireGuard|Wintun|TAP-Windows|OpenVPN') } | Select-Object -First 1`;
 
         lines.push(
-          '# 5. Enable forwarding between Hotspot virtual adapter and active VPN adapter (without breaking icssvc SoftAP)',
+          '# STAGE 2 (Isolated VPN Adapter): Keep PC main route via Split-Tunneling and forward ONLY Hotspot traffic to VPN',
+          ...(cfg.keepMainGatewayUntouched
+            ? [
+                'try {',
+                ...(psVpn
+                  ? [`  Set-VpnConnection -Name '${psVpn}' -SplitTunneling $true -ErrorAction SilentlyContinue`]
+                  : ["  Get-VpnConnection -ErrorAction SilentlyContinue | Where-Object { $_.ConnectionStatus -eq 'Connected' } | ForEach-Object { Set-VpnConnection -Name $_.Name -SplitTunneling $true -ErrorAction SilentlyContinue }"]),
+                '} catch {}',
+              ]
+            : []),
           `$vpnAdapter = ${vpnMatchExpr}`,
           'if ($vpnAdapter -and $hsAdapter) {',
           '  Set-NetIPInterface -InterfaceIndex $hsAdapter.ifIndex -Forwarding Enabled -ErrorAction SilentlyContinue',
           '  Set-NetIPInterface -InterfaceIndex $vpnAdapter.ifIndex -Forwarding Enabled -ErrorAction SilentlyContinue',
-          '  Write-Host ("Hotspot traffic routed via active VPN adapter: " + $vpnAdapter.Name)',
+          '  Write-Host ("Isolated VPN channel active for Hotspot: " + $vpnAdapter.Name + " (PC main network untouched)")',
           '} else {',
-          '  Write-Warning "Active Windows VPN adapter not found. Connect Windows VPN first, or use Tor / sing-box."',
+          '  Write-Warning "Active VPN adapter not found. Connect a VPN adapter or switch Hotspot channel to Tor / sing-box."',
           '}',
           ''
         );
       } else {
-        const protoLabel = cfg.vpnSource === 'tor' ? 'Tor' : 'sing-box (VLESS / Hysteria 2 / TUIC)';
+        const protoLabel = cfg.vpnSource === 'tor' ? 'Tor (Onion + TLS)' : 'sing-box (VLESS+Reality / Hysteria 2 / TUIC)';
         lines.push(
-          `# 5. Expose local ${protoLabel} encrypted tunnel ONLY on live Hotspot gateway ($actualGw)`,
+          `# STAGE 2 (Isolated Encrypted Proxy/VPN Channel): Verify local ${protoLabel} on 127.0.0.1:${httpPort} (PC system proxy stays OFF)`,
+          '$tunnelReady = $false',
+          'try {',
+          `  $tc = New-Object System.Net.Sockets.TcpClient`,
+          `  $iar = $tc.BeginConnect('127.0.0.1', ${httpPort}, $null, $null)`,
+          '  if ($iar.AsyncWaitHandle.WaitOne(800, $false) -and $tc.Connected) { $tunnelReady = $true }',
+          '  $tc.Close()',
+          '} catch {}',
+          'if (-not $tunnelReady) {',
+          `  Write-Warning "Local encrypted tunnel on 127.0.0.1:${httpPort} is not listening yet. Start it in split/isolated mode (without changing Windows system proxy)."`,
+          '}',
           `netsh interface portproxy delete v4tov4 listenaddress=$actualGw listenport=${httpPort} 2>$null | Out-Null`,
           `netsh interface portproxy add v4tov4 listenaddress=$actualGw listenport=${httpPort} connectaddress=127.0.0.1 connectport=${httpPort} | Out-Null`,
           ...(cfg.vpnSource === 'tor'
@@ -467,7 +487,7 @@ export function buildHotspotScripts(
             : []),
           "Remove-NetFirewallRule -DisplayName 'ANM-Hotspot-VPN-Proxy' -ErrorAction SilentlyContinue",
           `New-NetFirewallRule -DisplayName 'ANM-Hotspot-VPN-Proxy' -Direction Inbound -Action Allow -Protocol TCP -LocalAddress $actualGw -LocalPort ${cfg.vpnSource === 'tor' ? `@(${httpPort},${socksPort})` : `${httpPort}`} -RemoteAddress $actualSubnet | Out-Null`,
-          `Write-Host ("Wi-Fi clients VPN HTTP proxy: " + $actualGw + ":${httpPort}${cfg.vpnSource === 'tor' ? ` (SOCKS5: " + $actualGw + ":${socksPort})` : ''}")`,
+          `Write-Host ("Isolated encrypted Wi-Fi proxy ready: HTTP " + $actualGw + ":${httpPort}${cfg.vpnSource === 'tor' ? ` | SOCKS5 " + $actualGw + ":${socksPort}` : ''} (PC main network untouched)")`,
           ''
         );
       }
@@ -475,12 +495,20 @@ export function buildHotspotScripts(
 
     if (cfg.maxSecurity) {
       lines.push(
-        '# 6. Hotspot Max Security Hardening (DNS Leak Guard + Client LAN Isolation + Kill Switch)',
+        '# STAGE 2b (Hotspot-ONLY Protection & Encryption): Scoped strictly to $hsAdapter / $actualSubnet — ZERO impact on PC apps',
         "Get-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue",
-        `New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Allow' -Direction Outbound -Action Allow -Protocol UDP -RemotePort 53 -LocalAddress $actualSubnet -RemoteAddress @('${dns1}','${dns2}',$actualGw) -ErrorAction SilentlyContinue | Out-Null`,
-        "New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Block' -Direction Outbound -Action Block -Protocol UDP -RemotePort 53 -LocalAddress $actualSubnet -ErrorAction SilentlyContinue | Out-Null",
-        "New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-LAN-Isolate' -Direction Inbound -Action Block -RemoteAddress $actualSubnet -LocalAddress @('192.168.0.0/16','10.0.0.0/8','172.16.0.0/12') -ErrorAction SilentlyContinue | Out-Null",
-        `New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-GW-Allow' -Direction Inbound -Action Allow -RemoteAddress $actualSubnet -LocalAddress $actualGw -ErrorAction SilentlyContinue | Out-Null`,
+        'if ($hsAdapter) {',
+        `  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Allow' -Direction Outbound -Action Allow -InterfaceAlias $hsAdapter.Name -Protocol UDP -RemotePort 53 -RemoteAddress @('${dns1}','${dns2}',$actualGw) -ErrorAction SilentlyContinue | Out-Null`,
+        "  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Block' -Direction Outbound -Action Block -InterfaceAlias $hsAdapter.Name -Protocol UDP -RemotePort 53 -ErrorAction SilentlyContinue | Out-Null",
+        "  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-TCP-Block' -Direction Outbound -Action Block -InterfaceAlias $hsAdapter.Name -Protocol TCP -RemotePort 53 -ErrorAction SilentlyContinue | Out-Null",
+        "  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-LAN-Isolate' -Direction Inbound -Action Block -InterfaceAlias $hsAdapter.Name -RemoteAddress $actualSubnet -LocalAddress @('192.168.0.0/16','10.0.0.0/8','172.16.0.0/12') -ErrorAction SilentlyContinue | Out-Null",
+        "  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-GW-Allow' -Direction Inbound -Action Allow -InterfaceAlias $hsAdapter.Name -RemoteAddress $actualSubnet -LocalAddress $actualGw -ErrorAction SilentlyContinue | Out-Null",
+        '} else {',
+        `  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Allow' -Direction Outbound -Action Allow -Protocol UDP -RemotePort 53 -LocalAddress $actualSubnet -RemoteAddress @('${dns1}','${dns2}',$actualGw) -ErrorAction SilentlyContinue | Out-Null`,
+        "  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Block' -Direction Outbound -Action Block -Protocol UDP -RemotePort 53 -LocalAddress $actualSubnet -ErrorAction SilentlyContinue | Out-Null",
+        "  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-LAN-Isolate' -Direction Inbound -Action Block -RemoteAddress $actualSubnet -LocalAddress @('192.168.0.0/16','10.0.0.0/8','172.16.0.0/12') -ErrorAction SilentlyContinue | Out-Null",
+        "  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-GW-Allow' -Direction Inbound -Action Allow -RemoteAddress $actualSubnet -LocalAddress $actualGw -ErrorAction SilentlyContinue | Out-Null",
+        '}',
         ''
       );
     }
@@ -488,7 +516,7 @@ export function buildHotspotScripts(
     lines.push(
       "if ($mgr.TetheringOperationalState.ToString() -ne 'On') { throw 'Hotspot stopped unexpectedly after configuration.' }",
       '$liveSsid = $mgr.GetCurrentAccessPointConfiguration().Ssid',
-      'Write-Host ("Wi-Fi Hotspot active and visible! SSID: " + $liveSsid + " | Gateway: " + $actualGw)'
+      'Write-Host ("Wi-Fi Hotspot active and visible! SSID: " + $liveSsid + " | Gateway: " + $actualGw + " | PC main network: UNTOUCHED")'
     );
 
     const stopLines: string[] = [
@@ -565,9 +593,17 @@ export function buildHotspotScripts(
             'sudo iptables -t nat -C POSTROUTING -s "$HS_NET" -o "$VPN_IF" -j MASQUERADE 2>/dev/null || sudo iptables -t nat -A POSTROUTING -s "$HS_NET" -o "$VPN_IF" -j MASQUERADE',
             'sudo iptables -C FORWARD -i "$WIFI_IF" -o "$VPN_IF" -s "$HS_NET" -j ACCEPT 2>/dev/null || sudo iptables -A FORWARD -i "$WIFI_IF" -o "$VPN_IF" -s "$HS_NET" -j ACCEPT',
             'sudo iptables -C FORWARD -i "$VPN_IF" -o "$WIFI_IF" -d "$HS_NET" -m state --state RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || sudo iptables -A FORWARD -i "$VPN_IF" -o "$WIFI_IF" -d "$HS_NET" -m state --state RELATED,ESTABLISHED -j ACCEPT',
+            ...(cfg.maxSecurity
+              ? [
+                  '# 3. Hotspot-only LAN isolation & DNS leak guard (PC main network untouched)',
+                  'sudo iptables -C FORWARD -i "$WIFI_IF" -s "$HS_NET" -d 192.168.0.0/16 -j DROP 2>/dev/null || sudo iptables -I FORWARD 1 -i "$WIFI_IF" -s "$HS_NET" -d 192.168.0.0/16 -j DROP',
+                  'sudo iptables -C FORWARD -i "$WIFI_IF" -s "$HS_NET" -d 10.0.0.0/8 -j DROP 2>/dev/null || sudo iptables -I FORWARD 1 -i "$WIFI_IF" -s "$HS_NET" -d 10.0.0.0/8 -j DROP',
+                  'sudo iptables -C FORWARD -i "$WIFI_IF" -s "$HS_NET" ! -o "$VPN_IF" -j DROP 2>/dev/null || sudo iptables -A FORWARD -i "$WIFI_IF" -s "$HS_NET" ! -o "$VPN_IF" -j DROP',
+                ]
+              : []),
           ]
         : []),
-      `echo "Wi-Fi Hotspot '${shSsid}' active on dedicated gateway ${gw}/${cidr}"`,
+      `echo "Wi-Fi Hotspot '${shSsid}' active on dedicated gateway ${gw}/${cidr} (PC main network untouched)"`,
     ].join('\n');
 
     const stop = [
