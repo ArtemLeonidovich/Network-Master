@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.20';
+export const APP_VERSION = '1.1.21';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.21',
+    date: '2026-12-30',
+    changes: {
+      uk: [
+        'Реалізовано 3-режимний автоматичний запуск точки доступу Wi-Fi (вирішує WiFiDeviceOff на адаптерах Intel Dual Band Wireless-N 7260 та Windows 11 25H2): Режим 1 — Windows Mobile Hotspot (2.4 ГГц + SharedAccess), Режим 2 — прямий WinRT WiFiDirectAdvertisementPublisher у режимі Legacy SoftAP (повністю обходить відмову служби icssvc), Режим 3 — класичний NDIS Hosted Network (netsh wlan hostednetwork). Основна мережа ПК і системний проксі лишаються 100% без змін.',
+        'Додано менеджер драйвера Wi-Fi адаптера у розділі «Точка Wi-Fi»: кнопка «Оновити / оптимізувати драйвер Wi-Fi» автоматично створює повну резервну копію поточного драйвера й параметрів у %ProgramData%\\AdvancedNetworkMaster\\DriverBackup, шукає офіційні WHQL-оновлення у Windows Update, застосовує безпечний SoftAP NDIS-тюнінг (вимкнення сну Wi-Fi, MIMO SMPS, U-APSD) і для Intel 7260 пропонує пряме завантаження фінального офіційного WHQL-драйвера 18.33.17.1.',
+        'Додано кнопки «Встановити .INF / .CAB» (автоматичне розпакування .cab та інсталяція через pnputil) і «Відкотити до оригінального драйвера» (системний відкат Windows DiRollbackDriver + відновлення збереженої резервної копії оригінального OEM-драйвера та параметрів адаптера).',
+      ],
+      en: [
+        'Added a 3-engine automatic Wi-Fi Hotspot cascade (resolving WiFiDeviceOff on Intel Dual Band Wireless-N 7260 & Windows 11 25H2): Engine 1 — Windows Mobile Hotspot (2.4 GHz + SharedAccess), Engine 2 — direct WinRT WiFiDirectAdvertisementPublisher Legacy SoftAP (completely bypassing icssvc WiFiDeviceOff), Engine 3 — classic NDIS Hosted Network (netsh wlan hostednetwork), keeping the PC main network and system proxy 100% untouched.',
+        'Added a Wi-Fi Adapter Driver Manager in the Wi-Fi Hotspot section: "Update & Optimize Wi-Fi Driver" creates an immutable backup of your original driver & adapter settings in %ProgramData%\\AdvancedNetworkMaster\\DriverBackup, searches Windows Update for WHQL-signed Wi-Fi drivers, applies safe SoftAP NDIS tuning (disables Wi-Fi power-save sleep, MIMO SMPS & U-APSD), and offers a direct link to the final official Intel 7260 WHQL driver 18.33.17.1.',
+        'Added "Install .INF / .CAB Driver" (auto-extracts .cab packages and installs via pnputil) and "Rollback to Original Driver" (invokes native Windows DiRollbackDriver via newdev.dll and restores the backed-up original OEM driver & NDIS properties).',
+      ],
+    },
+  },
   {
     version: '1.1.20',
     date: '2026-12-30',

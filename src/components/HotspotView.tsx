@@ -8,7 +8,9 @@ import {
   Check,
   ChevronDown,
   Copy,
+  Cpu,
   Download,
+  ExternalLink,
   Eye,
   EyeOff,
   Info,
@@ -20,6 +22,7 @@ import {
   Play,
   Power,
   Radio,
+  RotateCcw,
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
@@ -34,6 +37,8 @@ import {
   HotspotConfig,
   HotspotVpnSource,
   buildHotspotScripts,
+  buildWifiDriverRollbackScript,
+  buildWifiDriverUpdateScript,
   deriveDhcpRangeFromGateway,
   generateStrongHotspotPassword,
   resolveAutoHotspotGateway,
@@ -774,6 +779,73 @@ export function HotspotView({
           </div>
         </div>
       </section>
+
+      {/* Wi-Fi Adapter Driver Manager & SoftAP Compatibility Card */}
+      {targetOS === 'windows' && (
+        <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-[#DCE8F2] dark:bg-[#1B2838] border border-[#C5D2DF] dark:border-[#3A5A75] flex items-center justify-center shrink-0 mt-0.5">
+                <Cpu className="w-4 h-4 text-[#1A75B8] dark:text-[#66C0F4]" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-xs font-semibold text-[#171A21] dark:text-white">
+                  {isUk
+                    ? 'Драйвер мережевого Wi-Fi адаптера та SoftAP (3-режимний запуск)'
+                    : 'Wi-Fi Adapter Driver Manager & 3-Engine SoftAP'}
+                </h3>
+                <p className="mt-0.5 text-[11px] text-[#4F6070] dark:text-[#B8C7D4] leading-snug">
+                  {isUk
+                    ? 'Створює повний бекап поточного драйвера, оновлює через Windows Update / .CAB/.INF, застосовує SoftAP NDIS-тюнінг (для Intel 7260 тощо) та дозволяє в 1 клік відкотитись до оригінального драйвера.'
+                    : 'Backs up your original driver, checks Windows Update / .CAB/.INF packages, applies SoftAP NDIS tuning (e.g. Intel 7260), and rolls back to the original driver in 1 click.'}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  onDownload(
+                    buildWifiDriverUpdateScript(effectiveConfig.wifiAdapter),
+                    'update_optimize_wifi_driver.ps1'
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-cyan-700 hover:bg-cyan-800 text-white border border-cyan-500 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {isUk ? 'Оновити / оптимізувати драйвер' : 'Update & Optimize Driver'}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onDownload(
+                    buildWifiDriverRollbackScript(effectiveConfig.wifiAdapter),
+                    'rollback_wifi_driver.ps1'
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-amber-700 hover:bg-amber-800 text-white border border-amber-500 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                {isUk ? 'Відкотити до оригінального' : 'Rollback to Original'}
+              </button>
+              <a
+                href="https://www.catalog.update.microsoft.com/Search.aspx?q=Intel+-+net+-+18.33.17.1"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium rounded-md border border-[#C5D2DF] dark:border-[#3A5A75] bg-[#F4F7FA] dark:bg-[#1B2838] text-[#1A75B8] dark:text-[#66C0F4] hover:border-[#1A9FFF] whitespace-nowrap"
+              >
+                <ExternalLink className="w-3 h-3" />
+                {isUk ? 'Intel 7260 (18.33.17.1 WHQL)' : 'Intel 7260 (18.33.17.1 WHQL)'}
+              </a>
+            </div>
+          </div>
+          <div className="rounded-lg bg-[#F4F7FA] dark:bg-[#101822]/85 border border-[#D7E2EC] dark:border-[#3A5A75]/60 px-3 py-2 text-[11px] text-[#4F6070] dark:text-[#9CB0C2] leading-relaxed">
+            {isUk
+              ? 'У Windows 11 перевірка підписів ядра (DSE/HVCI) блокує самопідписані .sys-драйвери, тому у Windows-додатку реалізовано 3-рівневий запуск SoftAP (1. Mobile Hotspot → 2. Wi-Fi Direct Legacy SoftAP в обхід icssvc → 3. Legacy Hosted Network) + безпечний NDIS-тюнінг і встановлення офіційних WHQL-пакетів (.CAB/.INF) із повним відкатом.'
+              : 'Windows 11 Kernel-Mode Code Signing (DSE/HVCI) blocks unsigned custom .sys drivers, so the Windows desktop app combines a 3-engine SoftAP cascade (1. Mobile Hotspot → 2. Wi-Fi Direct Legacy SoftAP bypassing icssvc → 3. Legacy Hosted Network) with safe NDIS tuning, signed WHQL .CAB/.INF installs, and 1-click rollback.'}
+          </div>
+        </section>
+      )}
 
       {/* Validation feedback */}
       {validation.errors.length > 0 && (

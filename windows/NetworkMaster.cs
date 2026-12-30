@@ -1,4 +1,4 @@
-// Advanced Network Master v1.1.20 — Portable Windows Desktop Application
+// Advanced Network Master v1.1.21 — Portable Windows Desktop Application
 // Developed by Artem Leonidovych
 
 using System;
@@ -25,8 +25,8 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("Artem Leonidovych")]
 [assembly: AssemblyProduct("Advanced Network Master")]
 [assembly: AssemblyCopyright("Developed by Artem Leonidovych")]
-[assembly: AssemblyVersion("1.1.20.0")]
-[assembly: AssemblyFileVersion("1.1.20.0")]
+[assembly: AssemblyVersion("1.1.21.0")]
+[assembly: AssemblyFileVersion("1.1.21.0")]
 
 namespace NetworkMasterPortable
 {
@@ -1220,7 +1220,7 @@ namespace NetworkMasterPortable
     public class MainForm : Form
     {
         private const string AppName = "Advanced Network Master";
-        private const string AppVersion = "1.1.20";
+        private const string AppVersion = "1.1.21";
         private const string AppAuthor = "Developed by Artem Leonidovych";
         private const string UpdateApi = "https://api.github.com/repos/ArtemLeonidovich/Network-Master/releases/latest";
         private const string LogoBase64 = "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";
@@ -1252,7 +1252,7 @@ namespace NetworkMasterPortable
         private string latestVersion = "";
         private string latestPublishedVersion = "";
         private string lastAutoPrefix = "";
-        private string latestExeName = "AdvancedNetworkMaster v" + "1.1.20" + ".exe";
+        private string latestExeName = "AdvancedNetworkMaster v" + "1.1.21" + ".exe";
         private bool routerUnlocked = false;
         private string currentShareRoot = "";
         private string currentBrowsePath = "";
@@ -1500,13 +1500,20 @@ namespace NetworkMasterPortable
         private int hsConnectedClients = 0;
         private string hsActiveAdapterIp = "";
         private string hsActiveAdapterName = "";
+        private string hsActiveEngine = "winrt";
+        private Process hsWfdHostProc = null;
+        private string hsWfdStopFile = "";
+        private bool hsDrvBusy = false;
+        private bool hsDrvInfoLoaded = false;
+        private string hsDrvLastInfo = "";
         private string hsScriptTab = "start";
         private bool suppressHsEvents = false;
         private bool exitConfirmed = false;
-        private CardPanel cardHsPackets, cardHsGw, cardHsScr;
+        private CardPanel cardHsPackets, cardHsDriver, cardHsGw, cardHsScr;
         private Panel pnlHsManualGw, pnlHsPktGraph;
         private Label lblHsStatusTitle, lblHsStatusVal, lblHsRouteSummary, lblHsClientsVal, lblHsValidation, lblHsAutoSummary;
         private Label lblHsPktTitle, lblHsPktTxVal, lblHsPktRxVal, lblHsPktMeta;
+        private Label lblHsDrvTitle, lblHsDrvInfo;
         private Label lblHsCardApTitle, lblHsCardGwTitle, lblHsSsid, lblHsPass, lblHsBand, lblHsMaxClients, lblHsWifiAdapter;
         private Label lblHsVpnSource, lblHsVpnAdapter, lblHsHttpPort, lblHsSocksPort;
         private Label lblHsGwIp, lblHsMask, lblHsDhcpStart, lblHsDhcpEnd, lblHsDns1, lblHsDns2, lblHsGwNote, lblHsScriptTitle;
@@ -1514,7 +1521,7 @@ namespace NetworkMasterPortable
         private ComboBox cmbHsBand, cmbHsVpnSource;
         private NumericUpDown numHsMaxClients, numHsHttpPort, numHsSocksPort;
         private ToggleSwitch chkHsRouteVpn, chkHsMaxSec, chkHsAutoGw, chkHsDedicatedGw, chkHsKeepMainGw, chkHsIsolateProxy, chkHsAutoRollback;
-        private Button btnHsToggle, btnHsMaxSec, btnHsSyncVpn, btnHsTest, btnHsRefresh, btnHsPktPause, btnHsPktClear, btnHsShowPass, btnHsGenPass, btnHsManualToggle, btnHsPreset192, btnHsPreset10, btnHsPreset172, btnHsScrStart, btnHsScrStop, btnHsScrCopy, btnHsScrSave;
+        private Button btnHsToggle, btnHsMaxSec, btnHsSyncVpn, btnHsTest, btnHsRefresh, btnHsDrvUpdate, btnHsDrvInstallFile, btnHsDrvRollback, btnHsPktPause, btnHsPktClear, btnHsShowPass, btnHsGenPass, btnHsManualToggle, btnHsPreset192, btnHsPreset10, btnHsPreset172, btnHsScrStart, btnHsScrStop, btnHsScrCopy, btnHsScrSave;
         private System.Windows.Forms.Timer hsPacketTimer;
         private bool hsPktPaused = false;
         private long hsPrevTxPkts = -1, hsPrevRxPkts = -1, hsPrevTxBytes = -1, hsPrevRxBytes = -1, hsPrevDrops = -1;
@@ -3676,7 +3683,7 @@ namespace NetworkMasterPortable
             if (key == "network") SwitchNetworkTab(activeNetworkTab);
             if (key == "updates") SwitchAboutTab(activeAboutTab);
             if (key == "vpn") SwitchVpnTab(activeVpnTab);
-            if (key == "hotspot") { if (hsAutoGateway) ApplyAutoHotspotGateway(); LayoutHotspotGatewayCard(); RefreshHotspotValidation(); RefreshHotspotScript(); UpdateHotspotButtonsAndTabs(); UpdateHotspotStatusLabels(); }
+            if (key == "hotspot") { if (hsAutoGateway) ApplyAutoHotspotGateway(); LayoutHotspotGatewayCard(); RefreshHotspotValidation(); RefreshHotspotScript(); UpdateHotspotButtonsAndTabs(); UpdateHotspotStatusLabels(); if (!hsDrvInfoLoaded) { var _d = RefreshWifiDriverInfoAsync(); } }
             if (key == "settings") RefreshSystemIntegrationToggles();
             RefreshHeaderMeta();
             if (key == "script") RefreshScript();
@@ -3916,7 +3923,7 @@ namespace NetworkMasterPortable
                 }
                 else if (c is Button && c.Parent is CardPanel)
                 {
-                    if (c != btnAutoDetect && c != btnModeStatic && c != btnModeDhcp && c != btnCheckUpdates && c != btnUpdateApp && c != btnNetMapScan && c != btnTopoPingAll && c != btnTopoLiveAll && c != btnTopoLiveOne && c != btnTopoHideId && c != btnTopoVpn && c != btnVpnHideIp && c != btnVpnConnect && c != btnVpnMaxSec && c != btnVpnNewIp && c != btnVpnTest && c != btnVpnTabConn && c != btnVpnTabApps && c != btnVpnAppLaunch && c != btnVpnAppTunnelToggle && c != btnVpnAppOpenAdd && c != btnVpnAppAddInline && c != btnVpnAppSaveScr && c != btnHsToggle && c != btnHsMaxSec && c != btnSetResetNetAll && c != btnSpeedStart && c != btnSpeedHideIp && c != btnNetTabSettings && c != btnNetTabTopology && c != btnAboutTabOverview && c != btnAboutTabGuide)
+                    if (c != btnAutoDetect && c != btnModeStatic && c != btnModeDhcp && c != btnCheckUpdates && c != btnUpdateApp && c != btnNetMapScan && c != btnTopoPingAll && c != btnTopoLiveAll && c != btnTopoLiveOne && c != btnTopoHideId && c != btnTopoVpn && c != btnVpnHideIp && c != btnVpnConnect && c != btnVpnMaxSec && c != btnVpnNewIp && c != btnVpnTest && c != btnVpnTabConn && c != btnVpnTabApps && c != btnVpnAppLaunch && c != btnVpnAppTunnelToggle && c != btnVpnAppOpenAdd && c != btnVpnAppAddInline && c != btnVpnAppSaveScr && c != btnHsToggle && c != btnHsMaxSec && c != btnHsDrvUpdate && c != btnHsDrvRollback && c != btnSetResetNetAll && c != btnSpeedStart && c != btnSpeedHideIp && c != btnNetTabSettings && c != btnNetTabTopology && c != btnAboutTabOverview && c != btnAboutTabGuide)
                     {
                         c.BackColor = cInput;
                         c.ForeColor = cText;
@@ -4097,8 +4104,8 @@ namespace NetworkMasterPortable
             if (lblTopoZoomHint != null) lblTopoZoomHint.Text = zoomHintTxt;
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Fixed Windows 11 25H2 Mobile Hotspot dropping immediately to Off (A1/A2/A3:DroppedToOff): stopped pre-starting SharedAccess before icssvc (lets icssvc claim exclusive ICS ownership cleanly), removed non-standard SharedAccess\\Enabled registry key & premature HNetCfg.HNetShare COM lock, fixed phantom non-present Wi-Fi Direct PnP detection (no longer forces needless icssvc restarts every run), added ScopeAddress auto-restoration, Wi-Fi-over-Wi-Fi automatic Auto-band matching, 3-stage progressive recovery (including zero-override native AP fallback), and Windows Event Log + driver capability diagnostics.\r\nv1.1.19 — Removed DNS override on virtual SoftAP adapter and cleaned PowerShell error dialogs.\r\nv1.1.18 — Added Windows 11 25H2 automatic Wi-Fi Hotspot provisioning."
-                : "v" + AppVersion + " — Усунено миттєве вимкнення точки Wi-Fi (A1/A2/A3:DroppedToOff) на Windows 11 25H2: виправлено порядок запуску служб (SharedAccess більше не запускається вручну перед icssvc, щоб icssvc міг коректно захопити ICS), прибрано нестандартний ключ SharedAccess\\Enabled та передчасне блокування HNetCfg.HNetShare, виправлено перевірку прихованих Wi-Fi Direct PnP пристроїв (не перезапускає icssvc дарма при кожному старті), додано авто-відновлення ScopeAddress, авто-вибір діапазону Auto при роздачі Wi-Fi через Wi-Fi, 3-етапне відновлення та зчитування точних помилок із журналу подій Windows (icssvc/SharedAccess/WLAN).\r\nv1.1.19 — Прибрано зміну DNS на віртуальному SoftAP адаптері та очищено діалоги помилок.\r\nv1.1.18 — Додано автоматичне налаштування передумов Windows 11 25H2.";
+                ? "v" + AppVersion + " — Added 3-Engine Wi-Fi SoftAP fallback (WinRT Mobile Hotspot + WinRT WiFiDirectAdvertisementPublisher Legacy SoftAP bypass + Legacy NDIS Hosted Network) specifically fixing Intel Dual Band Wireless-N 7260 WiFiDeviceOff on Windows 11 25H2, plus a full Wi-Fi Adapter Driver Manager: automatic original driver & NDIS backup (pnputil /export-driver), Windows Update WHQL driver update + SoftAP NDIS tuning (No SMPS / U-APSD Off / Packet Coalescing Off), local .INF/.CAB driver installer (e.g. Intel 18.33.17.1), and native one-click Rollback to Original Driver (DiRollbackDriver + backup restore).\r\nv1.1.20 — Fixed Windows 11 25H2 ICS/SharedAccess startup order, phantom Wfd PnP checks, and Event Log diagnostics.\r\nv1.1.19 — Removed DNS override on virtual SoftAP adapter and cleaned PowerShell error dialogs."
+                : "v" + AppVersion + " — Додано 3-движковий запуск Wi-Fi SoftAP (WinRT Mobile Hotspot → автоматичний обхід через WinRT WiFiDirectAdvertisementPublisher Legacy SoftAP → класичний NDIS Hosted Network) для усунення WiFiDeviceOff на Intel Dual Band Wireless-N 7260 під Windows 11 25H2, а також менеджер драйвера Wi-Fi: автобекап оригінального драйвера й NDIS-параметрів (pnputil /export-driver), оновлення WHQL-драйвера через Windows Update + оптимізація SoftAP (No SMPS / U-APSD / Packet Coalescing), встановлення .INF/.CAB пакетів (напр. Intel 18.33.17.1) і відкат до оригінального драйвера (DiRollbackDriver + відновлення з бекапу).\r\nv1.1.20 — Виправлено порядок запуску ICS/SharedAccess, перевірку Wi-Fi Direct PnP та зчитування журналу подій Windows.\r\nv1.1.19 — Прибрано зміну DNS на віртуальному SoftAP адаптері та очищено діалоги помилок.";
 
             ApplyVpnAndSpeedLanguage();
             ApplyTooltips();
@@ -10516,8 +10523,28 @@ namespace NetworkMasterPortable
             hsPacketTimer = new System.Windows.Forms.Timer { Interval = 1000 };
             hsPacketTimer.Tick += (s, e) => PollHotspotPacketStats();
 
-            // Card 3: Wi-Fi Access Point & VPN Traffic Routing
-            CardPanel apCard = new CardPanel { Location = new Point(4, 334), Size = new Size(884, 252), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            // Card 3: Wi-Fi Adapter Driver Update / SoftAP Optimization / Rollback to Original
+            cardHsDriver = new CardPanel { Location = new Point(4, 334), Size = new Size(884, 108), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblHsDrvTitle = new Label { Location = new Point(18, 11), Size = new Size(846, 18), Font = new Font("Segoe UI", 9.0f, FontStyle.Bold), Tag = "title", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            lblHsDrvInfo = new Label { Location = new Point(18, 33), Size = new Size(846, 20), AutoEllipsis = true, Font = new Font("Consolas", 8.2f), Tag = "accent", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+
+            btnHsDrvUpdate = new Button { Location = new Point(18, 61), Size = new Size(310, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.4f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Left };
+            btnHsDrvUpdate.FlatAppearance.BorderSize = 1;
+            btnHsDrvUpdate.Click += async (s, e) => await UpdateWifiDriverAsync();
+
+            btnHsDrvInstallFile = new Button { Location = new Point(338, 61), Size = new Size(216, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.3f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Left };
+            btnHsDrvInstallFile.FlatAppearance.BorderSize = 1;
+            btnHsDrvInstallFile.Click += async (s, e) => await InstallWifiDriverFromFileAsync();
+
+            btnHsDrvRollback = new Button { Location = new Point(564, 61), Size = new Size(300, 32), FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 8.4f, FontStyle.Bold), Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            btnHsDrvRollback.FlatAppearance.BorderSize = 1;
+            btnHsDrvRollback.Click += async (s, e) => await RollbackWifiDriverAsync();
+
+            cardHsDriver.Controls.AddRange(new Control[] { lblHsDrvTitle, lblHsDrvInfo, btnHsDrvUpdate, btnHsDrvInstallFile, btnHsDrvRollback });
+            pnlHotspot.Controls.Add(cardHsDriver);
+
+            // Card 4: Wi-Fi Access Point & VPN Traffic Routing
+            CardPanel apCard = new CardPanel { Location = new Point(4, 452), Size = new Size(884, 252), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             lblHsCardApTitle = new Label { Location = new Point(20, 12), Size = new Size(640, 20), Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Tag = "title" };
 
             lblHsSsid = new Label { Location = new Point(20, 40), Size = new Size(170, 16), Font = new Font("Segoe UI", 8.1f), Tag = "muted" };
@@ -10585,8 +10612,8 @@ namespace NetworkMasterPortable
             });
             pnlHotspot.Controls.Add(apCard);
 
-            // Card 4: Automatic Wi-Fi Gateway + Collapsible Manual Gateway Dropdown
-            cardHsGw = new CardPanel { Location = new Point(4, 596), Size = new Size(884, 136), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            // Card 5: Automatic Wi-Fi Gateway + Collapsible Manual Gateway Dropdown
+            cardHsGw = new CardPanel { Location = new Point(4, 714), Size = new Size(884, 136), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
             lblHsCardGwTitle = new Label { Location = new Point(20, 12), Size = new Size(640, 20), Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Tag = "title" };
 
             chkHsAutoGw = new ToggleSwitch { Location = new Point(20, 38), Size = new Size(844, 24), AutoSize = false, Checked = hsAutoGateway, Font = new Font("Segoe UI", 8.8f, FontStyle.Bold), Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
@@ -11391,7 +11418,7 @@ namespace NetworkMasterPortable
             string bt = ((char)96).ToString();
 
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine("# Advanced Network Master v" + AppVersion + " — 3-Stage Isolated Wi-Fi Hotspot");
+            sb.AppendLine("# Advanced Network Master v" + AppVersion + " — 3-Stage Isolated Wi-Fi Hotspot (Engine 1: WinRT Mobile Hotspot)");
             sb.AppendLine("# Stage 1: PC Main Network UNTOUCHED (no WinINET/WinHTTP proxy, no PC gateway or PC DNS edits)");
             sb.AppendLine("# Stage 2: Isolated Encrypted Proxy/VPN Channel (" + (hsRouteVpn ? hsVpnSource : "direct") + ", Protection & Encryption: " + (hsMaxSecurity ? "ON" : "OFF") + ")");
             sb.AppendLine("# Stage 3: Wi-Fi Hotspot Broadcast on Isolated Gateway (" + gw + "/" + pfx + ")");
@@ -11456,7 +11483,7 @@ namespace NetworkMasterPortable
             sb.AppendLine("      $apVal = (Get-ItemProperty -Path $apKey -ErrorAction SilentlyContinue).'(default)'");
             sb.AppendLine("      if ($null -ne $apVal) { $script:airplaneMode = $apVal.ToString() }");
             sb.AppendLine("    }");
-            sb.AppendLine("    # 2. Ensure required services are not Disabled. CRITICAL on Windows 11: do NOT manually Start-Service SharedAccess before icssvc!");
+            sb.AppendLine("    # 2. Ensure core hotspot services are enabled & running (Intel 7260 requires SharedAccess ready on Attempt 1)");
             sb.AppendLine("    foreach ($svcName in @('WlanSvc','RmSvc','WdiServiceHost','BFE','MpsSvc','iphlpsvc','SharedAccess','icssvc')) {");
             sb.AppendLine("      $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue");
             sb.AppendLine("      if ($svc) {");
@@ -11465,10 +11492,10 @@ namespace NetworkMasterPortable
             sb.AppendLine("      }");
             sb.AppendLine("    }");
             sb.AppendLine("    Set-Service -Name 'WlanSvc' -StartupType Automatic -ErrorAction SilentlyContinue");
-            sb.AppendLine("    foreach ($coreSvc in @('WlanSvc','RmSvc','WdiServiceHost','BFE','MpsSvc','iphlpsvc')) {");
+            sb.AppendLine("    foreach ($coreSvc in @('WlanSvc','RmSvc','WdiServiceHost','BFE','MpsSvc','iphlpsvc','SharedAccess')) {");
             sb.AppendLine("      if ((Get-Service -Name $coreSvc -ErrorAction SilentlyContinue).Status -ne 'Running') { Start-Service -Name $coreSvc -ErrorAction SilentlyContinue }");
             sb.AppendLine("    }");
-            sb.AppendLine("    # 3. Only re-enable PRESENT disabled Wi-Fi Direct / Wi-Fi PnP devices (non-present Unknown devices are normal when Hotspot is Off)");
+            sb.AppendLine("    # 3. Re-enable PRESENT disabled Wi-Fi Direct / Wi-Fi PnP devices");
             sb.AppendLine("    $wfdDevs = Get-PnpDevice -Class Net -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -match 'Wi-Fi Direct|Hosted Network|Wi-Fi|Wireless|WLAN|802\\.11' }");
             sb.AppendLine("    $wfdStates = @()");
             sb.AppendLine("    foreach ($dev in $wfdDevs) {");
@@ -11584,7 +11611,7 @@ namespace NetworkMasterPortable
             sb.AppendLine("    $needIcsRestart = $true");
             sb.AppendLine("  }");
             sb.AppendLine("}");
-            sb.AppendLine("if ($needIcsRestart) { Stop-Service -Name 'SharedAccess' -Force -ErrorAction SilentlyContinue; Restart-Service -Name 'icssvc' -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 1800 }");
+            sb.AppendLine("if ($needIcsRestart) { Restart-Service -Name 'icssvc' -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 1500 }");
             sb.AppendLine("elseif ((Get-Service -Name 'icssvc' -ErrorAction SilentlyContinue).Status -ne 'Running') { Start-Service -Name 'icssvc' -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 900 }");
             sb.AppendLine();
 
@@ -11636,25 +11663,12 @@ namespace NetworkMasterPortable
             sb.AppendLine("  $scAddr = (Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters' -Name 'ScopeAddress' -ErrorAction SilentlyContinue).ScopeAddress");
             sb.AppendLine("  $drvInfo = ''");
             sb.AppendLine("  try {");
-            sb.AppendLine("    $dl = (cmd /c 'netsh wlan show drivers' 2>nul) | Where-Object { $_ -match 'Hosted network|Wi-Fi Direct|SSID|Driver|Radio types|Постачальник|Розміщена|Пряме' } | Select-Object -First 3");
+            sb.AppendLine("    $dl = (cmd /c 'netsh wlan show drivers' 2>nul) | Where-Object { $_ -match 'Hosted network|Wi-Fi Direct|Driver|Постачальник|Розміщена|Пряме' } | Select-Object -First 3");
             sb.AppendLine("    if ($dl) { $drvInfo = (($dl | ForEach-Object { ($_.ToString().Trim() -replace '\\s{2,}',' ') }) -join ' / ') }");
-            sb.AppendLine("  } catch {}");
-            sb.AppendLine("  $evtTxt = ''");
-            sb.AppendLine("  try {");
-            sb.AppendLine("    $since = (Get-Date).AddSeconds(-90)");
-            sb.AppendLine("    $evts = @()");
-            sb.AppendLine("    $e1 = Get-WinEvent -FilterHashtable @{ LogName='System'; Level=1,2,3; StartTime=$since } -MaxEvents 12 -ErrorAction SilentlyContinue | Where-Object { $_.ProviderName -match 'icssvc|SharedAccess|Service Control|Wlan|Netwtw|rtw|mtk|ndis' } | Select-Object -First 2");
-            sb.AppendLine("    if ($e1) { $evts += $e1 }");
-            sb.AppendLine("    $e2 = Get-WinEvent -FilterHashtable @{ LogName='Microsoft-Windows-WLAN-AutoConfig/Operational'; Level=1,2,3; StartTime=$since } -MaxEvents 6 -ErrorAction SilentlyContinue | Select-Object -First 2");
-            sb.AppendLine("    if ($e2) { $evts += $e2 }");
-            sb.AppendLine("    if ($evts.Count -gt 0) {");
-            sb.AppendLine("      $evtTxt = (($evts | Select-Object -First 2 | ForEach-Object { $_.ProviderName + '#' + $_.Id + ':' + (($_.Message -replace '[\\r\\n\\|]+',' ').Substring(0, [Math]::Min(110, ($_.Message -replace '[\\r\\n\\|]+',' ').Length))) }) -join ' ; ')");
-            sb.AppendLine("    }");
             sb.AppendLine("  } catch {}");
             sb.AppendLine("  $d = 'Prof=' + $script:chosenProfName + '; Radio=' + $script:wifiRadioInfo + '; WlanApi=' + $script:wlanApiInfo + '; Wfd=' + $script:wfdPnpInfo + '; Nic=' + $wn + '; Svc=ics:' + $icsS + ',sa:' + $saS + '; Scope=' + $scAddr + '; Airplane=' + $script:airplaneMode");
             sb.AppendLine("  if ($script:lastAddErr) { $d += '; AddErr=' + ($script:lastAddErr -replace '[\\r\\n\\|]+',' ') }");
             sb.AppendLine("  if ($drvInfo) { $d += '; Drv=' + ($drvInfo -replace '[\\r\\n\\|]+',' ') }");
-            sb.AppendLine("  if ($evtTxt) { $d += '; Evt=' + ($evtTxt -replace '[\\r\\n\\|]+',' ') }");
             sb.AppendLine("  return $d");
             sb.AppendLine("}");
             sb.AppendLine("function Get-TetheringManagerAndProfile($profIndex) {");
@@ -11706,7 +11720,7 @@ namespace NetworkMasterPortable
             sb.AppendLine("}");
             sb.AppendLine("function Wait-TetheringStable($mObj) {");
             sb.AppendLine("  $onHits = 0; $lastSeen = 'Off'");
-            sb.AppendLine("  for ($chk = 0; $chk -lt 9; $chk++) {");
+            sb.AppendLine("  for ($chk = 0; $chk -lt 8; $chk++) {");
             sb.AppendLine("    Start-Sleep -Milliseconds 500");
             sb.AppendLine("    $lastSeen = Get-LiveTetheringState $mObj");
             sb.AppendLine("    if ($lastSeen -eq 'On') { $onHits++; if ($onHits -ge 3) { return 'On' } }");
@@ -11725,8 +11739,8 @@ namespace NetworkMasterPortable
             sb.AppendLine("    } else {");
             sb.AppendLine("      $desiredBand = [Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::" + winrtBand);
             sb.AppendLine("      if ($c.IsBandSupported($desiredBand)) { $c.Band = $desiredBand }");
-            sb.AppendLine("      elseif ($c.IsBandSupported([Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::Auto)) { $c.Band = [Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::Auto }");
-            sb.AppendLine("      else { $c.Band = [Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::TwoPointFourGigahertz }");
+            sb.AppendLine("      elseif ($c.IsBandSupported([Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::TwoPointFourGigahertz)) { $c.Band = [Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::TwoPointFourGigahertz }");
+            sb.AppendLine("      else { $c.Band = [Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::Auto }");
             sb.AppendLine("    }");
             sb.AppendLine("  } catch {}");
             sb.AppendLine("  try {");
@@ -11744,15 +11758,9 @@ namespace NetworkMasterPortable
             sb.AppendLine("if (-not $mgr) { Write-Output ('HOTSPOT_ERR|' + $script:lastCap + '|' + (Get-HotspotFailureDiagnostics)); exit 1 }");
             sb.AppendLine("if ((Get-LiveTetheringState $mgr) -eq 'On') {");
             sb.AppendLine("  try { Invoke-WinRTAsync ($script:activeMgr.StopTetheringAsync()) ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]) | Out-Null; Start-Sleep -Milliseconds 1200 } catch {}");
-            sb.AppendLine("} elseif ((Get-Service -Name 'SharedAccess' -ErrorAction SilentlyContinue).Status -eq 'Running') {");
-            sb.AppendLine("  # Release any stale manually-started SharedAccess session so icssvc acquires exclusive ICS ownership on StartTetheringAsync");
-            sb.AppendLine("  Stop-Service -Name 'SharedAccess' -Force -ErrorAction SilentlyContinue");
-            sb.AppendLine("  Start-Sleep -Milliseconds 500");
             sb.AppendLine("}");
-            sb.AppendLine("# When sharing internet FROM Wi-Fi over the same Wi-Fi card, default to Band=Auto to avoid 2.4/5GHz single-radio rejection");
-            sb.AppendLine("$sharingFromWifi = ($script:physWifi -and $script:physWifi.Status -eq 'Up')");
-            sb.AppendLine("$useAutoFirst = " + (hsBand == "5ghz" ? "$false" : "$sharingFromWifi"));
-            sb.AppendLine("Apply-HotspotApConfig $mgr $useAutoFirst");
+            sb.AppendLine("# Attempt 1: Use user band (2.4 GHz default — best compatibility with Intel 7260) + SharedAccess Running");
+            sb.AppendLine("Apply-HotspotApConfig $mgr $false");
             sb.AppendLine("$stStr = 'Unknown'");
             sb.AppendLine("$appliedNativeOnly = $false");
             sb.AppendLine("for ($attempt = 1; $attempt -le 3; $attempt++) {");
@@ -11765,24 +11773,24 @@ namespace NetworkMasterPortable
             sb.AppendLine("    $stStr = 'StoppedAfterStart'");
             sb.AppendLine("    $script:hsTrace += ('A' + $attempt + ':DroppedTo' + $stableSt + ';')");
             sb.AppendLine("    if ($attempt -eq 1) {");
-            sb.AppendLine("      # Attempt 2 recovery: clear stale legacy ICS bindings, stop BOTH icssvc & SharedAccess (leave SharedAccess STOPPED), start only icssvc");
+            sb.AppendLine("      # Attempt 2: Clear stale legacy ICS bindings, stop SharedAccess so icssvc takes exclusive ICS ownership, try Band=Auto");
             sb.AppendLine("      Clear-StaleIcsBindings");
             sb.AppendLine("      Stop-Service -Name 'icssvc' -Force -ErrorAction SilentlyContinue");
             sb.AppendLine("      Stop-Service -Name 'SharedAccess' -Force -ErrorAction SilentlyContinue");
             sb.AppendLine("      Remove-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\WlanSvc\\Parameters' -Name 'HostedNetworkSettings' -ErrorAction SilentlyContinue");
-            sb.AppendLine("      Start-Sleep -Milliseconds 1200");
+            sb.AppendLine("      Start-Sleep -Milliseconds 1000");
             sb.AppendLine("      Start-Service -Name 'icssvc' -ErrorAction SilentlyContinue");
-            sb.AppendLine("      Start-Sleep -Milliseconds 2200");
+            sb.AppendLine("      Start-Sleep -Milliseconds 1800");
             sb.AppendLine("      $freshMgr = Get-TetheringManagerAndProfile 0");
             sb.AppendLine("      if ($freshMgr) { $mgr = $freshMgr }");
             sb.AppendLine("      Apply-HotspotApConfig $mgr $true");
             sb.AppendLine("    } elseif ($attempt -eq 2) {");
-            sb.AppendLine("      # Attempt 3 recovery: try alternate tetherable profile (if any) & native untouched AP config without ConfigureAccessPointAsync override");
+            sb.AppendLine("      # Attempt 3: Alternate tetherable profile (if available) + untouched native AP config");
             sb.AppendLine("      Stop-Service -Name 'icssvc' -Force -ErrorAction SilentlyContinue");
             sb.AppendLine("      Start-Service -Name 'SharedAccess' -ErrorAction SilentlyContinue");
-            sb.AppendLine("      Start-Sleep -Milliseconds 800");
+            sb.AppendLine("      Start-Sleep -Milliseconds 700");
             sb.AppendLine("      Start-Service -Name 'icssvc' -ErrorAction SilentlyContinue");
-            sb.AppendLine("      Start-Sleep -Milliseconds 2000");
+            sb.AppendLine("      Start-Sleep -Milliseconds 1600");
             sb.AppendLine("      $altIdx = if ($script:tetherProfiles.Count -gt 1) { 1 } else { 0 }");
             sb.AppendLine("      $freshMgr = Get-TetheringManagerAndProfile $altIdx");
             sb.AppendLine("      if ($freshMgr) { $mgr = $freshMgr }");
@@ -11798,37 +11806,29 @@ namespace NetworkMasterPortable
             sb.AppendLine("      Wake-WlanApiRadio $true");
             sb.AppendLine("      Stop-Service -Name 'SharedAccess' -Force -ErrorAction SilentlyContinue");
             sb.AppendLine("      Restart-Service -Name 'icssvc' -Force -ErrorAction SilentlyContinue");
-            sb.AppendLine("      Start-Sleep -Milliseconds 2500");
+            sb.AppendLine("      Start-Sleep -Milliseconds 2000");
             sb.AppendLine("      $freshMgr = Get-TetheringManagerAndProfile 0");
             sb.AppendLine("      if ($freshMgr) { $mgr = $freshMgr }");
             sb.AppendLine("      Apply-HotspotApConfig $mgr $true");
             sb.AppendLine("    } elseif ($attempt -eq 2) {");
-            sb.AppendLine("      if ($script:physWifi) {");
-            sb.AppendLine("        $wifiHasDefRoute = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceIndex -eq $script:physWifi.ifIndex }");
-            sb.AppendLine("        if (-not $wifiHasDefRoute) {");
-            sb.AppendLine("          try { Restart-NetAdapter -Name $script:physWifi.Name -Confirm:$false -ErrorAction SilentlyContinue; Start-Sleep -Seconds 3 } catch {}");
-            sb.AppendLine("        }");
-            sb.AppendLine("      }");
-            sb.AppendLine("      Invoke-HotspotAutoProvision $true");
-            sb.AppendLine("      Enable-WiFiRadio");
-            sb.AppendLine("      Wake-WlanApiRadio $true");
-            sb.AppendLine("      Stop-Service -Name 'SharedAccess' -Force -ErrorAction SilentlyContinue");
+            sb.AppendLine("      Start-Service -Name 'SharedAccess' -ErrorAction SilentlyContinue");
             sb.AppendLine("      Restart-Service -Name 'icssvc' -Force -ErrorAction SilentlyContinue");
-            sb.AppendLine("      Start-Sleep -Milliseconds 2500");
-            sb.AppendLine("      $freshMgr = Get-TetheringManagerAndProfile 0");
+            sb.AppendLine("      Start-Sleep -Milliseconds 1800");
+            sb.AppendLine("      $altIdx = if ($script:tetherProfiles.Count -gt 1) { 1 } else { 0 }");
+            sb.AppendLine("      $freshMgr = Get-TetheringManagerAndProfile $altIdx");
             sb.AppendLine("      if ($freshMgr) { $mgr = $freshMgr }");
-            sb.AppendLine("      Apply-HotspotApConfig $mgr $true");
+            sb.AppendLine("      Apply-HotspotApConfig $mgr $false");
             sb.AppendLine("    }");
             sb.AppendLine("  } elseif ($stStr -eq 'OperationInProgress') {");
             sb.AppendLine("    Start-Sleep -Seconds 2");
             sb.AppendLine("    if ((Wait-TetheringStable $mgr) -eq 'On') { $stStr = 'Success'; $mgr = $script:activeMgr; break }");
             sb.AppendLine("  } elseif ($stStr -eq 'BandNotSupported') {");
             sb.AppendLine("    Apply-HotspotApConfig $mgr $true");
-            sb.AppendLine("    Start-Sleep -Milliseconds 1200");
+            sb.AppendLine("    Start-Sleep -Milliseconds 1000");
             sb.AppendLine("  } else { break }");
             sb.AppendLine("}");
             sb.AppendLine("if ($stStr -ne 'Success' -and (Get-LiveTetheringState $mgr) -ne 'On') { Write-Output ('HOTSPOT_ERR|' + $stStr + '|' + $script:hsTrace + (Get-HotspotFailureDiagnostics)); exit 1 }");
-            sb.AppendLine("if ($appliedNativeOnly -and $mgr) { try { Apply-HotspotApConfig $mgr $true } catch {} }");
+            sb.AppendLine("if ($appliedNativeOnly -and $mgr) { try { Apply-HotspotApConfig $mgr $false } catch {} }");
             sb.AppendLine("$script:hsTrace += 'AfterStart=On;'");
             sb.AppendLine();
 
@@ -11848,6 +11848,30 @@ namespace NetworkMasterPortable
             sb.AppendLine("$script:hsTrace += ('AfterWait=' + (Get-LiveTetheringState $mgr) + '(gw=' + $actualGw + ');')");
             sb.AppendLine();
 
+            AppendHotspotStage2AndSecurityPs(sb, vpnAdapter, httpP, socksP, dns1, dns2);
+
+            sb.AppendLine();
+            sb.AppendLine("$finalSt = Get-LiveTetheringState $mgr");
+            sb.AppendLine("if ($finalSt -ne 'On') {");
+            sb.AppendLine("  $script:hsTrace += ('FinalDrop=' + $finalSt + ';')");
+            sb.AppendLine("  Get-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue");
+            sb.AppendLine("  Start-Sleep -Milliseconds 900");
+            sb.AppendLine("  $freshEnd = Get-TetheringManagerAndProfile 0");
+            sb.AppendLine("  if ($freshEnd) {");
+            sb.AppendLine("    $mgr = $freshEnd");
+            sb.AppendLine("    try { Invoke-WinRTAsync ($mgr.StartTetheringAsync()) ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]) | Out-Null; $finalSt = Wait-TetheringStable $mgr } catch {}");
+            sb.AppendLine("  }");
+            sb.AppendLine("}");
+            sb.AppendLine("if ($finalSt -ne 'On') { Write-Output ('HOTSPOT_ERR|StoppedAfterStart|' + $script:hsTrace + (Get-HotspotFailureDiagnostics)); exit 1 }");
+            sb.AppendLine("if ($script:activeMgr) { $mgr = $script:activeMgr }");
+            sb.AppendLine("$liveSsid = $mgr.GetCurrentAccessPointConfiguration().Ssid");
+            sb.AppendLine("$hsAdapName = if ($hsAdap) { $hsAdap.Name } else { '' }");
+            sb.AppendLine("Write-Output ('HOTSPOT_OK|' + $liveSsid + '|' + $actualGw + '|' + $hsAdapName)");
+            return sb.ToString();
+        }
+
+        private void AppendHotspotStage2AndSecurityPs(StringBuilder sb, string vpnAdapter, int httpP, int socksP, string dns1, string dns2)
+        {
             if (hsRouteVpn)
             {
                 if (hsVpnSource == "tor" || hsVpnSource == "singbox")
@@ -11919,33 +11943,13 @@ namespace NetworkMasterPortable
                 sb.AppendLine("if ($hsAdap) {");
                 sb.AppendLine("  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DHCP-Allow' -Direction Inbound -Action Allow -Protocol UDP -InterfaceAlias $hsAdap.Name -LocalPort @(67,68) -ErrorAction SilentlyContinue | Out-Null");
                 sb.AppendLine("  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Allow-In' -Direction Inbound -Action Allow -Protocol UDP -InterfaceAlias $hsAdap.Name -LocalAddress $actualGw -LocalPort 53 -RemoteAddress $actualSubnet -ErrorAction SilentlyContinue | Out-Null");
-                sb.AppendLine("  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Allow-Out' -Direction Outbound -Action Allow -Protocol UDP -InterfaceAlias $hsAdap.Name -RemotePort 53 -RemoteAddress @('" + dns1 + "','" + dns2 + "',$actualGw) -ErrorAction SilentlyContinue | Out-Null");
+                sb.AppendLine("  New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-DNS-Allow-Out' -Direction Outbound -Action Allow -InterfaceAlias $hsAdap.Name -RemotePort 53 -RemoteAddress @('" + dns1 + "','" + dns2 + "',$actualGw) -ErrorAction SilentlyContinue | Out-Null");
                 sb.AppendLine("  if ($pcLanSubnets.Count -gt 0) {");
                 sb.AppendLine("    New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-LAN-Isolate' -Direction Inbound -Action Block -InterfaceAlias $hsAdap.Name -RemoteAddress $actualSubnet -LocalAddress $pcLanSubnets -ErrorAction SilentlyContinue | Out-Null");
                 sb.AppendLine("    New-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec-LAN-DNS-Block' -Direction Outbound -Action Block -Protocol UDP -InterfaceAlias $hsAdap.Name -RemotePort 53 -RemoteAddress $pcLanSubnets -ErrorAction SilentlyContinue | Out-Null");
                 sb.AppendLine("  }");
                 sb.AppendLine("}");
             }
-
-            sb.AppendLine();
-            sb.AppendLine("$finalSt = Get-LiveTetheringState $mgr");
-            sb.AppendLine("if ($finalSt -ne 'On') {");
-            sb.AppendLine("  # Self-heal once if post-start rules caused ICS to drop");
-            sb.AppendLine("  $script:hsTrace += ('FinalDrop=' + $finalSt + ';')");
-            sb.AppendLine("  Get-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue");
-            sb.AppendLine("  Start-Sleep -Milliseconds 900");
-            sb.AppendLine("  $freshEnd = Get-TetheringManagerAndProfile 0");
-            sb.AppendLine("  if ($freshEnd) {");
-            sb.AppendLine("    $mgr = $freshEnd");
-            sb.AppendLine("    try { Invoke-WinRTAsync ($mgr.StartTetheringAsync()) ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]) | Out-Null; $finalSt = Wait-TetheringStable $mgr } catch {}");
-            sb.AppendLine("  }");
-            sb.AppendLine("}");
-            sb.AppendLine("if ($finalSt -ne 'On') { Write-Output ('HOTSPOT_ERR|StoppedAfterStart|' + $script:hsTrace + (Get-HotspotFailureDiagnostics)); exit 1 }");
-            sb.AppendLine("if ($script:activeMgr) { $mgr = $script:activeMgr }");
-            sb.AppendLine("$liveSsid = $mgr.GetCurrentAccessPointConfiguration().Ssid");
-            sb.AppendLine("$hsAdapName = if ($hsAdap) { $hsAdap.Name } else { '' }");
-            sb.AppendLine("Write-Output ('HOTSPOT_OK|' + $liveSsid + '|' + $actualGw + '|' + $hsAdapName)");
-            return sb.ToString();
         }
 
         private string BuildHotspotStopPsScript()
@@ -11957,8 +11961,8 @@ namespace NetworkMasterPortable
             string bt = ((char)96).ToString();
 
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine("# Advanced Network Master v" + AppVersion + " — Stop Wi-Fi Hotspot & Clean Rollback");
-            sb.AppendLine("# Restores only Hotspot NAT / portproxy / Firewall / MaxSec rules (main PC LAN untouched).");
+            sb.AppendLine("# Advanced Network Master v" + AppVersion + " — Stop Wi-Fi Hotspot (All 3 Engines) & Clean Rollback");
+            sb.AppendLine("# Restores only Hotspot NAT / ICS / portproxy / Firewall / MaxSec rules (main PC LAN untouched).");
             sb.AppendLine("$ErrorActionPreference = 'SilentlyContinue'");
             sb.AppendLine("Add-Type -AssemblyName System.Runtime.WindowsRuntime");
             sb.AppendLine("[Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime] | Out-Null");
@@ -11979,6 +11983,14 @@ namespace NetworkMasterPortable
             sb.AppendLine("    }");
             sb.AppendLine("  } catch {}");
             sb.AppendLine("}");
+            sb.AppendLine("try { cmd /c \"netsh wlan stop hostednetwork\" 2>nul | Out-Null } catch {}");
+            sb.AppendLine("try {");
+            sb.AppendLine("  $hnet = New-Object -ComObject HNetCfg.HNetShare");
+            sb.AppendLine("  foreach ($conn in $hnet.EnumEveryConnection) {");
+            sb.AppendLine("    try { $sc = $hnet.INetSharingConfigurationForINetConnection($conn); if ($sc -and $sc.SharingEnabled) { $sc.DisableSharing() } } catch {}");
+            sb.AppendLine("  }");
+            sb.AppendLine("  try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($hnet) | Out-Null } catch {}");
+            sb.AppendLine("} catch {}");
             sb.AppendLine("Remove-NetNat -Name 'ANM-Hotspot-VPN-NAT' -Confirm:$false -ErrorAction SilentlyContinue");
             sb.AppendLine("Get-NetFirewallRule -DisplayName 'ANM-Hotspot-*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue");
             sb.AppendLine("try { cmd /c \"netsh interface portproxy delete v4tov4 listenaddress=" + gw + " listenport=" + httpP + "\" 2>nul | Out-Null } catch {}");
@@ -11987,6 +11999,280 @@ namespace NetworkMasterPortable
             sb.AppendLine("try { cmd /c \"netsh interface portproxy delete v4tov4 listenaddress=" + liveGw + " listenport=" + socksP + "\" 2>nul | Out-Null } catch {}");
             sb.AppendLine("Write-Output 'HOTSPOT_STOPPED'");
             return sb.ToString();
+        }
+
+        private void StopWiFiDirectHostProcess()
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(hsWfdStopFile))
+                {
+                    try { File.WriteAllText(hsWfdStopFile, "STOP"); } catch { }
+                }
+                if (hsWfdHostProc != null)
+                {
+                    try
+                    {
+                        if (!hsWfdHostProc.HasExited)
+                        {
+                            if (!hsWfdHostProc.WaitForExit(2500))
+                            {
+                                try { hsWfdHostProc.Kill(); } catch { }
+                            }
+                        }
+                    }
+                    catch { }
+                    try { hsWfdHostProc.Dispose(); } catch { }
+                    hsWfdHostProc = null;
+                }
+                if (!string.IsNullOrEmpty(hsWfdStopFile))
+                {
+                    try { if (File.Exists(hsWfdStopFile)) File.Delete(hsWfdStopFile); } catch { }
+                    hsWfdStopFile = "";
+                }
+            }
+            catch { }
+        }
+
+        private async Task<string> TryStartWiFiDirectLegacyApAsync()
+        {
+            // Engine 2: Direct WinRT WiFiDirectAdvertisementPublisher Legacy SoftAP (bypasses icssvc WiFiDeviceOff!)
+            StopWiFiDirectHostProcess();
+            string runDir = GetPrivateRunDir();
+            string token = Guid.NewGuid().ToString("N");
+            string scriptPath = Path.Combine(runDir, "anm_wfd_" + token + ".ps1");
+            string statusPath = Path.Combine(runDir, "anm_wfd_st_" + token + ".txt");
+            string stopPath = Path.Combine(runDir, "anm_wfd_stop_" + token + ".flag");
+            hsWfdStopFile = stopPath;
+
+            string ssid = SanitizePsSingleQuote(string.IsNullOrEmpty(hsSsid) ? "ANM-VPN-Hotspot" : hsSsid);
+            string pass = SanitizePsSingleQuote(string.IsNullOrEmpty(hsPass) ? "VpnShare2026!" : hsPass);
+            string gw = IsValidIpv4Simple(hsGwIp) ? hsGwIp : "192.168.137.1";
+            string mask = IsValidIpv4Simple(hsMask) ? hsMask : "255.255.255.0";
+            int pfx = MaskToCidrPrefix(mask);
+            if (pfx < 16 || pfx > 29) pfx = 24;
+            string dns1 = IsValidIpv4Simple(hsDns1) ? hsDns1 : "1.1.1.1";
+            string dns2 = IsValidIpv4Simple(hsDns2) ? hsDns2 : "9.9.9.9";
+            string vpnAdapter = SanitizePsSingleQuote(hsVpnAdapter);
+            int httpP = Math.Max(1, Math.Min(65535, hsHttpPort));
+            int socksP = Math.Max(1, Math.Min(65535, hsSocksPort));
+            int myPid = Process.GetCurrentProcess().Id;
+
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine("$ProgressPreference = 'SilentlyContinue'");
+            sb.AppendLine("$ErrorActionPreference = 'Continue'");
+            sb.AppendLine("$Ssid = '" + ssid + "'");
+            sb.AppendLine("$Pass = '" + pass + "'");
+            sb.AppendLine("$HotspotGw = '" + gw + "'");
+            sb.AppendLine("$HotspotPrefix = " + pfx);
+            sb.AppendLine("$StatusFile = '" + SanitizePsSingleQuote(statusPath) + "'");
+            sb.AppendLine("$StopFile = '" + SanitizePsSingleQuote(stopPath) + "'");
+            sb.AppendLine("$ParentPid = " + myPid);
+            sb.AppendLine("try {");
+            sb.AppendLine("  Add-Type -AssemblyName System.Runtime.WindowsRuntime");
+            sb.AppendLine("  [Windows.Devices.WiFiDirect.WiFiDirectAdvertisementPublisher,Windows.Devices.WiFiDirect,ContentType=WindowsRuntime] | Out-Null");
+            sb.AppendLine("  [Windows.Devices.WiFiDirect.WiFiDirectAdvertisementListenStateDiscoverability,Windows.Devices.WiFiDirect,ContentType=WindowsRuntime] | Out-Null");
+            sb.AppendLine("  [Windows.Security.Credentials.PasswordCredential,Windows.Security.Credentials,ContentType=WindowsRuntime] | Out-Null");
+            sb.AppendLine("  $pub = New-Object Windows.Devices.WiFiDirect.WiFiDirectAdvertisementPublisher");
+            sb.AppendLine("  $adv = $pub.Advertisement");
+            sb.AppendLine("  $adv.ListenStateDiscoverability = [Windows.Devices.WiFiDirect.WiFiDirectAdvertisementListenStateDiscoverability]::Normal");
+            sb.AppendLine("  $adv.IsAutonomousGroupOwnerEnabled = $true");
+            sb.AppendLine("  $adv.LegacySettings.IsEnabled = $true");
+            sb.AppendLine("  $adv.LegacySettings.Ssid = $Ssid");
+            sb.AppendLine("  $cred = New-Object Windows.Security.Credentials.PasswordCredential");
+            sb.AppendLine("  $cred.Password = $Pass");
+            sb.AppendLine("  $adv.LegacySettings.Passphrase = $cred");
+            sb.AppendLine("  $pub.Start()");
+            sb.AppendLine("  $pubSt = $pub.Status.ToString()");
+            sb.AppendLine("  for ($i = 0; $i -lt 16; $i++) {");
+            sb.AppendLine("    Start-Sleep -Milliseconds 400");
+            sb.AppendLine("    $pubSt = $pub.Status.ToString()");
+            sb.AppendLine("    if ($pubSt -eq 'Started' -or $pubSt -eq 'Aborted') { break }");
+            sb.AppendLine("  }");
+            sb.AppendLine("  if ($pubSt -ne 'Started') {");
+            sb.AppendLine("    [System.IO.File]::WriteAllText($StatusFile, 'WFD_ERR|' + $pubSt)");
+            sb.AppendLine("    exit 1");
+            sb.AppendLine("  }");
+            sb.AppendLine("  $hsAdap = $null");
+            sb.AppendLine("  for ($t = 0; $t -lt 12; $t++) {");
+            sb.AppendLine("    Start-Sleep -Milliseconds 500");
+            sb.AppendLine("    $hsAdap = Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceDescription -like '*Wi-Fi Direct Virtual Adapter*' -and $_.Status -eq 'Up' } | Select-Object -First 1");
+            sb.AppendLine("    if ($hsAdap) { break }");
+            sb.AppendLine("  }");
+            sb.AppendLine("  $actualGw = $HotspotGw");
+            sb.AppendLine("  $icsBound = $false");
+            sb.AppendLine("  if ($hsAdap) {");
+            sb.AppendLine("    # Bind ICS from PC internet adapter -> Wi-Fi Direct Virtual Adapter (gives clients DHCP + NAT without changing PC LAN!)");
+            sb.AppendLine("    try {");
+            sb.AppendLine("      $defRoute = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object RouteMetric, InterfaceMetric | Select-Object -First 1");
+            sb.AppendLine("      $pubNic = if ($defRoute) { Get-NetAdapter -InterfaceIndex $defRoute.InterfaceIndex -ErrorAction SilentlyContinue } else { $null }");
+            sb.AppendLine("      if ($pubNic -and $pubNic.InterfaceGuid -ne $hsAdap.InterfaceGuid) {");
+            sb.AppendLine("        Start-Service -Name 'SharedAccess' -ErrorAction SilentlyContinue");
+            sb.AppendLine("        $hnet = New-Object -ComObject HNetCfg.HNetShare");
+            sb.AppendLine("        $pubCfg = $null; $privCfg = $null");
+            sb.AppendLine("        foreach ($c in $hnet.EnumEveryConnection) {");
+            sb.AppendLine("          $p = $hnet.NetConnectionProps($c)");
+            sb.AppendLine("          $sc = $hnet.INetSharingConfigurationForINetConnection($c)");
+            sb.AppendLine("          if ($sc.SharingEnabled) { try { $sc.DisableSharing() } catch {} }");
+            sb.AppendLine("          if ($p.Guid -eq $pubNic.InterfaceGuid) { $pubCfg = $sc }");
+            sb.AppendLine("          if ($p.Guid -eq $hsAdap.InterfaceGuid) { $privCfg = $sc }");
+            sb.AppendLine("        }");
+            sb.AppendLine("        if ($pubCfg -and $privCfg) {");
+            sb.AppendLine("          $pubCfg.EnableSharing(0)");
+            sb.AppendLine("          $privCfg.EnableSharing(1)");
+            sb.AppendLine("          $icsBound = $true");
+            sb.AppendLine("          Start-Sleep -Milliseconds 1200");
+            sb.AppendLine("        }");
+            sb.AppendLine("        try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($hnet) | Out-Null } catch {}");
+            sb.AppendLine("      }");
+            sb.AppendLine("    } catch {}");
+            sb.AppendLine("    $ipObj = Get-NetIPAddress -InterfaceIndex $hsAdap.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1");
+            sb.AppendLine("    if ($ipObj) {");
+            sb.AppendLine("      $actualGw = $ipObj.IPAddress");
+            sb.AppendLine("    } else {");
+            sb.AppendLine("      try { New-NetIPAddress -InterfaceIndex $hsAdap.ifIndex -IPAddress $HotspotGw -PrefixLength $HotspotPrefix -ErrorAction SilentlyContinue | Out-Null } catch {}");
+            sb.AppendLine("      $actualGw = $HotspotGw");
+            sb.AppendLine("    }");
+            sb.AppendLine("    $actualSubnet = (($actualGw -split '\\.')[0..2] -join '.') + '.0/24'");
+            sb.AppendLine("    if (-not $icsBound) {");
+            sb.AppendLine("      Set-NetIPInterface -InterfaceIndex $hsAdap.ifIndex -Forwarding Enabled -ErrorAction SilentlyContinue");
+            sb.AppendLine("      Remove-NetNat -Name 'ANM-Hotspot-VPN-NAT' -Confirm:$false -ErrorAction SilentlyContinue");
+            sb.AppendLine("      try { New-NetNat -Name 'ANM-Hotspot-VPN-NAT' -InternalIPInterfaceAddressPrefix $actualSubnet -ErrorAction SilentlyContinue | Out-Null } catch {}");
+            sb.AppendLine("    }");
+            sb.AppendLine("  } else {");
+            sb.AppendLine("    $actualSubnet = (($actualGw -split '\\.')[0..2] -join '.') + '.0/24'");
+            sb.AppendLine("  }");
+
+            AppendHotspotStage2AndSecurityPs(sb, vpnAdapter, httpP, socksP, dns1, dns2);
+
+            sb.AppendLine("  $hsAdapName = if ($hsAdap) { $hsAdap.Name } else { 'Wi-Fi Direct' }");
+            sb.AppendLine("  [System.IO.File]::WriteAllText($StatusFile, 'WFD_OK|' + $Ssid + '|' + $actualGw + '|' + $hsAdapName)");
+            sb.AppendLine("  while (-not (Test-Path $StopFile)) {");
+            sb.AppendLine("    if (-not (Get-Process -Id $ParentPid -ErrorAction SilentlyContinue)) { break }");
+            sb.AppendLine("    if ($pub.Status.ToString() -ne 'Started') { break }");
+            sb.AppendLine("    Start-Sleep -Milliseconds 700");
+            sb.AppendLine("  }");
+            sb.AppendLine("  try { $pub.Stop() } catch {}");
+            sb.AppendLine("} catch {");
+            sb.AppendLine("  try { [System.IO.File]::WriteAllText($StatusFile, 'WFD_ERR|' + $_.Exception.Message) } catch {}");
+            sb.AppendLine("  exit 1");
+            sb.AppendLine("}");
+
+            try
+            {
+                File.WriteAllText(scriptPath, sb.ToString(), new UTF8Encoding(true));
+                ProcessStartInfo psi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + scriptPath + "\"")
+                {
+                    UseShellExecute = !IsAdmin(),
+                    CreateNoWindow = true,
+                    WindowStyle = ProcessWindowStyle.Hidden
+                };
+                if (!IsAdmin()) psi.Verb = "runas";
+                Process p = Process.Start(psi);
+                hsWfdHostProc = p;
+
+                string result = "";
+                for (int w = 0; w < 36; w++)
+                {
+                    await Task.Delay(500);
+                    if (File.Exists(statusPath))
+                    {
+                        try { result = File.ReadAllText(statusPath, Encoding.UTF8).Trim(); } catch { }
+                        if (!string.IsNullOrEmpty(result)) break;
+                    }
+                    if (p == null || p.HasExited) break;
+                }
+                try { if (File.Exists(statusPath)) File.Delete(statusPath); } catch { }
+                if (!string.IsNullOrEmpty(result) && result.StartsWith("WFD_OK|"))
+                {
+                    return result;
+                }
+                StopWiFiDirectHostProcess();
+                try { if (File.Exists(scriptPath)) File.Delete(scriptPath); } catch { }
+                return string.IsNullOrEmpty(result) ? "WFD_ERR|Timeout" : result;
+            }
+            catch (Exception ex)
+            {
+                StopWiFiDirectHostProcess();
+                return "WFD_ERR|" + ex.Message;
+            }
+        }
+
+        private async Task<string> TryStartLegacyHostedNetworkAsync()
+        {
+            // Engine 3: Classic NDIS 6.30 Hosted Network (built specifically for legacy Intel 7260 drivers)
+            string ssid = SanitizePsSingleQuote(string.IsNullOrEmpty(hsSsid) ? "ANM-VPN-Hotspot" : hsSsid);
+            string pass = SanitizePsSingleQuote(string.IsNullOrEmpty(hsPass) ? "VpnShare2026!" : hsPass);
+            string gw = IsValidIpv4Simple(hsGwIp) ? hsGwIp : "192.168.137.1";
+            string mask = IsValidIpv4Simple(hsMask) ? hsMask : "255.255.255.0";
+            int pfx = MaskToCidrPrefix(mask);
+            if (pfx < 16 || pfx > 29) pfx = 24;
+            string dns1 = IsValidIpv4Simple(hsDns1) ? hsDns1 : "1.1.1.1";
+            string dns2 = IsValidIpv4Simple(hsDns2) ? hsDns2 : "9.9.9.9";
+            string vpnAdapter = SanitizePsSingleQuote(hsVpnAdapter);
+            int httpP = Math.Max(1, Math.Min(65535, hsHttpPort));
+            int socksP = Math.Max(1, Math.Min(65535, hsSocksPort));
+
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine("$ProgressPreference = 'SilentlyContinue'");
+            sb.AppendLine("$ErrorActionPreference = 'Continue'");
+            sb.AppendLine("$Ssid = '" + ssid + "'");
+            sb.AppendLine("$Pass = '" + pass + "'");
+            sb.AppendLine("$HotspotGw = '" + gw + "'");
+            sb.AppendLine("$HotspotPrefix = " + pfx);
+            sb.AppendLine("$q = [char]34");
+            sb.AppendLine("$setOut = (cmd /c ('netsh wlan set hostednetwork mode=allow ssid=' + $q + $Ssid + $q + ' key=' + $q + $Pass + $q) 2>&1) -join ' '");
+            sb.AppendLine("$startOut = (cmd /c 'netsh wlan start hostednetwork' 2>&1) -join ' '");
+            sb.AppendLine("$startExit = $LASTEXITCODE");
+            sb.AppendLine("Start-Sleep -Milliseconds 1200");
+            sb.AppendLine("$hsAdap = Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue | Where-Object { ($_.InterfaceDescription -like '*Hosted Network Virtual Adapter*' -or $_.InterfaceDescription -like '*Wi-Fi Direct Virtual Adapter*') -and $_.Status -eq 'Up' } | Select-Object -First 1");
+            sb.AppendLine("if ($startExit -ne 0 -and -not $hsAdap) {");
+            sb.AppendLine("  Write-Output ('HOSTED_ERR|' + ($startOut -replace '[\\r\\n\\|]+',' '))");
+            sb.AppendLine("  exit 1");
+            sb.AppendLine("}");
+            sb.AppendLine("$actualGw = $HotspotGw");
+            sb.AppendLine("$icsBound = $false");
+            sb.AppendLine("if ($hsAdap) {");
+            sb.AppendLine("  try {");
+            sb.AppendLine("    $defRoute = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object RouteMetric, InterfaceMetric | Select-Object -First 1");
+            sb.AppendLine("    $pubNic = if ($defRoute) { Get-NetAdapter -InterfaceIndex $defRoute.InterfaceIndex -ErrorAction SilentlyContinue } else { $null }");
+            sb.AppendLine("    if ($pubNic -and $pubNic.InterfaceGuid -ne $hsAdap.InterfaceGuid) {");
+            sb.AppendLine("      Start-Service -Name 'SharedAccess' -ErrorAction SilentlyContinue");
+            sb.AppendLine("      $hnet = New-Object -ComObject HNetCfg.HNetShare");
+            sb.AppendLine("      $pubCfg = $null; $privCfg = $null");
+            sb.AppendLine("      foreach ($c in $hnet.EnumEveryConnection) {");
+            sb.AppendLine("        $p = $hnet.NetConnectionProps($c)");
+            sb.AppendLine("        $sc = $hnet.INetSharingConfigurationForINetConnection($c)");
+            sb.AppendLine("        if ($sc.SharingEnabled) { try { $sc.DisableSharing() } catch {} }");
+            sb.AppendLine("        if ($p.Guid -eq $pubNic.InterfaceGuid) { $pubCfg = $sc }");
+            sb.AppendLine("        if ($p.Guid -eq $hsAdap.InterfaceGuid) { $privCfg = $sc }");
+            sb.AppendLine("      }");
+            sb.AppendLine("      if ($pubCfg -and $privCfg) { $pubCfg.EnableSharing(0); $privCfg.EnableSharing(1); $icsBound = $true; Start-Sleep -Milliseconds 1200 }");
+            sb.AppendLine("      try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($hnet) | Out-Null } catch {}");
+            sb.AppendLine("    }");
+            sb.AppendLine("  } catch {}");
+            sb.AppendLine("  $ipObj = Get-NetIPAddress -InterfaceIndex $hsAdap.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1");
+            sb.AppendLine("  if ($ipObj) { $actualGw = $ipObj.IPAddress } else { try { New-NetIPAddress -InterfaceIndex $hsAdap.ifIndex -IPAddress $HotspotGw -PrefixLength $HotspotPrefix -ErrorAction SilentlyContinue | Out-Null } catch {}; $actualGw = $HotspotGw }");
+            sb.AppendLine("  $actualSubnet = (($actualGw -split '\\.')[0..2] -join '.') + '.0/24'");
+            sb.AppendLine("  if (-not $icsBound) {");
+            sb.AppendLine("    Set-NetIPInterface -InterfaceIndex $hsAdap.ifIndex -Forwarding Enabled -ErrorAction SilentlyContinue");
+            sb.AppendLine("    Remove-NetNat -Name 'ANM-Hotspot-VPN-NAT' -Confirm:$false -ErrorAction SilentlyContinue");
+            sb.AppendLine("    try { New-NetNat -Name 'ANM-Hotspot-VPN-NAT' -InternalIPInterfaceAddressPrefix $actualSubnet -ErrorAction SilentlyContinue | Out-Null } catch {}");
+            sb.AppendLine("  }");
+            sb.AppendLine("} else { $actualSubnet = (($actualGw -split '\\.')[0..2] -join '.') + '.0/24' }");
+
+            AppendHotspotStage2AndSecurityPs(sb, vpnAdapter, httpP, socksP, dns1, dns2);
+
+            sb.AppendLine("$hsAdapName = if ($hsAdap) { $hsAdap.Name } else { 'Hosted Network' }");
+            sb.AppendLine("Write-Output ('HOSTED_OK|' + $Ssid + '|' + $actualGw + '|' + $hsAdapName)");
+
+            int ec = 0;
+            string outTxt = await Task.Run(() => RunPowerShellPossiblyElevated(sb.ToString(), 25000, out ec));
+            foreach (string ln in (outTxt ?? "").Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (ln.StartsWith("HOSTED_OK|") || ln.StartsWith("HOSTED_ERR|")) return ln.Trim();
+            }
+            return "HOSTED_ERR|" + CleanPowerShellOutput(outTxt);
         }
 
         private void RefreshHotspotScript()
@@ -12066,7 +12352,6 @@ namespace NetworkMasterPortable
                 bool starting = !hsActive;
                 if (starting && hsRouteVpn && (hsVpnSource == "tor" || hsVpnSource == "singbox"))
                 {
-                    // Stage 2: Ensure isolated encrypted Proxy/VPN channel is running (applySystemProxy = false -> PC network untouched)
                     bool tOk = await EnsureHotspotIsolatedTunnelAsync();
                     if (!tOk)
                     {
@@ -12080,6 +12365,10 @@ namespace NetworkMasterPortable
                     RefreshHotspotScript();
                 }
 
+                if (!starting)
+                {
+                    StopWiFiDirectHostProcess();
+                }
                 string ps = starting ? BuildHotspotStartPsScript() : BuildHotspotStopPsScript();
                 int ec = 0;
                 string res = await Task.Run(() => RunPowerShellPossiblyElevated(ps, 65000, out ec));
@@ -12088,6 +12377,7 @@ namespace NetworkMasterPortable
                     if (ec == 0 && res.IndexOf("HOTSPOT_OK|", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         hsActive = true;
+                        hsActiveEngine = "winrt";
                         hsActiveAdapterIp = hsDedicatedGw ? hsGwIp : "192.168.137.1";
                         hsActiveAdapterName = "";
                         foreach (string ln in res.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
@@ -12101,7 +12391,7 @@ namespace NetworkMasterPortable
                             }
                         }
                         StartHotspotPacketMonitor();
-                        AppendLog((isEn ? "Wi-Fi Hotspot started (PC network untouched): " : "Точку Wi-Fi запущено (мережа ПК без змін): ") + hsSsid + " (" + hsActiveAdapterIp + ")");
+                        AppendLog((isEn ? "Wi-Fi Hotspot started [Mobile Hotspot] (PC network untouched): " : "Точку Wi-Fi запущено [Mobile Hotspot] (мережа ПК без змін): ") + hsSsid + " (" + hsActiveAdapterIp + ")");
                         if (hsRouteVpn && (hsVpnSource == "auto-vpn" || hsVpnSource == "custom-adapter") && res.IndexOf("VPN_ADAPTER=NONE", StringComparison.OrdinalIgnoreCase) >= 0)
                         {
                             MessageBox.Show(
@@ -12113,8 +12403,7 @@ namespace NetworkMasterPortable
                     }
                     else
                     {
-                        hsActive = false;
-                        StopHotspotPacketMonitor();
+                        // Engine 1 failed — automatically cascade to Engine 2 (WinRT WiFiDirectAdvertisementPublisher Legacy AP) and Engine 3 (netsh hostednetwork)!
                         string cleanMsg = CleanPowerShellOutput(res);
                         string errCode = "";
                         string errDetail = "";
@@ -12128,65 +12417,88 @@ namespace NetworkMasterPortable
                                 break;
                             }
                         }
-                        if (string.Equals(errCode, "WiFiDeviceOff", StringComparison.OrdinalIgnoreCase)
-                            || (cleanMsg != null && cleanMsg.IndexOf("WiFiDeviceOff", StringComparison.OrdinalIgnoreCase) >= 0))
+                        bool hwSwitchOff = !string.IsNullOrEmpty(errDetail) && errDetail.IndexOf("HwOff:0", StringComparison.OrdinalIgnoreCase) < 0 && errDetail.IndexOf("HwOff:", StringComparison.OrdinalIgnoreCase) >= 0;
+                        bool airplaneOn = !string.IsNullOrEmpty(errDetail) && errDetail.IndexOf("Airplane=1", StringComparison.OrdinalIgnoreCase) >= 0;
+                        string wfdDiag = "";
+                        string hostedDiag = "";
+                        bool fallbackOk = false;
+
+                        if (!hwSwitchOff && !airplaneOn)
                         {
-                            bool hwSwitchOff = !string.IsNullOrEmpty(errDetail) && errDetail.IndexOf("HwOff:0", StringComparison.OrdinalIgnoreCase) < 0 && errDetail.IndexOf("HwOff:", StringComparison.OrdinalIgnoreCase) >= 0;
-                            bool airplaneOn = !string.IsNullOrEmpty(errDetail) && errDetail.IndexOf("Airplane=1", StringComparison.OrdinalIgnoreCase) >= 0;
-                            string causeHint = hwSwitchOff
-                                ? (isEn ? "Windows reports the HARDWARE Wi-Fi switch (Fn+Wi-Fi / physical switch / BIOS RF Kill) is OFF." : "Windows повідомляє, що вимкнено АПАРАТНИЙ перемикач Wi-Fi (клавіша Fn+Wi-Fi / перемикач на корпусі / BIOS).")
-                                : (airplaneOn
-                                    ? (isEn ? "Windows Airplane Mode is currently ON." : "У Windows зараз увімкнено «Режим польоту».")
-                                    : (isEn ? "All Windows 11 services, hidden Wi-Fi Direct Virtual Adapter, WlanApi software radio & power settings were auto-applied, but Windows still reported WiFiDeviceOff (check Wi-Fi driver SoftAP support or toggle Mobile Hotspot once in Windows Settings)." : "Усі служби Windows 11, прихований адаптер Microsoft Wi-Fi Direct Virtual Adapter, WlanApi радіо та живлення було налаштовано автоматично, але драйвер Wi-Fi все одно повернув WiFiDeviceOff (перевірте драйвер Wi-Fi / підтримку SoftAP або перемикач Mobile Hotspot у параметрах Windows)."));
-                            DialogResult openWifi = MessageBox.Show(
-                                (isEn ? "Windows could not activate Wi-Fi SoftAP (WiFiDeviceOff).\n\n" : "Windows не змогла активувати передавач точки Wi-Fi (WiFiDeviceOff).\n\n")
-                                + causeHint
-                                + (string.IsNullOrEmpty(errDetail) ? "" : "\n\n[" + errDetail + "]")
-                                + (isEn ? "\n\nOpen Windows Mobile Hotspot Settings now?" : "\n\nВідкрити параметри Мобільного хот-споту Windows зараз?"),
-                                AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
-                            if (openWifi == DialogResult.Yes)
+                            AppendLog(isEn ? "Engine 1 (icssvc) failed (" + errCode + ") — trying Engine 2 (Wi-Fi Direct Legacy SoftAP)..." : "Режим 1 (icssvc) не спрацював (" + errCode + ") — запуск Режиму 2 (Wi-Fi Direct Legacy SoftAP)...");
+                            string wfdRes = await TryStartWiFiDirectLegacyApAsync();
+                            if (wfdRes.StartsWith("WFD_OK|"))
                             {
-                                try { Process.Start(new ProcessStartInfo("ms-settings:network-mobilehotspot") { UseShellExecute = true }); }
-                                catch { try { Process.Start(new ProcessStartInfo("ms-settings:network-wifi") { UseShellExecute = true }); } catch { } }
+                                string[] wp = wfdRes.Split('|');
+                                hsActive = true;
+                                hsActiveEngine = "wfd";
+                                hsActiveAdapterIp = (wp.Length >= 3 && IsValidIpv4Simple(wp[2].Trim())) ? wp[2].Trim() : hsGwIp;
+                                hsActiveAdapterName = wp.Length >= 4 ? wp[3].Trim() : "Wi-Fi Direct";
+                                fallbackOk = true;
+                                StartHotspotPacketMonitor();
+                                AppendLog((isEn ? "Wi-Fi Hotspot started via Engine 2 [Wi-Fi Direct SoftAP] (PC network untouched): " : "Точку Wi-Fi запущено через Режим 2 [Wi-Fi Direct SoftAP] (мережа ПК без змін): ") + hsSsid + " (" + hsActiveAdapterIp + ")");
+                            }
+                            else
+                            {
+                                wfdDiag = wfdRes;
+                                AppendLog(isEn ? "Engine 2 failed (" + wfdRes + ") — trying Engine 3 (Legacy Hosted Network)..." : "Режим 2 не спрацював (" + wfdRes + ") — запуск Режиму 3 (Legacy Hosted Network)...");
+                                string hostRes = await TryStartLegacyHostedNetworkAsync();
+                                if (hostRes.StartsWith("HOSTED_OK|"))
+                                {
+                                    string[] hp3 = hostRes.Split('|');
+                                    hsActive = true;
+                                    hsActiveEngine = "hosted";
+                                    hsActiveAdapterIp = (hp3.Length >= 3 && IsValidIpv4Simple(hp3[2].Trim())) ? hp3[2].Trim() : hsGwIp;
+                                    hsActiveAdapterName = hp3.Length >= 4 ? hp3[3].Trim() : "Hosted Network";
+                                    fallbackOk = true;
+                                    StartHotspotPacketMonitor();
+                                    AppendLog((isEn ? "Wi-Fi Hotspot started via Engine 3 [Hosted Network] (PC network untouched): " : "Точку Wi-Fi запущено через Режим 3 [Hosted Network] (мережа ПК без змін): ") + hsSsid + " (" + hsActiveAdapterIp + ")");
+                                }
+                                else
+                                {
+                                    hostedDiag = hostRes;
+                                }
                             }
                         }
-                        else if (string.Equals(errCode, "StoppedAfterStart", StringComparison.OrdinalIgnoreCase))
+
+                        if (!fallbackOk)
                         {
-                            DialogResult openHs = MessageBox.Show(
-                                (isEn
-                                    ? "Windows Mobile Hotspot started but Windows ICS (icssvc) immediately turned it OFF across all 3 recovery modes.\n\nCheck the Windows Event / Driver diagnostic details below (if the Wi-Fi adapter driver does not support simultaneous Wi-Fi + SoftAP, try sharing Ethernet or updating the Wi-Fi driver)."
-                                    : "Точка доступу Wi-Fi запустилась, але служба Windows ICS (icssvc) одразу вимкнула її в усіх 3 режимах відновлення.\n\nДив. діагностику драйвера та журналу подій Windows нижче (якщо драйвер Wi-Fi не підтримує одночасний Wi-Fi + SoftAP, спробуйте оновити драйвер Wi-Fi або протестувати перемикач у параметрах Windows).")
-                                + (string.IsNullOrEmpty(errDetail) ? "" : "\n\n[" + errDetail + "]")
-                                + (isEn ? "\n\nOpen Windows Mobile Hotspot Settings now?" : "\n\nВідкрити параметри Мобільного хот-споту Windows зараз?"),
-                                AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
-                            if (openHs == DialogResult.Yes)
+                            hsActive = false;
+                            hsActiveEngine = "";
+                            StopHotspotPacketMonitor();
+                            string fullDiag = errDetail;
+                            if (!string.IsNullOrEmpty(wfdDiag)) fullDiag += (string.IsNullOrEmpty(fullDiag) ? "" : "; ") + "E2=" + wfdDiag;
+                            if (!string.IsNullOrEmpty(hostedDiag)) fullDiag += (string.IsNullOrEmpty(fullDiag) ? "" : "; ") + "E3=" + hostedDiag;
+
+                            if (hwSwitchOff || airplaneOn)
                             {
-                                try { Process.Start(new ProcessStartInfo("ms-settings:network-mobilehotspot") { UseShellExecute = true }); }
-                                catch { try { Process.Start(new ProcessStartInfo("ms-settings:network-wifi") { UseShellExecute = true }); } catch { } }
+                                string causeHint = hwSwitchOff
+                                    ? (isEn ? "Windows reports the HARDWARE Wi-Fi switch (Fn+Wi-Fi / physical switch / BIOS RF Kill) is OFF." : "Windows повідомляє, що вимкнено АПАРАТНИЙ перемикач Wi-Fi (клавіша Fn+Wi-Fi / перемикач на корпусі / BIOS).")
+                                    : (isEn ? "Windows Airplane Mode is currently ON." : "У Windows зараз увімкнено «Режим польоту».");
+                                MessageBox.Show(causeHint + "\n\n[" + fullDiag + "]", AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                             }
-                        }
-                        else if (!string.IsNullOrEmpty(errCode))
-                        {
-                            string friendly = errCode;
-                            if (errCode == "NoProfile") friendly = isEn ? "No active Ethernet or Wi-Fi internet connection found." : "Не знайдено активного інтернет-підключення (Ethernet або Wi-Fi).";
-                            else if (errCode == "DisabledByGroupPolicy") friendly = isEn ? "Mobile Hotspot is blocked by Windows Group Policy." : "Точку доступу заблоковано груповою політикою Windows.";
-                            else if (errCode == "DisabledByHardwareLimitation") friendly = isEn ? "This PC's Wi-Fi adapter does not support Mobile Hotspot (SoftAP)." : "Wi-Fi адаптер цього ПК не підтримує режим точки доступу (SoftAP).";
-                            MessageBox.Show(
-                                (isEn ? "Could not start Wi-Fi Hotspot:\n\n" : "Не вдалося запустити точку Wi-Fi:\n\n")
-                                + friendly + (string.IsNullOrEmpty(errDetail) ? "" : "\n(" + errCode + " · " + errDetail + ")"),
-                                AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                        }
-                        else
-                        {
-                            MessageBox.Show(
-                                (isEn ? "Could not start Wi-Fi Hotspot:\n\n" : "Не вдалося запустити точку Wi-Fi:\n\n") + (string.IsNullOrEmpty(cleanMsg) ? "Exit code " + ec : cleanMsg),
-                                AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            else
+                            {
+                                DialogResult openWifi = MessageBox.Show(
+                                    (isEn
+                                        ? "All 3 SoftAP engines (1. Mobile Hotspot / icssvc, 2. Wi-Fi Direct Legacy SoftAP, 3. Legacy Hosted Network) were blocked by your Wi-Fi adapter driver.\n\nTry clicking «Update & Optimize Wi-Fi Driver» above (e.g. Intel 7260 official driver 18.33.17.1 + SoftAP NDIS tuning)."
+                                        : "Усі 3 механізми запуску точки Wi-Fi (1. Mobile Hotspot / icssvc, 2. Wi-Fi Direct Legacy SoftAP, 3. Legacy Hosted Network) було відхилено драйвером Wi-Fi адаптера.\n\nНатисніть «Оновити / оптимізувати драйвер Wi-Fi» вище (для Intel 7260 рекомендується офіційний драйвер 18.33.17.1 + SoftAP-тюнінг).")
+                                    + (string.IsNullOrEmpty(fullDiag) ? "" : "\n\n[" + fullDiag + "]")
+                                    + (isEn ? "\n\nOpen Windows Mobile Hotspot Settings now?" : "\n\nВідкрити параметри Мобільного хот-споту Windows зараз?"),
+                                    AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                                if (openWifi == DialogResult.Yes)
+                                {
+                                    try { Process.Start(new ProcessStartInfo("ms-settings:network-mobilehotspot") { UseShellExecute = true }); }
+                                    catch { try { Process.Start(new ProcessStartInfo("ms-settings:network-wifi") { UseShellExecute = true }); } catch { } }
+                                }
+                            }
                         }
                     }
                 }
                 else
                 {
                     hsActive = false;
+                    hsActiveEngine = "";
                     hsConnectedClients = 0;
                     hsActiveAdapterIp = "";
                     hsActiveAdapterName = "";
@@ -12208,31 +12520,440 @@ namespace NetworkMasterPortable
             await RefreshHotspotStatusAsync(true);
         }
 
+        private async Task RefreshWifiDriverInfoAsync()
+        {
+            if (lblHsDrvInfo == null) return;
+            hsDrvInfoLoaded = true;
+            string probe =
+                "$ProgressPreference = 'SilentlyContinue'\r\n" +
+                "$ErrorActionPreference = 'SilentlyContinue'\r\n" +
+                "$wifi = Get-NetAdapter -Physical | Where-Object { $_.InterfaceDescription -match 'Wi-Fi|Wireless|802\\.11|WLAN' -or $_.Name -match 'Wi-Fi|WLAN' } | Select-Object -First 1\r\n" +
+                "if (-not $wifi) { Write-Output 'DRV_INFO|NONE'; exit 0 }\r\n" +
+                "$pnp = Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.DeviceID -eq $wifi.PnPDeviceID } | Select-Object -First 1\r\n" +
+                "$ver = if ($pnp -and $pnp.DriverVersion) { $pnp.DriverVersion } else { $wifi.DriverVersionString }\r\n" +
+                "$prov = if ($pnp -and $pnp.DriverProviderName) { $pnp.DriverProviderName } else { $wifi.DriverProvider }\r\n" +
+                "$dt = if ($pnp -and $pnp.DriverDate) { $pnp.DriverDate.ToString('yyyy-MM-dd') } else { '' }\r\n" +
+                "$inf = if ($pnp -and $pnp.InfName) { $pnp.InfName } else { '' }\r\n" +
+                "$bk = Test-Path (Join-Path $env:ProgramData 'AdvancedNetworkMaster\\DriverBackup\\orig_meta.txt')\r\n" +
+                "$softAp = ''\r\n" +
+                "try { $dl = (cmd /c 'netsh wlan show drivers' 2>nul) | Where-Object { $_ -match 'Hosted network|Розміщена' } | Select-Object -First 1; if ($dl) { $softAp = ($dl.ToString().Trim() -replace '\\s{2,}',' ') -replace '\\|','/' } } catch {}\r\n" +
+                "Write-Output ('DRV_INFO|' + ($wifi.InterfaceDescription -replace '\\|',' ') + '|' + $ver + '|' + $prov + '|' + $dt + '|' + $inf + '|' + $bk + '|' + $softAp)";
+            int ec = 0;
+            string res = await Task.Run(() => RunPowerShellEncoded(probe, 10000, out ec));
+            string formatted = isEn ? "Wi-Fi adapter not detected." : "Wi-Fi адаптер не виявлено.";
+            foreach (string ln in (res ?? "").Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (ln.StartsWith("DRV_INFO|"))
+                {
+                    string[] p = ln.Split('|');
+                    if (p.Length >= 7 && p[1] != "NONE")
+                    {
+                        bool hasBk = string.Equals(p[6].Trim(), "True", StringComparison.OrdinalIgnoreCase);
+                        string bkTag = hasBk
+                            ? (isEn ? "  ·  [Original backup saved]" : "  ·  [Бекап оригіналу збережено]")
+                            : (isEn ? "  ·  [Backup auto-created on update]" : "  ·  [Бекап створиться авто при оновленні]");
+                        formatted = p[1].Trim() + "  ·  v" + p[2].Trim() + " (" + p[3].Trim() + (string.IsNullOrEmpty(p[4].Trim()) ? "" : ", " + p[4].Trim()) + ")" + bkTag;
+                        if (p.Length >= 8 && !string.IsNullOrEmpty(p[7].Trim())) formatted += "  ·  " + p[7].Trim();
+                    }
+                    break;
+                }
+            }
+            hsDrvLastInfo = formatted;
+            if (!this.IsDisposed && lblHsDrvInfo != null)
+            {
+                lblHsDrvInfo.Text = formatted;
+            }
+        }
+
+        private string BuildWifiDriverBackupSnippetPs()
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine("$bkDir = Join-Path $env:ProgramData 'AdvancedNetworkMaster\\DriverBackup'");
+            sb.AppendLine("if (-not (Test-Path $bkDir)) { New-Item -Path $bkDir -ItemType Directory -Force -ErrorAction SilentlyContinue | Out-Null }");
+            sb.AppendLine("$metaFile = Join-Path $bkDir 'orig_meta.txt'");
+            sb.AppendLine("if (-not (Test-Path $metaFile)) {");
+            sb.AppendLine("  $pnpOrig = Get-CimInstance Win32_PnPSignedDriver -ErrorAction SilentlyContinue | Where-Object { $_.DeviceID -eq $wifi.PnPDeviceID } | Select-Object -First 1");
+            sb.AppendLine("  $origInf = if ($pnpOrig -and $pnpOrig.InfName) { $pnpOrig.InfName } else { '' }");
+            sb.AppendLine("  $origVer = if ($pnpOrig -and $pnpOrig.DriverVersion) { $pnpOrig.DriverVersion } else { $wifi.DriverVersionString }");
+            sb.AppendLine("  $metaLines = @('AdapterName=' + $wifi.Name, 'InterfaceDesc=' + $wifi.InterfaceDescription, 'InstanceId=' + $wifi.PnPDeviceID, 'InfName=' + $origInf, 'DriverVersion=' + $origVer, 'BackupUtc=' + (Get-Date).ToUniversalTime().ToString('o'))");
+            sb.AppendLine("  Set-Content -Path $metaFile -Value $metaLines -Encoding UTF8 -ErrorAction SilentlyContinue");
+            sb.AppendLine("  try { Get-NetAdapterAdvancedProperty -Name $wifi.Name -ErrorAction SilentlyContinue | Select-Object DisplayName, RegistryKeyword, RegistryValue | Export-Csv -Path (Join-Path $bkDir 'orig_advprops.csv') -NoTypeInformation -Encoding UTF8 -ErrorAction SilentlyContinue } catch {}");
+            sb.AppendLine("  try { $pm = Get-NetAdapterPowerManagement -Name $wifi.Name -ErrorAction SilentlyContinue; if ($pm) { Set-Content -Path (Join-Path $bkDir 'orig_power.txt') -Value $pm.AllowComputerToTurnOffDevice.ToString() -Encoding UTF8 } } catch {}");
+            sb.AppendLine("  $drvExportDir = Join-Path $bkDir 'orig_driver'");
+            sb.AppendLine("  if (-not (Test-Path $drvExportDir)) { New-Item -Path $drvExportDir -ItemType Directory -Force -ErrorAction SilentlyContinue | Out-Null }");
+            sb.AppendLine("  if ($origInf -like 'oem*.inf') { try { & pnputil.exe /export-driver $origInf $drvExportDir 2>&1 | Out-Null } catch {} }");
+            sb.AppendLine("}");
+            return sb.ToString();
+        }
+
+        private async Task UpdateWifiDriverAsync()
+        {
+            if (hsDrvBusy || hsBusy) return;
+            DialogResult ask = MessageBox.Show(
+                isEn
+                    ? "Update & optimize your Wi-Fi adapter driver for Hotspot (SoftAP)?\n\nWhat this does:\n1. Saves an immutable backup of your current original Wi-Fi driver & settings to %ProgramData%\\AdvancedNetworkMaster\\DriverBackup (so you can roll back anytime).\n2. Searches Windows Update for an official WHQL-signed newer Wi-Fi driver and installs it if available.\n3. Applies safe SoftAP NDIS tuning (disables Wi-Fi power-saving sleep, MIMO SMPS & U-APSD that cause WiFiDeviceOff on Intel 7260) and restarts the Wi-Fi adapter.\n\nNote: Windows 11 Kernel-Mode Code Signing blocks unsigned custom .sys drivers, so only signed official drivers + safe NDIS tuning + 3-engine SoftAP are used.\n\nYour Wi-Fi will reconnect briefly (5–15 seconds). Continue?"
+                    : "Оновити та оптимізувати драйвер Wi-Fi адаптера для роботи точки доступу (SoftAP)?\n\nЩо буде виконано:\n1. Створиться повний бекап вашого поточного оригінального драйвера та налаштувань у %ProgramData%\\AdvancedNetworkMaster\\DriverBackup (для відкату в 1 клік).\n2. Пошук і встановлення офіційного підписаного WHQL-драйвера Wi-Fi через Windows Update (якщо доступний новіший).\n3. Застосування безпечного SoftAP NDIS-тюнінгу (вимкнення енергозбереження Wi-Fi, MIMO SMPS та U-APSD, що викликають WiFiDeviceOff на Intel 7260) та перезапуск адаптера.\n\nПримітка: Windows 11 блокує непідписані власні .sys драйвери ядра (DSE/HVCI), тому використовуються лише підписані офіційні драйвери + NDIS SoftAP-тюнінг + 3-режимний запуск SoftAP.\n\nWi-Fi ненадовго перепідключиться (5–15 сек). Продовжити?",
+                AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (ask != DialogResult.Yes) return;
+
+            hsDrvBusy = true;
+            UpdateHotspotButtonsAndTabs();
+            if (lblHsDrvInfo != null) lblHsDrvInfo.Text = isEn ? "Backing up original driver, checking Windows Update & tuning SoftAP NDIS..." : "Збереження бекапу оригіналу, пошук у Windows Update та SoftAP-тюнінг...";
+            try
+            {
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("$ProgressPreference = 'SilentlyContinue'");
+                sb.AppendLine("$ErrorActionPreference = 'Continue'");
+                sb.AppendLine("$wifi = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceDescription -match 'Wi-Fi|Wireless|802\\.11|WLAN' -or $_.Name -match 'Wi-Fi|WLAN' } | Select-Object -First 1");
+                sb.AppendLine("if (-not $wifi) { Write-Output 'DRV_UPD_ERR|No physical Wi-Fi adapter found.'; exit 1 }");
+                sb.Append(BuildWifiDriverBackupSnippetPs());
+                sb.AppendLine("$wuResult = 'NoNewerInWU'");
+                sb.AppendLine("try {");
+                sb.AppendLine("  $sess = New-Object -ComObject Microsoft.Update.Session");
+                sb.AppendLine("  $searcher = $sess.CreateUpdateSearcher()");
+                sb.AppendLine("  $sr = $searcher.Search(\"IsInstalled=0 and Type='Driver' and IsHidden=0\")");
+                sb.AppendLine("  $toInstall = New-Object -ComObject Microsoft.Update.UpdateColl");
+                sb.AppendLine("  foreach ($u in $sr.Updates) {");
+                sb.AppendLine("    $t = ($u.Title + ' ' + $u.DriverClass + ' ' + $u.DriverModel + ' ' + $u.DriverManufacturer)");
+                sb.AppendLine("    if ($t -match 'Wi-Fi|Wireless|WLAN|802\\.11|7260|Intel.*Net|Realtek.*88|Realtek.*8188|Qualcomm.*Wireless|MediaTek.*Wi-Fi|Broadcom.*802') {");
+                sb.AppendLine("      try { if ($u.EulaAccepted -eq $false) { $u.AcceptEula() } } catch {}");
+                sb.AppendLine("      $toInstall.Add($u) | Out-Null");
+                sb.AppendLine("    }");
+                sb.AppendLine("  }");
+                sb.AppendLine("  if ($toInstall.Count -gt 0) {");
+                sb.AppendLine("    $dl = $sess.CreateUpdateDownloader(); $dl.Updates = $toInstall; $dl.Download() | Out-Null");
+                sb.AppendLine("    $inst = $sess.CreateUpdateInstaller(); $inst.Updates = $toInstall; $ir = $inst.Install()");
+                sb.AppendLine("    $wuResult = 'Installed:' + $toInstall.Count + ':Code=' + $ir.ResultCode + ':Reboot=' + $ir.RebootRequired");
+                sb.AppendLine("  }");
+                sb.AppendLine("} catch { $wuResult = 'WUSkipped:' + $_.Exception.Message }");
+                sb.AppendLine("# Apply safe NDIS SoftAP parameters on the Wi-Fi adapter (fully reversible via Rollback)");
+                sb.AppendLine("$tunedCount = 0");
+                sb.AppendLine("try { Set-NetAdapterPowerManagement -Name $wifi.Name -AllowComputerToTurnOffDevice Disabled -ErrorAction SilentlyContinue; $tunedCount++ } catch {}");
+                sb.AppendLine("$adv = Get-NetAdapterAdvancedProperty -Name $wifi.Name -ErrorAction SilentlyContinue");
+                sb.AppendLine("foreach ($prop in $adv) {");
+                sb.AppendLine("  $dn = ($prop.DisplayName + ' ' + $prop.RegistryKeyword)");
+                sb.AppendLine("  try {");
+                sb.AppendLine("    if ($dn -match 'MIMO Power Save|MIMOPowerSaveMode') {");
+                sb.AppendLine("      $v = $prop.ValidDisplayValues | Where-Object { $_ -match 'No SMPS|Disabled' } | Select-Object -First 1");
+                sb.AppendLine("      if ($v) { Set-NetAdapterAdvancedProperty -Name $wifi.Name -DisplayName $prop.DisplayName -DisplayValue $v -NoRestart -ErrorAction SilentlyContinue; $tunedCount++ }");
+                sb.AppendLine("    } elseif ($dn -match 'U-APSD|uAPSDSupport') {");
+                sb.AppendLine("      $v = $prop.ValidDisplayValues | Where-Object { $_ -match 'Disabled|Off' } | Select-Object -First 1");
+                sb.AppendLine("      if ($v) { Set-NetAdapterAdvancedProperty -Name $wifi.Name -DisplayName $prop.DisplayName -DisplayValue $v -NoRestart -ErrorAction SilentlyContinue; $tunedCount++ }");
+                sb.AppendLine("    } elseif ($dn -match 'Packet Coalescing|PacketCoalescing') {");
+                sb.AppendLine("      $v = $prop.ValidDisplayValues | Where-Object { $_ -match 'Disabled|Off' } | Select-Object -First 1");
+                sb.AppendLine("      if ($v) { Set-NetAdapterAdvancedProperty -Name $wifi.Name -DisplayName $prop.DisplayName -DisplayValue $v -NoRestart -ErrorAction SilentlyContinue; $tunedCount++ }");
+                sb.AppendLine("    } elseif ($dn -match 'Throughput Booster|ThroughputBooster') {");
+                sb.AppendLine("      $v = $prop.ValidDisplayValues | Where-Object { $_ -match 'Enabled|On' } | Select-Object -First 1");
+                sb.AppendLine("      if ($v) { Set-NetAdapterAdvancedProperty -Name $wifi.Name -DisplayName $prop.DisplayName -DisplayValue $v -NoRestart -ErrorAction SilentlyContinue; $tunedCount++ }");
+                sb.AppendLine("    }");
+                sb.AppendLine("  } catch {}");
+                sb.AppendLine("}");
+                sb.AppendLine("try { cmd /c 'netsh wlan set hostednetwork mode=allow' 2>nul | Out-Null } catch {}");
+                sb.AppendLine("try { & pnputil.exe /scan-devices 2>&1 | Out-Null } catch {}");
+                sb.AppendLine("try { Restart-NetAdapter -Name $wifi.Name -Confirm:$false -ErrorAction SilentlyContinue; Start-Sleep -Seconds 3 } catch {}");
+                sb.AppendLine("$pnpNow = Get-CimInstance Win32_PnPSignedDriver -ErrorAction SilentlyContinue | Where-Object { $_.DeviceID -eq $wifi.PnPDeviceID } | Select-Object -First 1");
+                sb.AppendLine("$verNow = if ($pnpNow -and $pnpNow.DriverVersion) { $pnpNow.DriverVersion } else { '' }");
+                sb.AppendLine("Write-Output ('DRV_UPD_OK|' + ($wifi.InterfaceDescription -replace '\\|',' ') + '|' + $verNow + '|' + $wuResult + '|' + $tunedCount)");
+
+                int ec = 0;
+                string res = await Task.Run(() => RunPowerShellPossiblyElevated(sb.ToString(), 90000, out ec));
+                string okLine = "";
+                foreach (string ln in (res ?? "").Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (ln.StartsWith("DRV_UPD_OK|") || ln.StartsWith("DRV_UPD_ERR|")) { okLine = ln.Trim(); break; }
+                }
+                if (okLine.StartsWith("DRV_UPD_OK|"))
+                {
+                    string[] parts = okLine.Split('|');
+                    string nicModel = parts.Length > 1 ? parts[1] : "Wi-Fi";
+                    string verNow = parts.Length > 2 ? parts[2] : "";
+                    string wuRes = parts.Length > 3 ? parts[3] : "";
+                    string tuned = parts.Length > 4 ? parts[4] : "0";
+                    AppendLog((isEn ? "Wi-Fi driver optimized (" : "Драйвер Wi-Fi оптимізовано (") + nicModel + " v" + verNow + ", WU=" + wuRes + ", NDIS tuned=" + tuned + ")");
+                    bool isIntel7260 = nicModel.IndexOf("7260", StringComparison.OrdinalIgnoreCase) >= 0;
+                    bool isLatest7260 = verNow.StartsWith("18.33.17", StringComparison.OrdinalIgnoreCase);
+                    if (isIntel7260 && !isLatest7260 && wuRes.StartsWith("NoNewerInWU"))
+                    {
+                        DialogResult openCat = MessageBox.Show(
+                            (isEn
+                                ? "Original driver backed up and SoftAP NDIS tuning applied (" + tuned + " parameters).\n\nAdapter: " + nicModel + " (current: v" + verNow + ").\nWindows Update did not push a newer build automatically because Intel 7260 is legacy.\n\nThe final official WHQL-signed Intel 7260 driver is v18.33.17.1 on Microsoft Update Catalog (.cab). You can download it and install in 1 click using «Install .INF / .CAB Driver».\n\nOpen Microsoft Update Catalog for Intel 7260 v18.33.17.1 now?"
+                                : "Оригінальний драйвер збережено в бекап, а SoftAP NDIS-тюнінг застосовано (" + tuned + " параметрів).\n\nАдаптер: " + nicModel + " (поточна версія: v" + verNow + ").\nWindows Update не знайшов новішої збірки автоматично, оскільки Intel 7260 є картою минулого покоління.\n\nФінальний офіційний WHQL-драйвер для Intel 7260 — це v18.33.17.1 у Microsoft Update Catalog (.cab). Завантажте його та встановіть в 1 клік кнопкою «Встановити .INF / .CAB».\n\nВідкрити сторінку Microsoft Update Catalog для Intel 7260 v18.33.17.1 зараз?"),
+                            AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                        if (openCat == DialogResult.Yes)
+                        {
+                            try { Process.Start(new ProcessStartInfo("https://www.catalog.update.microsoft.com/Search.aspx?q=Intel+-+net+-+18.33.17.1") { UseShellExecute = true }); } catch { }
+                        }
+                    }
+                    else
+                    {
+                        MessageBox.Show(
+                            (isEn
+                                ? "Wi-Fi driver update & SoftAP optimization completed!\n\nAdapter: " + nicModel + "\nDriver version: " + verNow + "\nWindows Update: " + wuRes + "\nSoftAP NDIS parameters tuned: " + tuned + "\nOriginal backup: Saved (can roll back anytime)."
+                                : "Оновлення та SoftAP-оптимізацію драйвера Wi-Fi завершено!\n\nАдаптер: " + nicModel + "\nВерсія драйвера: " + verNow + "\nWindows Update: " + wuRes + "\nОптимізовано NDIS параметрів: " + tuned + "\nБекап оригіналу: збережено (відкат доступний будь-коли)."),
+                            AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                }
+                else
+                {
+                    MessageBox.Show(
+                        (isEn ? "Could not update Wi-Fi driver:\n\n" : "Не вдалося оновити драйвер Wi-Fi:\n\n") + (string.IsNullOrEmpty(okLine) ? CleanPowerShellOutput(res) : okLine),
+                        AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            }
+            finally
+            {
+                hsDrvBusy = false;
+                UpdateHotspotButtonsAndTabs();
+                await RefreshWifiDriverInfoAsync();
+            }
+        }
+
+        private async Task InstallWifiDriverFromFileAsync()
+        {
+            if (hsDrvBusy || hsBusy) return;
+            string pickedFile = "";
+            using (OpenFileDialog ofd = new OpenFileDialog())
+            {
+                ofd.Title = isEn ? "Select signed Wi-Fi driver package (.inf or .cab)" : "Оберіть пакет драйвера Wi-Fi (.inf або .cab)";
+                ofd.Filter = "Driver Packages (*.cab;*.inf)|*.cab;*.inf|All files (*.*)|*.*";
+                if (ofd.ShowDialog(this) != DialogResult.OK) return;
+                pickedFile = ofd.FileName;
+            }
+            if (string.IsNullOrEmpty(pickedFile) || !File.Exists(pickedFile)) return;
+
+            hsDrvBusy = true;
+            UpdateHotspotButtonsAndTabs();
+            if (lblHsDrvInfo != null) lblHsDrvInfo.Text = isEn ? "Backing up original driver & installing selected package..." : "Збереження бекапу оригіналу та встановлення обраного пакета...";
+            try
+            {
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("$ProgressPreference = 'SilentlyContinue'");
+                sb.AppendLine("$ErrorActionPreference = 'Continue'");
+                sb.AppendLine("$pkg = '" + SanitizePsSingleQuote(pickedFile) + "'");
+                sb.AppendLine("$wifi = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceDescription -match 'Wi-Fi|Wireless|802\\.11|WLAN' -or $_.Name -match 'Wi-Fi|WLAN' } | Select-Object -First 1");
+                sb.AppendLine("if ($wifi) {");
+                sb.Append(BuildWifiDriverBackupSnippetPs());
+                sb.AppendLine("}");
+                sb.AppendLine("$infTarget = $pkg");
+                sb.AppendLine("$tmpExt = ''");
+                sb.AppendLine("if ($pkg -match '\\.cab$') {");
+                sb.AppendLine("  $tmpExt = Join-Path $env:TEMP ('anm_cab_' + [Guid]::NewGuid().ToString('N'))");
+                sb.AppendLine("  New-Item -Path $tmpExt -ItemType Directory -Force | Out-Null");
+                sb.AppendLine("  & expand.exe -F:* $pkg $tmpExt 2>&1 | Out-Null");
+                sb.AppendLine("  $foundInf = Get-ChildItem -Path $tmpExt -Filter '*.inf' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1");
+                sb.AppendLine("  if (-not $foundInf) { Write-Output 'DRV_INST_ERR|No .inf file found inside .cab archive.'; exit 1 }");
+                sb.AppendLine("  $infTarget = $foundInf.FullName");
+                sb.AppendLine("}");
+                sb.AppendLine("$pnpOut = (& pnputil.exe /add-driver $infTarget /install 2>&1) -join ' '");
+                sb.AppendLine("$pnpEc = $LASTEXITCODE");
+                sb.AppendLine("try { & pnputil.exe /scan-devices 2>&1 | Out-Null } catch {}");
+                sb.AppendLine("if ($wifi) { try { Restart-NetAdapter -Name $wifi.Name -Confirm:$false -ErrorAction SilentlyContinue; Start-Sleep -Seconds 3 } catch {} }");
+                sb.AppendLine("if ($tmpExt -and (Test-Path $tmpExt)) { Remove-Item -Path $tmpExt -Recurse -Force -ErrorAction SilentlyContinue }");
+                sb.AppendLine("if ($pnpEc -eq 0 -or $pnpEc -eq 3010 -or $pnpEc -eq 259) { Write-Output ('DRV_INST_OK|' + $pnpEc + '|' + ($pnpOut -replace '[\\r\\n\\|]+',' ')) } else { Write-Output ('DRV_INST_ERR|Exit=' + $pnpEc + ' ' + ($pnpOut -replace '[\\r\\n\\|]+',' ')) }");
+
+                int ec = 0;
+                string res = await Task.Run(() => RunPowerShellPossiblyElevated(sb.ToString(), 90000, out ec));
+                string line = "";
+                foreach (string ln in (res ?? "").Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (ln.StartsWith("DRV_INST_OK|") || ln.StartsWith("DRV_INST_ERR|")) { line = ln.Trim(); break; }
+                }
+                if (line.StartsWith("DRV_INST_OK|"))
+                {
+                    AppendLog((isEn ? "Installed Wi-Fi driver package: " : "Встановлено пакет драйвера Wi-Fi: ") + Path.GetFileName(pickedFile));
+                    MessageBox.Show(
+                        (isEn
+                            ? "Driver package installed successfully!\n\nIf Windows requests a reboot (code 3010), restart your PC and test the Wi-Fi Hotspot again.\nYou can restore the original driver anytime with «Rollback to Original Driver»."
+                            : "Пакет драйвера успішно встановлено!\n\nЯкщо Windows потребує перезавантаження (код 3010), перезавантажте ПК і перевірте точку доступу Wi-Fi.\nВи завжди можете повернути попередній драйвер кнопкою «Відкотити до оригінального драйвера»."),
+                        AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                else
+                {
+                    MessageBox.Show(
+                        (isEn ? "Could not install driver package:\n\n" : "Не вдалося встановити пакет драйвера:\n\n") + (string.IsNullOrEmpty(line) ? CleanPowerShellOutput(res) : line),
+                        AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            }
+            finally
+            {
+                hsDrvBusy = false;
+                UpdateHotspotButtonsAndTabs();
+                await RefreshWifiDriverInfoAsync();
+            }
+        }
+
+        private async Task RollbackWifiDriverAsync()
+        {
+            if (hsDrvBusy || hsBusy) return;
+            DialogResult ask = MessageBox.Show(
+                isEn
+                    ? "Roll back your Wi-Fi adapter to the original driver and restore original NDIS / power settings?\n\nThis invokes Windows native DiRollbackDriver (newdev.dll) and restores the backed-up original OEM driver & advanced properties.\n\nWi-Fi will reconnect briefly (5–15 seconds). Continue?"
+                    : "Відкотити Wi-Fi адаптер до оригінального драйвера та відновити початкові NDIS / параметри живлення?\n\nБуде виконано системний відкат Windows DiRollbackDriver (newdev.dll) та відновлення збереженої резервної копії оригінального драйвера і налаштувань.\n\nWi-Fi ненадовго перепідключиться (5–15 сек). Продовжити?",
+                AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (ask != DialogResult.Yes) return;
+
+            hsDrvBusy = true;
+            UpdateHotspotButtonsAndTabs();
+            if (lblHsDrvInfo != null) lblHsDrvInfo.Text = isEn ? "Rolling back Wi-Fi adapter to original driver..." : "Відкат Wi-Fi адаптера до оригінального драйвера...";
+            try
+            {
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("$ProgressPreference = 'SilentlyContinue'");
+                sb.AppendLine("$ErrorActionPreference = 'Continue'");
+                sb.AppendLine("$wifi = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceDescription -match 'Wi-Fi|Wireless|802\\.11|WLAN' -or $_.Name -match 'Wi-Fi|WLAN' } | Select-Object -First 1");
+                sb.AppendLine("if (-not $wifi) { Write-Output 'DRV_RB_ERR|No physical Wi-Fi adapter found.'; exit 1 }");
+                sb.AppendLine("$bkDir = Join-Path $env:ProgramData 'AdvancedNetworkMaster\\DriverBackup'");
+                sb.AppendLine("$restoredProps = 0");
+                sb.AppendLine("$advCsv = Join-Path $bkDir 'orig_advprops.csv'");
+                sb.AppendLine("if (Test-Path $advCsv) {");
+                sb.AppendLine("  try {");
+                sb.AppendLine("    $rows = Import-Csv -Path $advCsv -ErrorAction SilentlyContinue");
+                sb.AppendLine("    foreach ($r in $rows) {");
+                sb.AppendLine("      if ($r.RegistryKeyword -and $null -ne $r.RegistryValue -and $r.RegistryValue -ne '') {");
+                sb.AppendLine("        try { Set-NetAdapterAdvancedProperty -Name $wifi.Name -RegistryKeyword $r.RegistryKeyword -RegistryValue $r.RegistryValue -NoRestart -ErrorAction SilentlyContinue; $restoredProps++ } catch {}");
+                sb.AppendLine("      }");
+                sb.AppendLine("    }");
+                sb.AppendLine("  } catch {}");
+                sb.AppendLine("}");
+                sb.AppendLine("$pmFile = Join-Path $bkDir 'orig_power.txt'");
+                sb.AppendLine("if (Test-Path $pmFile) {");
+                sb.AppendLine("  try {");
+                sb.AppendLine("    $pmVal = (Get-Content -Path $pmFile -Raw -ErrorAction SilentlyContinue).Trim()");
+                sb.AppendLine("    if ($pmVal -eq 'Enabled' -or $pmVal -eq 'Disabled') { Set-NetAdapterPowerManagement -Name $wifi.Name -AllowComputerToTurnOffDevice $pmVal -ErrorAction SilentlyContinue }");
+                sb.AppendLine("  } catch {}");
+                sb.AppendLine("}");
+                sb.AppendLine("$rbSrc = @'");
+                sb.AppendLine("using System;");
+                sb.AppendLine("using System.Runtime.InteropServices;");
+                sb.AppendLine("public static class AnmDriverRollbackHelper {");
+                sb.AppendLine("  [StructLayout(LayoutKind.Sequential)]");
+                sb.AppendLine("  struct SP_DEVINFO_DATA { public uint cbSize; public Guid ClassGuid; public uint DevInst; public IntPtr Reserved; }");
+                sb.AppendLine("  [DllImport(\"setupapi.dll\", SetLastError = true, CharSet = CharSet.Unicode)]");
+                sb.AppendLine("  static extern IntPtr SetupDiCreateDeviceInfoList(IntPtr classGuid, IntPtr hwndParent);");
+                sb.AppendLine("  [DllImport(\"setupapi.dll\", SetLastError = true, CharSet = CharSet.Unicode)]");
+                sb.AppendLine("  static extern bool SetupDiOpenDeviceInfo(IntPtr deviceInfoSet, string deviceInstanceId, IntPtr hwndParent, uint openFlags, ref SP_DEVINFO_DATA deviceInfoData);");
+                sb.AppendLine("  [DllImport(\"setupapi.dll\", SetLastError = true)]");
+                sb.AppendLine("  static extern bool SetupDiDestroyDeviceInfoList(IntPtr deviceInfoSet);");
+                sb.AppendLine("  [DllImport(\"newdev.dll\", SetLastError = true, CharSet = CharSet.Unicode)]");
+                sb.AppendLine("  static extern bool DiRollbackDriver(IntPtr deviceInfoSet, ref SP_DEVINFO_DATA deviceInfoData, IntPtr hwndParent, uint flags, out bool needReboot);");
+                sb.AppendLine("  public static string Rollback(string instanceId) {");
+                sb.AppendLine("    IntPtr set = SetupDiCreateDeviceInfoList(IntPtr.Zero, IntPtr.Zero);");
+                sb.AppendLine("    if (set == IntPtr.Zero || set.ToInt64() == -1) return \"CreateListErr:\" + Marshal.GetLastWin32Error();");
+                sb.AppendLine("    try {");
+                sb.AppendLine("      SP_DEVINFO_DATA data = new SP_DEVINFO_DATA();");
+                sb.AppendLine("      data.cbSize = (uint)Marshal.SizeOf(typeof(SP_DEVINFO_DATA));");
+                sb.AppendLine("      if (!SetupDiOpenDeviceInfo(set, instanceId, IntPtr.Zero, 0, ref data)) return \"OpenDevErr:\" + Marshal.GetLastWin32Error();");
+                sb.AppendLine("      bool needReboot = false;");
+                sb.AppendLine("      if (DiRollbackDriver(set, ref data, IntPtr.Zero, 1, out needReboot)) return \"OK:Reboot=\" + needReboot;");
+                sb.AppendLine("      int err = Marshal.GetLastWin32Error();");
+                sb.AppendLine("      return \"Err:0x\" + err.ToString(\"X8\");");
+                sb.AppendLine("    } finally { SetupDiDestroyDeviceInfoList(set); }");
+                sb.AppendLine("  }");
+                sb.AppendLine("}");
+                sb.AppendLine("'@");
+                sb.AppendLine("if (-not ('AnmDriverRollbackHelper' -as [type])) { Add-Type -TypeDefinition $rbSrc -ErrorAction SilentlyContinue | Out-Null }");
+                sb.AppendLine("$rbRes = 'NoHelper'");
+                sb.AppendLine("if ('AnmDriverRollbackHelper' -as [type]) { $rbRes = [AnmDriverRollbackHelper]::Rollback($wifi.PnPDeviceID) }");
+                sb.AppendLine("$usedBackup = $false");
+                sb.AppendLine("if ($rbRes -notlike 'OK:*') {");
+                sb.AppendLine("  $bkDrvDir = Join-Path $bkDir 'orig_driver'");
+                sb.AppendLine("  $bkInf = if (Test-Path $bkDrvDir) { Get-ChildItem -Path $bkDrvDir -Filter '*.inf' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1 } else { $null }");
+                sb.AppendLine("  if ($bkInf) {");
+                sb.AppendLine("    & pnputil.exe /add-driver $bkInf.FullName /install 2>&1 | Out-Null");
+                sb.AppendLine("    if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq 3010 -or $LASTEXITCODE -eq 259) { $usedBackup = $true; $rbRes = 'RestoredFromBackup:' + $bkInf.Name }");
+                sb.AppendLine("  }");
+                sb.AppendLine("}");
+                sb.AppendLine("try { & pnputil.exe /scan-devices 2>&1 | Out-Null } catch {}");
+                sb.AppendLine("try { Restart-NetAdapter -Name $wifi.Name -Confirm:$false -ErrorAction SilentlyContinue; Start-Sleep -Seconds 3 } catch {}");
+                sb.AppendLine("$pnpNow = Get-CimInstance Win32_PnPSignedDriver -ErrorAction SilentlyContinue | Where-Object { $_.DeviceID -eq $wifi.PnPDeviceID } | Select-Object -First 1");
+                sb.AppendLine("$verNow = if ($pnpNow -and $pnpNow.DriverVersion) { $pnpNow.DriverVersion } else { '' }");
+                sb.AppendLine("Write-Output ('DRV_RB_OK|' + ($wifi.InterfaceDescription -replace '\\|',' ') + '|' + $verNow + '|' + $rbRes + '|' + $restoredProps)");
+
+                int ec = 0;
+                string res = await Task.Run(() => RunPowerShellPossiblyElevated(sb.ToString(), 75000, out ec));
+                string line = "";
+                foreach (string ln in (res ?? "").Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (ln.StartsWith("DRV_RB_OK|") || ln.StartsWith("DRV_RB_ERR|")) { line = ln.Trim(); break; }
+                }
+                if (line.StartsWith("DRV_RB_OK|"))
+                {
+                    string[] p = line.Split('|');
+                    string nic = p.Length > 1 ? p[1] : "Wi-Fi";
+                    string ver = p.Length > 2 ? p[2] : "";
+                    string rbStatus = p.Length > 3 ? p[3] : "";
+                    string propsN = p.Length > 4 ? p[4] : "0";
+                    AppendLog((isEn ? "Wi-Fi driver rollback completed: " : "Відкат драйвера Wi-Fi виконано: ") + nic + " v" + ver + " (" + rbStatus + ", props=" + propsN + ")");
+                    bool noPrev = rbStatus.IndexOf("E0000236", StringComparison.OrdinalIgnoreCase) >= 0;
+                    MessageBox.Show(
+                        (isEn
+                            ? "Wi-Fi driver rollback completed.\n\nAdapter: " + nic + "\nActive driver version: " + ver + "\nDriver rollback status: " + (noPrev ? "Already on original driver (NDIS & power settings restored)" : rbStatus) + "\nRestored adapter parameters: " + propsN
+                            : "Відкат драйвера Wi-Fi завершено.\n\nАдаптер: " + nic + "\nПоточна версія драйвера: " + ver + "\nСтатус відкату драйвера: " + (noPrev ? "Вже встановлено оригінальний драйвер (NDIS і живлення відновлено)" : rbStatus) + "\nВідновлено параметрів адаптера: " + propsN),
+                        AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                else
+                {
+                    MessageBox.Show(
+                        (isEn ? "Could not roll back Wi-Fi driver:\n\n" : "Не вдалося виконати відкат драйвера Wi-Fi:\n\n") + (string.IsNullOrEmpty(line) ? CleanPowerShellOutput(res) : line),
+                        AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            }
+            finally
+            {
+                hsDrvBusy = false;
+                UpdateHotspotButtonsAndTabs();
+                await RefreshWifiDriverInfoAsync();
+            }
+        }
+
         private async Task RefreshHotspotStatusAsync(bool silent)
         {
+            if (hsActiveEngine == "wfd" && hsWfdHostProc != null)
+            {
+                bool alive = false;
+                try { alive = !hsWfdHostProc.HasExited; } catch { }
+                if (alive)
+                {
+                    hsActive = true;
+                    if (!this.IsDisposed)
+                    {
+                        StartHotspotPacketMonitor();
+                        UpdateHotspotButtonsAndTabs();
+                        UpdateHotspotStatusLabels();
+                    }
+                    return;
+                }
+                hsActiveEngine = "";
+            }
             string probe =
                 "try {\r\n" +
                 "  $profs = @()\r\n" +
                 "  $p0 = [Windows.Networking.Connectivity.NetworkInformation,Windows.Networking.Connectivity,ContentType=WindowsRuntime]::GetInternetConnectionProfile()\r\n" +
                 "  if ($p0) { $profs += $p0 }\r\n" +
                 "  $profs += [Windows.Networking.Connectivity.NetworkInformation,Windows.Networking.Connectivity,ContentType=WindowsRuntime]::GetConnectionProfiles()\r\n" +
-                "  $st = 'Off'; $cc = 0\r\n" +
+                "  $st = 'Off'; $cc = 0; $eng = ''\r\n" +
                 "  foreach ($p in $profs) {\r\n" +
                 "    if (-not $p) { continue }\r\n" +
                 "    try {\r\n" +
                 "      $m = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::CreateFromConnectionProfile($p)\r\n" +
                 "      $cur = $m.TetheringOperationalState.ToString()\r\n" +
-                "      if ($cur -eq 'On') { $st = 'On'; $cc = $m.ClientCount; break }\r\n" +
+                "      if ($cur -eq 'On') { $st = 'On'; $cc = $m.ClientCount; $eng = 'winrt'; break }\r\n" +
                 "    } catch {}\r\n" +
                 "  }\r\n" +
-                "  $ad = Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { ($_.InterfaceDescription -like '*Wi-Fi Direct Virtual Adapter*' -or $_.Name -like 'Local Area Connection*') -and $_.Status -eq 'Up' } | Select-Object -First 1\r\n" +
+                "  if ($st -ne 'On') {\r\n" +
+                "    try {\r\n" +
+                "      $hn = (cmd /c 'netsh wlan show hostednetwork' 2>nul) -join ' '\r\n" +
+                "      if ($hn -match 'Status\\s*:\\s*Started|Стан\\s*:\\s*Запущено|Состояние\\s*:\\s*Запущено') { $st = 'On'; $eng = 'hosted' }\r\n" +
+                "    } catch {}\r\n" +
+                "  }\r\n" +
+                "  $ad = Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue | Where-Object { ($_.InterfaceDescription -like '*Wi-Fi Direct Virtual Adapter*' -or $_.InterfaceDescription -like '*Hosted Network Virtual Adapter*' -or $_.Name -like 'Local Area Connection*') -and $_.Status -eq 'Up' } | Select-Object -First 1\r\n" +
                 "  $ip = ''; $an = ''\r\n" +
                 "  if ($ad) {\r\n" +
                 "    $an = $ad.Name\r\n" +
                 "    $ip = (Get-NetIPAddress -InterfaceIndex $ad.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1 -ExpandProperty IPAddress)\r\n" +
                 "  }\r\n" +
-                "  Write-Output ('HS_STAT|' + $st + '|' + $cc + '|' + $ip + '|' + $an)\r\n" +
-                "} catch { Write-Output 'HS_STAT|Unknown|0||' }";
+                "  Write-Output ('HS_STAT|' + $st + '|' + $cc + '|' + $ip + '|' + $an + '|' + $eng)\r\n" +
+                "} catch { Write-Output 'HS_STAT|Unknown|0|||' }";
             int ec = 0;
             string outTxt = await Task.Run(() => RunPowerShellEncoded(probe, 10000, out ec));
             foreach (string rawLine in outTxt.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
@@ -12246,6 +12967,7 @@ namespace NetworkMasterPortable
                         hsConnectedClients = ParseIntSafe(parts[2], 0, 0, 64);
                         hsActiveAdapterIp = parts[3].Trim();
                         if (parts.Length >= 5 && !string.IsNullOrEmpty(parts[4].Trim())) hsActiveAdapterName = parts[4].Trim();
+                        if (parts.Length >= 6) hsActiveEngine = hsActive ? parts[5].Trim() : "";
                     }
                     break;
                 }
@@ -12437,7 +13159,8 @@ namespace NetworkMasterPortable
                         matched = ni;
                         break;
                     }
-                    if (ni.Description != null && ni.Description.IndexOf("Wi-Fi Direct Virtual Adapter", StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (ni.Description != null && (ni.Description.IndexOf("Wi-Fi Direct Virtual Adapter", StringComparison.OrdinalIgnoreCase) >= 0
+                        || ni.Description.IndexOf("Hosted Network Virtual Adapter", StringComparison.OrdinalIgnoreCase) >= 0))
                     {
                         matched = ni;
                         break;
@@ -12767,9 +13490,11 @@ namespace NetworkMasterPortable
         private void RollbackHotspotOnExit()
         {
             StopHotspotPacketMonitor();
+            StopWiFiDirectHostProcess();
             if (hsActive && hsAutoRollback)
             {
                 hsActive = false;
+                hsActiveEngine = "";
                 try
                 {
                     int ec = 0;
@@ -12795,7 +13520,8 @@ namespace NetworkMasterPortable
             }
             else if (hsActive)
             {
-                lblHsStatusVal.Text = (isEn ? "Active — " : "Активна — ") + hsSsid;
+                string engTag = hsActiveEngine == "wfd" ? " [Wi-Fi Direct SoftAP]" : (hsActiveEngine == "hosted" ? " [Hosted Network]" : " [Mobile Hotspot]");
+                lblHsStatusVal.Text = (isEn ? "Active — " : "Активна — ") + hsSsid + engTag;
                 lblHsStatusVal.ForeColor = Color.FromArgb(52, 211, 153);
             }
             else
@@ -12830,7 +13556,7 @@ namespace NetworkMasterPortable
         private void UpdateHotspotButtonsAndTabs()
         {
             if (btnHsToggle == null) return;
-            btnHsToggle.Enabled = !hsBusy;
+            btnHsToggle.Enabled = !hsBusy && !hsDrvBusy;
             if (hsActive)
             {
                 btnHsToggle.Text = hsBusy ? (isEn ? "Stopping..." : "Зупинка...") : (isEn ? "Stop Wi-Fi Hotspot" : "Вимкнути точку Wi-Fi");
@@ -12854,18 +13580,41 @@ namespace NetworkMasterPortable
                 btnHsMaxSec.BackColor = Color.FromArgb(79, 70, 229);
                 btnHsMaxSec.ForeColor = Color.White;
             }
+            if (btnHsDrvUpdate != null)
+            {
+                btnHsDrvUpdate.Enabled = !hsDrvBusy && !hsBusy;
+                btnHsDrvUpdate.Text = hsDrvBusy
+                    ? (isEn ? "Working on driver..." : "Оновлення драйвера...")
+                    : (isEn ? "Update & Optimize Wi-Fi Driver" : "Оновити / оптимізувати драйвер Wi-Fi");
+                btnHsDrvUpdate.BackColor = Color.FromArgb(14, 116, 144);
+                btnHsDrvUpdate.ForeColor = Color.White;
+                btnHsDrvUpdate.FlatAppearance.BorderColor = Color.FromArgb(6, 182, 212);
+            }
+            if (btnHsDrvInstallFile != null)
+            {
+                btnHsDrvInstallFile.Enabled = !hsDrvBusy && !hsBusy;
+                btnHsDrvInstallFile.Text = isEn ? "Install .INF / .CAB Driver" : "Встановити .INF / .CAB";
+            }
+            if (btnHsDrvRollback != null)
+            {
+                btnHsDrvRollback.Enabled = !hsDrvBusy && !hsBusy;
+                btnHsDrvRollback.Text = isEn ? "Rollback to Original Driver" : "Відкотити до оригінального драйвера";
+                btnHsDrvRollback.BackColor = Color.FromArgb(146, 64, 14);
+                btnHsDrvRollback.ForeColor = Color.White;
+                btnHsDrvRollback.FlatAppearance.BorderColor = Color.FromArgb(245, 158, 11);
+            }
             if (btnHsPktPause != null)
             {
                 btnHsPktPause.Text = hsPktPaused
                     ? (isEn ? "Resume" : "Продовжити")
                     : (isEn ? "Pause" : "Пауза");
             }
-            Button[] secBtns = new Button[] { btnHsTest, btnHsRefresh, btnHsSyncVpn, btnHsPktPause, btnHsPktClear, btnHsShowPass, btnHsGenPass, btnHsPreset192, btnHsPreset10, btnHsPreset172, btnHsScrCopy, btnHsScrSave };
+            Button[] secBtns = new Button[] { btnHsTest, btnHsRefresh, btnHsSyncVpn, btnHsDrvInstallFile, btnHsPktPause, btnHsPktClear, btnHsShowPass, btnHsGenPass, btnHsPreset192, btnHsPreset10, btnHsPreset172, btnHsScrCopy, btnHsScrSave };
             foreach (Button b in secBtns)
             {
                 if (b == null) continue;
                 b.BackColor = cCard;
-                b.ForeColor = b == btnHsSyncVpn || b == btnHsRefresh || b == btnHsTest ? cAccent : cText;
+                b.ForeColor = b == btnHsSyncVpn || b == btnHsRefresh || b == btnHsTest || b == btnHsDrvInstallFile ? cAccent : cText;
                 b.FlatAppearance.BorderColor = cCardBorder;
             }
             if (btnHsManualToggle != null)
@@ -12907,6 +13656,14 @@ namespace NetworkMasterPortable
                 txtHsPktLog.Text = isEn
                     ? "Start the Wi-Fi Hotspot above to trace live transmitted & received data packets in real time."
                     : "Увімкніть точку доступу Wi-Fi вище, щоб відстежувати пакети даних (TX/RX) у реальному часі.";
+            if (lblHsDrvTitle != null)
+                lblHsDrvTitle.Text = isEn
+                    ? "Wi-Fi Adapter Driver Manager (WHQL Update, SoftAP Tuning & Original Rollback)"
+                    : "Керування драйвером Wi-Fi адаптера (оновлення, оптимізація SoftAP та відкат до оригіналу)";
+            if (lblHsDrvInfo != null && string.IsNullOrEmpty(hsDrvLastInfo))
+                lblHsDrvInfo.Text = isEn
+                    ? "Detecting Wi-Fi adapter driver & backup state..."
+                    : "Визначення драйвера Wi-Fi адаптера та стану резервної копії...";
 
             lblHsCardApTitle.Text = isEn ? "Isolated Encrypted Channel & Wi-Fi Hotspot" : "Ізольований шифрований канал та точка Wi-Fi";
             lblHsSsid.Text = isEn ? "Wi-Fi Name (SSID)" : "Назва мережі (SSID)";
