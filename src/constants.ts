@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.19';
+export const APP_VERSION = '1.1.20';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.20',
+    date: '2026-12-30',
+    changes: {
+      uk: [
+        'Усунено миттєве вимкнення точки доступу Wi-Fi після старту (A1/A2/A3:DroppedToOff) на Windows 11 25H2: припинено ручний запуск служби SharedAccess перед icssvc (служба icssvc тепер сама коректно захоплює ексклюзивну сесію ICS), прибрано нестандартний ключ реєстру SharedAccess\\Enabled та передчасне блокування COM-інтерфейсу HNetCfg.HNetShare перед першою спробою.',
+        'Виправлено хибне спрацьовування перевірки прихованих пристроїв Microsoft Wi-Fi Direct Virtual Adapter (стан Unknown без присутності Present=False є нормою в очікуванні, тому icssvc більше не перезапускається дарма при кожному запуску), додано авто-відновлення ScopeAddress до 192.168.137.1 після попередніх змін та авто-вибір діапазону Auto при роздачі Wi-Fi через Wi-Fi.',
+        'Додано стабільний опитувач запуску (Wait-TetheringStable), 3-етапне прогресивне відновлення (включно з очищенням HostedNetworkSettings та резервним запуском без перевизначення параметрів AP і з альтернативним профілем) та зчитування точних помилок із журналу подій Windows (icssvc / SharedAccess / WLAN-AutoConfig) і підтримки SoftAP драйвера.',
+      ],
+      en: [
+        'Fixed Windows 11 25H2 Mobile Hotspot immediately dropping to Off across all attempts (A1/A2/A3:DroppedToOff): stopped manually starting SharedAccess before icssvc so icssvc claims exclusive ICS ownership cleanly, removed the non-standard SharedAccess\\Enabled registry key, and eliminated premature HNetCfg.HNetShare COM locking before attempt 1.',
+        'Fixed phantom non-present Microsoft Wi-Fi Direct Virtual Adapter PnP detection (Present=False with Status=Unknown is normal standby and no longer forces needless icssvc restarts on every run), added automatic ScopeAddress restoration to 192.168.137.1 if modified previously, and defaulted Wi-Fi-over-Wi-Fi sharing to Auto band to prevent single-radio channel conflicts.',
+        'Added Wait-TetheringStable polling, 3-stage progressive recovery (including stale HostedNetworkSettings cleanup and zero-override native AP / alternate-profile fallback), and automatic Windows Event Log (icssvc / SharedAccess / WLAN-AutoConfig) plus Wi-Fi driver SoftAP capability diagnostics.',
+      ],
+    },
+  },
   {
     version: '1.1.19',
     date: '2026-12-30',
