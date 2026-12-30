@@ -4131,8 +4131,8 @@ __HOSTS_INIT__
             if (lblTopoZoomHint != null) lblTopoZoomHint.Text = zoomHintTxt;
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Added 3-Engine Wi-Fi SoftAP fallback (WinRT Mobile Hotspot + WinRT WiFiDirectAdvertisementPublisher Legacy SoftAP bypass + Legacy NDIS Hosted Network) specifically fixing Intel Dual Band Wireless-N 7260 WiFiDeviceOff on Windows 11 25H2, plus a full Wi-Fi Adapter Driver Manager: automatic original driver & NDIS backup (pnputil /export-driver), Windows Update WHQL driver update + SoftAP NDIS tuning (No SMPS / U-APSD Off / Packet Coalescing Off), local .INF/.CAB driver installer (e.g. Intel 18.33.17.1), and native one-click Rollback to Original Driver (DiRollbackDriver + backup restore).\r\nv1.1.20 — Fixed Windows 11 25H2 ICS/SharedAccess startup order, phantom Wfd PnP checks, and Event Log diagnostics.\r\nv1.1.19 — Removed DNS override on virtual SoftAP adapter and cleaned PowerShell error dialogs."
-                : "v" + AppVersion + " — Додано 3-движковий запуск Wi-Fi SoftAP (WinRT Mobile Hotspot → автоматичний обхід через WinRT WiFiDirectAdvertisementPublisher Legacy SoftAP → класичний NDIS Hosted Network) для усунення WiFiDeviceOff на Intel Dual Band Wireless-N 7260 під Windows 11 25H2, а також менеджер драйвера Wi-Fi: автобекап оригінального драйвера й NDIS-параметрів (pnputil /export-driver), оновлення WHQL-драйвера через Windows Update + оптимізація SoftAP (No SMPS / U-APSD / Packet Coalescing), встановлення .INF/.CAB пакетів (напр. Intel 18.33.17.1) і відкат до оригінального драйвера (DiRollbackDriver + відновлення з бекапу).\r\nv1.1.20 — Виправлено порядок запуску ICS/SharedAccess, перевірку Wi-Fi Direct PnP та зчитування журналу подій Windows.\r\nv1.1.19 — Прибрано зміну DNS на віртуальному SoftAP адаптері та очищено діалоги помилок.";
+                ? "v" + AppVersion + " — Fixed .NET Framework 4.0 (C# 5) EXE compilation error (CS1984: await inside finally in Wi-Fi Driver Manager methods).\r\nv1.1.21 — Added 3-Engine Wi-Fi SoftAP fallback (WinRT Mobile Hotspot + WinRT WiFiDirectAdvertisementPublisher Legacy SoftAP bypass + Legacy NDIS Hosted Network) for Intel Wireless-N 7260 & Windows 11 25H2, plus Wi-Fi Adapter Driver Manager (auto-backup, WHQL update + SoftAP NDIS tuning, .INF/.CAB installer, and native DiRollbackDriver rollback).\r\nv1.1.20 — Fixed Windows 11 25H2 ICS/SharedAccess startup order, phantom Wfd PnP checks, and Event Log diagnostics."
+                : "v" + AppVersion + " — Виправлено помилку компіляції EXE у .NET Framework 4.0 / C# 5 (CS1984: await всередині блоку finally у менеджері драйвера Wi-Fi).\r\nv1.1.21 — Додано 3-движковий запуск Wi-Fi SoftAP (WinRT Mobile Hotspot → WinRT WiFiDirectAdvertisementPublisher Legacy SoftAP → NDIS Hosted Network) для Intel Wireless-N 7260 під Windows 11 25H2 та менеджер драйвера Wi-Fi (автобекап, WHQL-оновлення + SoftAP-тюнінг, встановлення .INF/.CAB і відкат DiRollbackDriver).\r\nv1.1.20 — Виправлено порядок запуску ICS/SharedAccess, перевірку Wi-Fi Direct PnP та зчитування журналу подій Windows.";
 
             ApplyVpnAndSpeedLanguage();
             ApplyTooltips();
@@ -12731,8 +12731,8 @@ __HOSTS_INIT__
             {
                 hsDrvBusy = false;
                 UpdateHotspotButtonsAndTabs();
-                await RefreshWifiDriverInfoAsync();
             }
+            if (!this.IsDisposed) await RefreshWifiDriverInfoAsync();
         }
 
         private async Task InstallWifiDriverFromFileAsync()
@@ -12805,8 +12805,8 @@ __HOSTS_INIT__
             {
                 hsDrvBusy = false;
                 UpdateHotspotButtonsAndTabs();
-                await RefreshWifiDriverInfoAsync();
             }
+            if (!this.IsDisposed) await RefreshWifiDriverInfoAsync();
         }
 
         private async Task RollbackWifiDriverAsync()
@@ -12929,8 +12929,8 @@ __HOSTS_INIT__
             {
                 hsDrvBusy = false;
                 UpdateHotspotButtonsAndTabs();
-                await RefreshWifiDriverInfoAsync();
             }
+            if (!this.IsDisposed) await RefreshWifiDriverInfoAsync();
         }
 
         private async Task RefreshHotspotStatusAsync(bool silent)

@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.21';
+export const APP_VERSION = '1.1.22';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,18 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.22',
+    date: '2026-12-30',
+    changes: {
+      uk: [
+        'Виправлено помилку компіляції Windows EXE у .NET Framework 4.0 / C# 5 (CS1984: виклик await RefreshWifiDriverInfoAsync() винесено за межі блоків finally у методах оновлення, встановлення та відкату драйвера Wi-Fi).',
+      ],
+      en: [
+        'Fixed Windows EXE compilation failure under .NET Framework 4.0 / C# 5 (CS1984: moved await RefreshWifiDriverInfoAsync() out of finally clauses in Wi-Fi driver update, install, and rollback methods).',
+      ],
+    },
+  },
   {
     version: '1.1.21',
     date: '2026-12-30',
