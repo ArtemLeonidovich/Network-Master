@@ -1,4 +1,4 @@
-// Advanced Network Master v1.1.18 — Portable Windows Desktop Application
+// Advanced Network Master v1.1.19 — Portable Windows Desktop Application
 // Developed by Artem Leonidovych
 
 using System;
@@ -25,8 +25,8 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("Artem Leonidovych")]
 [assembly: AssemblyProduct("Advanced Network Master")]
 [assembly: AssemblyCopyright("Developed by Artem Leonidovych")]
-[assembly: AssemblyVersion("1.1.18.0")]
-[assembly: AssemblyFileVersion("1.1.18.0")]
+[assembly: AssemblyVersion("1.1.19.0")]
+[assembly: AssemblyFileVersion("1.1.19.0")]
 
 namespace NetworkMasterPortable
 {
@@ -1220,7 +1220,7 @@ namespace NetworkMasterPortable
     public class MainForm : Form
     {
         private const string AppName = "Advanced Network Master";
-        private const string AppVersion = "1.1.18";
+        private const string AppVersion = "1.1.19";
         private const string AppAuthor = "Developed by Artem Leonidovych";
         private const string UpdateApi = "https://api.github.com/repos/ArtemLeonidovich/Network-Master/releases/latest";
         private const string LogoBase64 = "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";
@@ -1252,7 +1252,7 @@ namespace NetworkMasterPortable
         private string latestVersion = "";
         private string latestPublishedVersion = "";
         private string lastAutoPrefix = "";
-        private string latestExeName = "AdvancedNetworkMaster v" + "1.1.18" + ".exe";
+        private string latestExeName = "AdvancedNetworkMaster v" + "1.1.19" + ".exe";
         private bool routerUnlocked = false;
         private string currentShareRoot = "";
         private string currentBrowsePath = "";
@@ -4097,8 +4097,8 @@ namespace NetworkMasterPortable
             if (lblTopoZoomHint != null) lblTopoZoomHint.Text = zoomHintTxt;
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Windows 11 25H2 (Build 26200) automatic Wi-Fi Hotspot provisioning: auto-enables hidden Microsoft Wi-Fi Direct Virtual Adapter (PnP & hidden NetAdapter), configures SharedAccess/icssvc/WlanSvc registry & services, disables Wi-Fi D3 power-save sleep, wakes per-interface WlanApi software radio + autoconfig, restarts icssvc with fresh WinRT manager & Auto-band fallback on WiFiDeviceOff, and expands 'Test Wi-Fi' diagnostics.\r\nv1.1.17 — Added WinRT Wi-Fi radio wake-up and stripped raw PowerShell CLIXML from dialogs.\r\nv1.1.16 — Fixed Firewall Block>Allow precedence bug, moved Enable/Disable Wi-Fi Hotspot button to top action bar, and added compact Live Packet Monitor window."
-                : "v" + AppVersion + " — Повне автоматичне налаштування точки Wi-Fi для Windows 11 25H2 (26200): автоувімкнення прихованого адаптера Microsoft Wi-Fi Direct Virtual Adapter (PnP та NetAdapter -IncludeHidden), автоналаштування реєстру і служб SharedAccess/icssvc/WlanSvc/RmSvc, вимкнення енергозбереження D3 для Wi-Fi, примусове пробудження програмного радіо через wlanapi.dll + autoconfig, перезапуск icssvc з перестворенням WinRT-менеджера й автопідбором діапазону Auto при WiFiDeviceOff, а також розширена діагностика «Тест Wi-Fi».\r\nv1.1.17 — Додано пробудження Wi-Fi радіо (WinRT) та очищення сирого CLIXML у діалогах.\r\nv1.1.16 — Виправлено пріоритет брандмауера Block>Allow, перенесено кнопку запуску вгору та додано живий монітор пакетів.";
+                ? "v" + AppVersion + " — Fixed Windows 11 25H2 Wi-Fi Hotspot turning Off immediately after StartTetheringAsync: removed ICS-destabilizing Set-DnsClientServerAddress on the virtual SoftAP adapter, eliminated WlanScan startup race condition, added automatic stale ICS binding cleanup (HNetCfg.HNetShare) & SharedAccess/BFE/MpsSvc/iphlpsvc warm-up, added post-start stability check with automatic icssvc/SharedAccess recovery, and replaced raw PowerShell throw traces with clean diagnostic dialogs.\r\nv1.1.18 — Added Windows 11 25H2 automatic Wi-Fi Hotspot provisioning (hidden Wi-Fi Direct Virtual Adapter, WlanApi radio, D3 power-save fix).\r\nv1.1.17 — Added WinRT Wi-Fi radio wake-up and stripped raw PowerShell CLIXML from dialogs."
+                : "v" + AppVersion + " — Виправлено миттєве вимкнення точки Wi-Fi (state: Off) одразу після запуску на Windows 11 25H2: прибрано зміну DNS на віртуальному адаптері Wi-Fi Direct (яка скидала службу ICS/icssvc), усунено конфлікт фонового WlanScan під час старту SoftAP, додано автоматичне очищення завислих прив'язок ICS (HNetCfg.HNetShare) і прогрів служб SharedAccess/BFE/MpsSvc/iphlpsvc, додано перевірку стабільності з автоперезапуском при скиданні та чисті повідомлення про помилки без сирого коду PowerShell.\r\nv1.1.18 — Додано автоматичне налаштування Windows 11 25H2 (прихований Wi-Fi Direct адаптер, WlanApi радіо, вимкнення D3 сну).\r\nv1.1.17 — Додано пробудження Wi-Fi радіо (WinRT) та очищення сирого CLIXML у діалогах.";
 
             ApplyVpnAndSpeedLanguage();
             ApplyTooltips();
@@ -11411,27 +11411,46 @@ namespace NetworkMasterPortable
             sb.AppendLine("$script:wlanApiInfo = 'NotRun'");
             sb.AppendLine("$script:wfdPnpInfo = 'Unknown'");
             sb.AppendLine("$script:airplaneMode = '0'");
-            sb.AppendLine("function Invoke-HotspotAutoProvision {");
+            sb.AppendLine("$script:hsTrace = ''");
+            sb.AppendLine("$script:activeMgr = $null");
+            sb.AppendLine("function Clear-StaleIcsBindings {");
             sb.AppendLine("  try {");
-            sb.AppendLine("    # 1. Registry prerequisites (SharedAccess Enabled=1, disable idle PeerlessTimeout, clear blocking policy)");
+            sb.AppendLine("    $hnet = New-Object -ComObject HNetCfg.HNetShare");
+            sb.AppendLine("    foreach ($conn in $hnet.EnumEveryConnection) {");
+            sb.AppendLine("      try {");
+            sb.AppendLine("        $sc = $hnet.INetSharingConfigurationForINetConnection($conn)");
+            sb.AppendLine("        if ($sc -and $sc.SharingEnabled) { $sc.DisableSharing() }");
+            sb.AppendLine("      } catch {}");
+            sb.AppendLine("    }");
+            sb.AppendLine("  } catch {}");
+            sb.AppendLine("}");
+            sb.AppendLine("function Invoke-HotspotAutoProvision($runScan) {");
+            sb.AppendLine("  try {");
+            sb.AppendLine("    # 1. Registry prerequisites (SharedAccess Enabled=1, disable idle PeerlessTimeout, clear blocking policies)");
             sb.AppendLine("    $saKey = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\SharedAccess'");
             sb.AppendLine("    if (-not (Test-Path $saKey)) { New-Item -Path $saKey -Force -ErrorAction SilentlyContinue | Out-Null }");
             sb.AppendLine("    Set-ItemProperty -Path $saKey -Name 'Enabled' -Value 1 -Type DWord -ErrorAction SilentlyContinue");
             sb.AppendLine("    $icsSetKey = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\icssvc\\Settings'");
             sb.AppendLine("    if (-not (Test-Path $icsSetKey)) { New-Item -Path $icsSetKey -Force -ErrorAction SilentlyContinue | Out-Null }");
             sb.AppendLine("    Set-ItemProperty -Path $icsSetKey -Name 'PeerlessTimeoutEnabled' -Value 0 -Type DWord -ErrorAction SilentlyContinue");
+            sb.AppendLine("    Set-ItemProperty -Path $icsSetKey -Name 'PeerlessTimeout' -Value 120 -Type DWord -ErrorAction SilentlyContinue");
             sb.AppendLine("    $ncPol = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\NetworkConnections'");
             sb.AppendLine("    if (Test-Path $ncPol) {");
             sb.AppendLine("      $blk = (Get-ItemProperty -Path $ncPol -Name 'NC_ShowSharedAccessUI' -ErrorAction SilentlyContinue).NC_ShowSharedAccessUI");
             sb.AppendLine("      if ($null -ne $blk -and [int]$blk -eq 0) { Remove-ItemProperty -Path $ncPol -Name 'NC_ShowSharedAccessUI' -ErrorAction SilentlyContinue }");
+            sb.AppendLine("    }");
+            sb.AppendLine("    $ncsiPol = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\NetworkConnectivityStatusIndicator'");
+            sb.AppendLine("    if (Test-Path $ncsiPol) {");
+            sb.AppendLine("      $blk2 = (Get-ItemProperty -Path $ncsiPol -Name 'FBlockDefaultNetworkSharing' -ErrorAction SilentlyContinue).FBlockDefaultNetworkSharing");
+            sb.AppendLine("      if ($null -ne $blk2 -and [int]$blk2 -ne 0) { Set-ItemProperty -Path $ncsiPol -Name 'FBlockDefaultNetworkSharing' -Value 0 -Type DWord -ErrorAction SilentlyContinue }");
             sb.AppendLine("    }");
             sb.AppendLine("    $apKey = 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\RadioManagement\\SystemRadioState'");
             sb.AppendLine("    if (Test-Path $apKey) {");
             sb.AppendLine("      $apVal = (Get-ItemProperty -Path $apKey -ErrorAction SilentlyContinue).'(default)'");
             sb.AppendLine("      if ($null -ne $apVal) { $script:airplaneMode = $apVal.ToString() }");
             sb.AppendLine("    }");
-            sb.AppendLine("    # 2. Unblock & start all required Windows Hotspot services BEFORE starting icssvc");
-            sb.AppendLine("    foreach ($svcName in @('WlanSvc','RmSvc','WdiServiceHost','SharedAccess','icssvc')) {");
+            sb.AppendLine("    # 2. Unblock & start all required Windows Hotspot & ICS services BEFORE starting icssvc");
+            sb.AppendLine("    foreach ($svcName in @('WlanSvc','RmSvc','WdiServiceHost','BFE','MpsSvc','iphlpsvc','SharedAccess','icssvc')) {");
             sb.AppendLine("      $svc = Get-Service -Name $svcName -ErrorAction SilentlyContinue");
             sb.AppendLine("      if ($svc) {");
             sb.AppendLine("        $stType = (Get-CimInstance Win32_Service -Filter (\"Name='\" + $svcName + \"'\") -ErrorAction SilentlyContinue).StartMode");
@@ -11439,7 +11458,7 @@ namespace NetworkMasterPortable
             sb.AppendLine("      }");
             sb.AppendLine("    }");
             sb.AppendLine("    Set-Service -Name 'WlanSvc' -StartupType Automatic -ErrorAction SilentlyContinue");
-            sb.AppendLine("    foreach ($coreSvc in @('WlanSvc','RmSvc','WdiServiceHost')) {");
+            sb.AppendLine("    foreach ($coreSvc in @('WlanSvc','RmSvc','WdiServiceHost','BFE','MpsSvc','iphlpsvc','SharedAccess')) {");
             sb.AppendLine("      if ((Get-Service -Name $coreSvc -ErrorAction SilentlyContinue).Status -ne 'Running') { Start-Service -Name $coreSvc -ErrorAction SilentlyContinue }");
             sb.AppendLine("    }");
             sb.AppendLine("    # 3. Auto-enable hidden Microsoft Wi-Fi Direct Virtual Adapter & Wi-Fi PnP devices (CRITICAL on Windows 11 24H2/25H2)");
@@ -11466,11 +11485,11 @@ namespace NetworkMasterPortable
             sb.AppendLine("      Set-NetAdapterPowerManagement -Name $script:physWifi.Name -AllowComputerToTurnOffDevice Disabled -ErrorAction SilentlyContinue");
             sb.AppendLine("      $q34 = [char]34; try { cmd /c ('netsh wlan set autoconfig enabled=yes interface=' + $q34 + $script:physWifi.Name + $q34) 2>nul | Out-Null } catch {}");
             sb.AppendLine("    }");
-            sb.AppendLine("    try { cmd /c \"netsh wlan show networks\" 2>nul | Out-Null } catch {}");
+            sb.AppendLine("    if ($runScan) { try { cmd /c \"netsh wlan show networks\" 2>nul | Out-Null; Start-Sleep -Milliseconds 1200 } catch {} }");
             sb.AppendLine("    if ($script:wfdEnabledNow) { Start-Sleep -Seconds 2 }");
             sb.AppendLine("  } catch {}");
             sb.AppendLine("}");
-            sb.AppendLine("function Wake-WlanApiRadio {");
+            sb.AppendLine("function Wake-WlanApiRadio($doScan) {");
             sb.AppendLine("  try {");
             sb.AppendLine("    if (-not ('AnmWlanRadioHelper' -as [type])) {");
             sb.AppendLine("      $wlanSrc = @'");
@@ -11486,7 +11505,7 @@ namespace NetworkMasterPortable
             sb.AppendLine("  [DllImport(\"wlanapi.dll\")] static extern uint WlanQueryInterface(IntPtr h, ref Guid g, int op, IntPtr r, out uint sz, out IntPtr d, IntPtr vt);");
             sb.AppendLine("  [DllImport(\"wlanapi.dll\")] static extern uint WlanSetInterface(IntPtr h, ref Guid g, int op, uint sz, ref WLAN_PHY_RADIO_STATE d, IntPtr r);");
             sb.AppendLine("  [DllImport(\"wlanapi.dll\")] static extern uint WlanScan(IntPtr h, ref Guid g, IntPtr s, IntPtr ie, IntPtr r);");
-            sb.AppendLine("  public static string WakeAll() {");
+            sb.AppendLine("  public static string WakeAll(bool triggerScan) {");
             sb.AppendLine("    IntPtr h = IntPtr.Zero; IntPtr lp = IntPtr.Zero;");
             sb.AppendLine("    try {");
             sb.AppendLine("      uint nv; uint rc = WlanOpenHandle(2, IntPtr.Zero, out nv, out h);");
@@ -11498,23 +11517,25 @@ namespace NetworkMasterPortable
             sb.AppendLine("      for (int i = 0; i < cnt; i++) {");
             sb.AppendLine("        IntPtr ip = new IntPtr(lp.ToInt64() + 8 + (long)i * 532);");
             sb.AppendLine("        byte[] gb = new byte[16]; Marshal.Copy(ip, gb, 0, 16); Guid g = new Guid(gb);");
-            sb.AppendLine("        int phys = 4; IntPtr qp = IntPtr.Zero; uint qsz = 0;");
+            sb.AppendLine("        int phys = 4; IntPtr qp = IntPtr.Zero; uint qsz = 0; int ifSwOff = 0;");
             sb.AppendLine("        if (WlanQueryInterface(h, ref g, 4, IntPtr.Zero, out qsz, out qp, IntPtr.Zero) == 0 && qp != IntPtr.Zero) {");
             sb.AppendLine("          try {");
             sb.AppendLine("            int n = Marshal.ReadInt32(qp, 0); if (n > 0 && n <= 16) phys = n;");
             sb.AppendLine("            if (qsz >= (uint)(4 + phys * 12)) {");
             sb.AppendLine("              for (int p = 0; p < phys; p++) {");
-            sb.AppendLine("                if (Marshal.ReadInt32(qp, 4 + p * 12 + 4) == 2) swOff++;");
+            sb.AppendLine("                if (Marshal.ReadInt32(qp, 4 + p * 12 + 4) == 2) { swOff++; ifSwOff++; }");
             sb.AppendLine("                if (Marshal.ReadInt32(qp, 4 + p * 12 + 8) == 2) hwOff++;");
             sb.AppendLine("              }");
             sb.AppendLine("            }");
             sb.AppendLine("          } finally { WlanFreeMemory(qp); }");
             sb.AppendLine("        }");
-            sb.AppendLine("        for (uint p = 0; p < (uint)phys; p++) {");
-            sb.AppendLine("          WLAN_PHY_RADIO_STATE st = new WLAN_PHY_RADIO_STATE(); st.dwPhyIndex = p; st.dot11SoftwareRadioState = 1; st.dot11HardwareRadioState = 0;");
-            sb.AppendLine("          if (WlanSetInterface(h, ref g, 4, 12, ref st, IntPtr.Zero) == 0) setOk++;");
+            sb.AppendLine("        if (ifSwOff > 0 || triggerScan) {");
+            sb.AppendLine("          for (uint p = 0; p < (uint)phys; p++) {");
+            sb.AppendLine("            WLAN_PHY_RADIO_STATE st = new WLAN_PHY_RADIO_STATE(); st.dwPhyIndex = p; st.dot11SoftwareRadioState = 1; st.dot11HardwareRadioState = 0;");
+            sb.AppendLine("            if (WlanSetInterface(h, ref g, 4, 12, ref st, IntPtr.Zero) == 0) setOk++;");
+            sb.AppendLine("          }");
+            sb.AppendLine("          if (triggerScan && WlanScan(h, ref g, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero) == 0) scanOk++;");
             sb.AppendLine("        }");
-            sb.AppendLine("        if (WlanScan(h, ref g, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero) == 0) scanOk++;");
             sb.AppendLine("      }");
             sb.AppendLine("      return \"Ifs:\" + cnt + \",SetOn:\" + setOk + \",HwOff:\" + hwOff + \",SwOff:\" + swOff + \",Scan:\" + scanOk;");
             sb.AppendLine("    } catch (Exception ex) { return \"Ex:\" + ex.GetType().Name; }");
@@ -11524,11 +11545,12 @@ namespace NetworkMasterPortable
             sb.AppendLine("'@");
             sb.AppendLine("      Add-Type -TypeDefinition $wlanSrc -ErrorAction SilentlyContinue | Out-Null");
             sb.AppendLine("    }");
-            sb.AppendLine("    if ('AnmWlanRadioHelper' -as [type]) { $script:wlanApiInfo = [AnmWlanRadioHelper]::WakeAll() }");
+            sb.AppendLine("    if ('AnmWlanRadioHelper' -as [type]) { $script:wlanApiInfo = [AnmWlanRadioHelper]::WakeAll([bool]$doScan) }");
+            sb.AppendLine("    if ($doScan) { Start-Sleep -Milliseconds 1500 }");
             sb.AppendLine("  } catch { $script:wlanApiInfo = 'WlanApiErr' }");
             sb.AppendLine("}");
-            sb.AppendLine("Invoke-HotspotAutoProvision");
-            sb.AppendLine("Wake-WlanApiRadio");
+            sb.AppendLine("Invoke-HotspotAutoProvision $false");
+            sb.AppendLine("Wake-WlanApiRadio $false");
             sb.AppendLine();
 
             if (hsDedicatedGw)
@@ -11560,7 +11582,7 @@ namespace NetworkMasterPortable
                 sb.AppendLine();
             }
 
-            sb.AppendLine("# === STAGE 3 PREP: AUTO-WAKE WI-FI RADIO + START SOFTAP (WinRT + Self-Healing Retries) ===");
+            sb.AppendLine("# === STAGE 3 PREP: AUTO-WAKE WI-FI RADIO + START SOFTAP (WinRT + Stability Verification) ===");
             sb.AppendLine("Add-Type -AssemblyName System.Runtime.WindowsRuntime");
             sb.AppendLine("[Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime] | Out-Null");
             sb.AppendLine("[Windows.Networking.NetworkOperators.TetheringWiFiBand,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime] | Out-Null");
@@ -11603,7 +11625,9 @@ namespace NetworkMasterPortable
             sb.AppendLine("}");
             sb.AppendLine("function Get-HotspotDiagDetail {");
             sb.AppendLine("  $wn = if ($script:physWifi) { $script:physWifi.Name + ':' + $script:physWifi.Status } else { 'NoWifiNic' }");
-            sb.AppendLine("  return ('Radio=' + $script:wifiRadioInfo + '; WlanApi=' + $script:wlanApiInfo + '; Wfd=' + $script:wfdPnpInfo + '; Nic=' + $wn + '; Airplane=' + $script:airplaneMode)");
+            sb.AppendLine("  $icsS = (Get-Service -Name 'icssvc' -ErrorAction SilentlyContinue).Status");
+            sb.AppendLine("  $saS = (Get-Service -Name 'SharedAccess' -ErrorAction SilentlyContinue).Status");
+            sb.AppendLine("  return ('Radio=' + $script:wifiRadioInfo + '; WlanApi=' + $script:wlanApiInfo + '; Wfd=' + $script:wfdPnpInfo + '; Nic=' + $wn + '; Svc=ics:' + $icsS + ',sa:' + $saS + '; Airplane=' + $script:airplaneMode)");
             sb.AppendLine("}");
             sb.AppendLine("function Get-TetheringManagerAndProfile {");
             sb.AppendLine("  $candidates = @()");
@@ -11623,6 +11647,26 @@ namespace NetworkMasterPortable
             sb.AppendLine("  $script:lastCap = $lc");
             sb.AppendLine("  if (-not $prof) { return $null }");
             sb.AppendLine("  return [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::CreateFromConnectionProfile($prof)");
+            sb.AppendLine("}");
+            sb.AppendLine("function Get-LiveTetheringState($curMgr) {");
+            sb.AppendLine("  try { if ($curMgr -and $curMgr.TetheringOperationalState.ToString() -eq 'On') { $script:activeMgr = $curMgr; return 'On' } } catch {}");
+            sb.AppendLine("  $lastS = 'Off'");
+            sb.AppendLine("  try {");
+            sb.AppendLine("    $profs = @()");
+            sb.AppendLine("    $p0 = [Windows.Networking.Connectivity.NetworkInformation,Windows.Networking.Connectivity,ContentType=WindowsRuntime]::GetInternetConnectionProfile()");
+            sb.AppendLine("    if ($p0) { $profs += $p0 }");
+            sb.AppendLine("    $profs += [Windows.Networking.Connectivity.NetworkInformation,Windows.Networking.Connectivity,ContentType=WindowsRuntime]::GetConnectionProfiles()");
+            sb.AppendLine("    foreach ($pr in $profs) {");
+            sb.AppendLine("      if (-not $pr) { continue }");
+            sb.AppendLine("      try {");
+            sb.AppendLine("        $m2 = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]::CreateFromConnectionProfile($pr)");
+            sb.AppendLine("        $s2 = $m2.TetheringOperationalState.ToString()");
+            sb.AppendLine("        if ($s2 -eq 'On') { $script:activeMgr = $m2; return 'On' }");
+            sb.AppendLine("        if ($s2 -eq 'InTransition') { $lastS = 'InTransition' }");
+            sb.AppendLine("      } catch {}");
+            sb.AppendLine("    }");
+            sb.AppendLine("  } catch {}");
+            sb.AppendLine("  return $lastS");
             sb.AppendLine("}");
             sb.AppendLine("function Apply-HotspotApConfig($mObj, $forceAutoBand) {");
             sb.AppendLine("  $c = $mObj.GetCurrentAccessPointConfiguration()");
@@ -11649,37 +11693,56 @@ namespace NetworkMasterPortable
             sb.AppendLine("$script:lastCap = 'NoProfile'");
             sb.AppendLine("$mgr = Get-TetheringManagerAndProfile");
             sb.AppendLine("if (-not $mgr) { Write-Output ('HOTSPOT_ERR|' + $script:lastCap + '|' + (Get-HotspotDiagDetail)); exit 1 }");
-            sb.AppendLine("if ($mgr.TetheringOperationalState.ToString() -eq 'On') {");
-            sb.AppendLine("  try { Invoke-WinRTAsync ($mgr.StopTetheringAsync()) ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]) | Out-Null; Start-Sleep -Seconds 1 } catch {}");
+            sb.AppendLine("if ((Get-LiveTetheringState $mgr) -eq 'On') {");
+            sb.AppendLine("  try { Invoke-WinRTAsync ($script:activeMgr.StopTetheringAsync()) ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]) | Out-Null; Start-Sleep -Seconds 1 } catch {}");
+            sb.AppendLine("} else {");
+            sb.AppendLine("  Clear-StaleIcsBindings");
             sb.AppendLine("}");
             sb.AppendLine("Apply-HotspotApConfig $mgr $false");
             sb.AppendLine("$stStr = 'Unknown'");
             sb.AppendLine("for ($attempt = 1; $attempt -le 3; $attempt++) {");
             sb.AppendLine("  $res = Invoke-WinRTAsync ($mgr.StartTetheringAsync()) ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime])");
             sb.AppendLine("  $stStr = $res.Status.ToString()");
-            sb.AppendLine("  if ($stStr -eq 'Success' -or $mgr.TetheringOperationalState.ToString() -eq 'On') { break }");
+            sb.AppendLine("  if ($stStr -eq 'Success' -or (Get-LiveTetheringState $mgr) -eq 'On') {");
+            sb.AppendLine("    Start-Sleep -Milliseconds 1800");
+            sb.AppendLine("    $stableSt = Get-LiveTetheringState $mgr");
+            sb.AppendLine("    if ($stableSt -eq 'InTransition') { Start-Sleep -Milliseconds 1500; $stableSt = Get-LiveTetheringState $mgr }");
+            sb.AppendLine("    if ($stableSt -eq 'On') { $stStr = 'Success'; $mgr = $script:activeMgr; break }");
+            sb.AppendLine("    # Hotspot returned Success then immediately dropped to Off -> clear stale ICS bindings, restart SharedAccess & icssvc, retry with Band=Auto");
+            sb.AppendLine("    $stStr = 'StoppedAfterStart'");
+            sb.AppendLine("    $script:hsTrace += ('A' + $attempt + ':DroppedTo' + $stableSt + ';')");
+            sb.AppendLine("    Clear-StaleIcsBindings");
+            sb.AppendLine("    Stop-Service -Name 'icssvc' -Force -ErrorAction SilentlyContinue");
+            sb.AppendLine("    Stop-Service -Name 'SharedAccess' -Force -ErrorAction SilentlyContinue");
+            sb.AppendLine("    Start-Sleep -Milliseconds 900");
+            sb.AppendLine("    Start-Service -Name 'SharedAccess' -ErrorAction SilentlyContinue");
+            sb.AppendLine("    Start-Service -Name 'icssvc' -ErrorAction SilentlyContinue");
+            sb.AppendLine("    Start-Sleep -Milliseconds 2200");
+            sb.AppendLine("    $freshMgr = Get-TetheringManagerAndProfile");
+            sb.AppendLine("    if ($freshMgr) { $mgr = $freshMgr }");
+            sb.AppendLine("    Apply-HotspotApConfig $mgr $true");
+            sb.AppendLine("    continue");
+            sb.AppendLine("  }");
             sb.AppendLine("  if ($stStr -eq 'WiFiDeviceOff' -or $stStr -eq 'Unknown') {");
             sb.AppendLine("    if ($attempt -eq 1) {");
-            sb.AppendLine("      # Recovery Stage A: re-enable hidden Wi-Fi Direct PnP, wake WlanApi + Radio, restart icssvc, recreate fresh WinRT manager & switch Band=Auto");
-            sb.AppendLine("      Invoke-HotspotAutoProvision");
+            sb.AppendLine("      Invoke-HotspotAutoProvision $true");
             sb.AppendLine("      Enable-WiFiRadio");
-            sb.AppendLine("      Wake-WlanApiRadio");
+            sb.AppendLine("      Wake-WlanApiRadio $true");
             sb.AppendLine("      Restart-Service -Name 'icssvc' -Force -ErrorAction SilentlyContinue");
             sb.AppendLine("      Start-Sleep -Milliseconds 2500");
             sb.AppendLine("      $freshMgr = Get-TetheringManagerAndProfile");
             sb.AppendLine("      if ($freshMgr) { $mgr = $freshMgr }");
             sb.AppendLine("      Apply-HotspotApConfig $mgr $true");
             sb.AppendLine("    } elseif ($attempt -eq 2) {");
-            sb.AppendLine("      # Recovery Stage B: ONLY if Wi-Fi NIC is NOT carrying PC's default internet route (PC is on Ethernet), safely cycle Wi-Fi NIC to wake it from Windows 11 D3 sleep");
             sb.AppendLine("      if ($script:physWifi) {");
             sb.AppendLine("        $wifiHasDefRoute = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceIndex -eq $script:physWifi.ifIndex }");
             sb.AppendLine("        if (-not $wifiHasDefRoute) {");
             sb.AppendLine("          try { Restart-NetAdapter -Name $script:physWifi.Name -Confirm:$false -ErrorAction SilentlyContinue; Start-Sleep -Seconds 3 } catch {}");
             sb.AppendLine("        }");
             sb.AppendLine("      }");
-            sb.AppendLine("      Invoke-HotspotAutoProvision");
+            sb.AppendLine("      Invoke-HotspotAutoProvision $true");
             sb.AppendLine("      Enable-WiFiRadio");
-            sb.AppendLine("      Wake-WlanApiRadio");
+            sb.AppendLine("      Wake-WlanApiRadio $true");
             sb.AppendLine("      Restart-Service -Name 'icssvc' -Force -ErrorAction SilentlyContinue");
             sb.AppendLine("      Start-Sleep -Milliseconds 2500");
             sb.AppendLine("      $freshMgr = Get-TetheringManagerAndProfile");
@@ -11688,21 +11751,22 @@ namespace NetworkMasterPortable
             sb.AppendLine("    }");
             sb.AppendLine("  } elseif ($stStr -eq 'OperationInProgress') {");
             sb.AppendLine("    Start-Sleep -Seconds 2");
-            sb.AppendLine("    if ($mgr.TetheringOperationalState.ToString() -eq 'On') { $stStr = 'Success'; break }");
+            sb.AppendLine("    if ((Get-LiveTetheringState $mgr) -eq 'On') { $stStr = 'Success'; $mgr = $script:activeMgr; break }");
             sb.AppendLine("  } elseif ($stStr -eq 'BandNotSupported') {");
             sb.AppendLine("    Apply-HotspotApConfig $mgr $true");
             sb.AppendLine("    Start-Sleep -Milliseconds 1200");
             sb.AppendLine("  } else { break }");
             sb.AppendLine("}");
-            sb.AppendLine("if ($stStr -ne 'Success' -and $mgr.TetheringOperationalState.ToString() -ne 'On') { Write-Output ('HOTSPOT_ERR|' + $stStr + '|' + (Get-HotspotDiagDetail)); exit 1 }");
+            sb.AppendLine("if ($stStr -ne 'Success' -and (Get-LiveTetheringState $mgr) -ne 'On') { Write-Output ('HOTSPOT_ERR|' + $stStr + '|' + $script:hsTrace + (Get-HotspotDiagDetail)); exit 1 }");
+            sb.AppendLine("$script:hsTrace += 'AfterStart=On;'");
             sb.AppendLine();
 
-            sb.AppendLine("# Wait for Wi-Fi Direct Virtual Adapter to come UP and read live Hotspot gateway IP");
+            sb.AppendLine("# Wait for Wi-Fi Direct Virtual Adapter to come UP and read live Hotspot gateway IP (NEVER call Set-DnsClientServerAddress on ICS virtual adapter!)");
             sb.AppendLine("$actualGw = ''");
             sb.AppendLine("$hsAdap = $null");
             sb.AppendLine("for ($try = 0; $try -lt 10; $try++) {");
-            sb.AppendLine("  Start-Sleep -Milliseconds 800");
-            sb.AppendLine("  $hsAdap = Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { ($_.InterfaceDescription -like '*Wi-Fi Direct Virtual Adapter*' -or $_.Name -like 'Local Area Connection*') -and $_.Status -eq 'Up' } | Select-Object -First 1");
+            sb.AppendLine("  Start-Sleep -Milliseconds 700");
+            sb.AppendLine("  $hsAdap = Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue | Where-Object { ($_.InterfaceDescription -like '*Wi-Fi Direct Virtual Adapter*' -or $_.Name -like 'Local Area Connection*') -and $_.Status -eq 'Up' } | Select-Object -First 1");
             sb.AppendLine("  if ($hsAdap) {");
             sb.AppendLine("    $ipObj = Get-NetIPAddress -InterfaceIndex $hsAdap.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1");
             sb.AppendLine("    if ($ipObj) { $actualGw = $ipObj.IPAddress; break }");
@@ -11710,7 +11774,7 @@ namespace NetworkMasterPortable
             sb.AppendLine("}");
             sb.AppendLine("if (-not $actualGw) { $actualGw = $HotspotGw }");
             sb.AppendLine("$actualSubnet = (($actualGw -split '\\.')[0..2] -join '.') + '.0/24'");
-            sb.AppendLine("if ($hsAdap) { Set-DnsClientServerAddress -InterfaceIndex $hsAdap.ifIndex -ServerAddresses $HotspotDns -ErrorAction SilentlyContinue }");
+            sb.AppendLine("$script:hsTrace += ('AfterWait=' + (Get-LiveTetheringState $mgr) + '(gw=' + $actualGw + ');')");
             sb.AppendLine();
 
             if (hsRouteVpn)
@@ -11793,7 +11857,21 @@ namespace NetworkMasterPortable
             }
 
             sb.AppendLine();
-            sb.AppendLine("if ($mgr.TetheringOperationalState.ToString() -ne 'On') { throw ('Wi-Fi Hotspot stopped unexpectedly (state: ' + $mgr.TetheringOperationalState.ToString() + ').') }");
+            sb.AppendLine("$finalSt = Get-LiveTetheringState $mgr");
+            sb.AppendLine("if ($finalSt -ne 'On') {");
+            sb.AppendLine("  # Self-heal once if post-start rules caused ICS to drop");
+            sb.AppendLine("  $script:hsTrace += ('FinalDrop=' + $finalSt + ';')");
+            sb.AppendLine("  Get-NetFirewallRule -DisplayName 'ANM-Hotspot-MaxSec*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue");
+            sb.AppendLine("  Start-Sleep -Milliseconds 900");
+            sb.AppendLine("  $freshEnd = Get-TetheringManagerAndProfile");
+            sb.AppendLine("  if ($freshEnd) {");
+            sb.AppendLine("    $mgr = $freshEnd");
+            sb.AppendLine("    try { Invoke-WinRTAsync ($mgr.StartTetheringAsync()) ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult,Windows.Networking.NetworkOperators,ContentType=WindowsRuntime]) | Out-Null; Start-Sleep -Milliseconds 1800 } catch {}");
+            sb.AppendLine("    $finalSt = Get-LiveTetheringState $mgr");
+            sb.AppendLine("  }");
+            sb.AppendLine("}");
+            sb.AppendLine("if ($finalSt -ne 'On') { Write-Output ('HOTSPOT_ERR|StoppedAfterStart|' + $script:hsTrace + (Get-HotspotDiagDetail)); exit 1 }");
+            sb.AppendLine("if ($script:activeMgr) { $mgr = $script:activeMgr }");
             sb.AppendLine("$liveSsid = $mgr.GetCurrentAccessPointConfiguration().Ssid");
             sb.AppendLine("$hsAdapName = if ($hsAdap) { $hsAdap.Name } else { '' }");
             sb.AppendLine("Write-Output ('HOTSPOT_OK|' + $liveSsid + '|' + $actualGw + '|' + $hsAdapName)");
@@ -11997,6 +12075,21 @@ namespace NetworkMasterPortable
                                 + (isEn ? "\n\nOpen Windows Mobile Hotspot Settings now?" : "\n\nВідкрити параметри Мобільного хот-споту Windows зараз?"),
                                 AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
                             if (openWifi == DialogResult.Yes)
+                            {
+                                try { Process.Start(new ProcessStartInfo("ms-settings:network-mobilehotspot") { UseShellExecute = true }); }
+                                catch { try { Process.Start(new ProcessStartInfo("ms-settings:network-wifi") { UseShellExecute = true }); } catch { } }
+                            }
+                        }
+                        else if (string.Equals(errCode, "StoppedAfterStart", StringComparison.OrdinalIgnoreCase))
+                        {
+                            DialogResult openHs = MessageBox.Show(
+                                (isEn
+                                    ? "Windows Mobile Hotspot started but was immediately turned OFF by Windows ICS (icssvc).\n\nAll services, stale ICS bindings, and virtual Wi-Fi Direct settings were automatically retried. If a third-party antivirus firewall is active or the Wi-Fi driver rejects SoftAP, test toggling Mobile Hotspot once in Windows Settings."
+                                    : "Точка доступу Wi-Fi запустилась, але служба Windows ICS (icssvc) одразу вимкнула її.\n\nПрограма автоматично очистила завислі прив'язки ICS та перезапустила служби, але система все одно зупинила SoftAP (можливо, блокує сторонній антивірус/фаєрвол або драйвер Wi-Fi).")
+                                + (string.IsNullOrEmpty(errDetail) ? "" : "\n\n[" + errDetail + "]")
+                                + (isEn ? "\n\nOpen Windows Mobile Hotspot Settings now?" : "\n\nВідкрити параметри Мобільного хот-споту Windows зараз?"),
+                                AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                            if (openHs == DialogResult.Yes)
                             {
                                 try { Process.Start(new ProcessStartInfo("ms-settings:network-mobilehotspot") { UseShellExecute = true }); }
                                 catch { try { Process.Start(new ProcessStartInfo("ms-settings:network-wifi") { UseShellExecute = true }); } catch { } }

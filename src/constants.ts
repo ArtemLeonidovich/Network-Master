@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.18';
+export const APP_VERSION = '1.1.19';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.19',
+    date: '2026-12-30',
+    changes: {
+      uk: [
+        'Виправлено помилку «Wi-Fi Hotspot stopped unexpectedly (state: Off)» після успішного старту на Windows 11 25H2: прибрано виклик Set-DnsClientServerAddress на віртуальному адаптері Wi-Fi Direct Virtual Adapter (який спричиняв негайне скидання служби ICS/icssvc) та усунено конфлікт фонового WlanScan перед запуском SoftAP.',
+        'Додано автоматичне очищення завислих прив’язок Internet Connection Sharing (HNetCfg.HNetShare) перед запуском точки Wi-Fi, прогрів усіх залежних служб (SharedAccess, BFE, MpsSvc, iphlpsvc, WlanSvc, RmSvc, WdiServiceHost) та зняття політики FBlockDefaultNetworkSharing.',
+        'Додано перевірку стабільності точки доступу через живий стан усіх профілів WinRT (Get-LiveTetheringState) з автоматичним відновленням при скиданні, а сирий PowerShell throw замінено на чистий діалог із точною діагностикою та швидким переходом у параметри Мобільного хот-споту Windows.',
+      ],
+      en: [
+        'Fixed "Wi-Fi Hotspot stopped unexpectedly (state: Off)" immediately after StartTetheringAsync on Windows 11 25H2: removed ICS-destabilizing Set-DnsClientServerAddress on the virtual Wi-Fi Direct adapter and eliminated the unsolicited WlanScan race condition before SoftAP startup.',
+        'Added automatic stale Internet Connection Sharing binding cleanup (HNetCfg.HNetShare) when Hotspot is Off, full warm-up of dependent services (SharedAccess, BFE, MpsSvc, iphlpsvc, WlanSvc, RmSvc, WdiServiceHost), and clearing of FBlockDefaultNetworkSharing policy.',
+        'Added post-start stability verification across fresh WinRT profiles (Get-LiveTetheringState) with automatic icssvc/SharedAccess recovery, and replaced raw PowerShell throw traces with a clean diagnostic dialog.',
+      ],
+    },
+  },
   {
     version: '1.1.18',
     date: '2026-12-30',
