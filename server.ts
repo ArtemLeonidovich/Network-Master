@@ -1,6 +1,8 @@
 import crypto from 'crypto';
 import express from 'express';
+import fs from 'fs';
 import net from 'net';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { APP_NAME, APP_VERSION, UPDATE_CHECK_ENDPOINT } from './src/constants';
@@ -622,6 +624,89 @@ async function createServer() {
       acceptLanguage,
       timestamp: Date.now(),
     });
+  });
+
+  // Real-time host network interface packet & byte telemetry for the Wi-Fi Hotspot Packet Monitor (read-only /proc/net/dev)
+  const hotspotTrafficLimiter = createRateLimiter('hotspot-traffic', 60_000, 120);
+  app.get('/api/hotspot-traffic', hotspotTrafficLimiter, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    try {
+      const interfaces: Array<{
+        name: string;
+        rxBytes: number;
+        rxPackets: number;
+        rxDrops: number;
+        txBytes: number;
+        txPackets: number;
+        txDrops: number;
+        ipv4: string;
+      }> = [];
+
+      const osNics = os.networkInterfaces();
+      const ipv4Map = new Map<string, string>();
+      for (const [ifName, addrs] of Object.entries(osNics)) {
+        if (!addrs) continue;
+        const v4 = addrs.find((a) => a.family === 'IPv4' && !a.internal);
+        if (v4) ipv4Map.set(ifName, v4.address);
+      }
+
+      if (fs.existsSync('/proc/net/dev')) {
+        const raw = fs.readFileSync('/proc/net/dev', 'utf8');
+        const lines = raw.split('\n').slice(2);
+        for (const line of lines) {
+          const idx = line.indexOf(':');
+          if (idx < 0) continue;
+          const name = line.slice(0, idx).trim();
+          if (!name || name === 'lo') continue;
+          const cols = line
+            .slice(idx + 1)
+            .trim()
+            .split(/\s+/)
+            .map((v) => Number(v) || 0);
+          if (cols.length >= 12) {
+            interfaces.push({
+              name,
+              rxBytes: cols[0],
+              rxPackets: cols[1],
+              rxDrops: (cols[2] || 0) + (cols[3] || 0),
+              txBytes: cols[8],
+              txPackets: cols[9],
+              txDrops: (cols[10] || 0) + (cols[11] || 0),
+              ipv4: ipv4Map.get(name) || '',
+            });
+          }
+        }
+      }
+
+      // Pick primary active wireless/hotspot or primary non-loopback NIC
+      const primary =
+        interfaces.find((x) => /^(wl|ap|wlan|uap)/i.test(x.name)) ||
+        interfaces.find((x) => x.txPackets > 0 || x.rxPackets > 0) ||
+        interfaces[0] ||
+        null;
+
+      const totalRxPackets = interfaces.reduce((s, x) => s + x.rxPackets, 0);
+      const totalTxPackets = interfaces.reduce((s, x) => s + x.txPackets, 0);
+      const totalRxBytes = interfaces.reduce((s, x) => s + x.rxBytes, 0);
+      const totalTxBytes = interfaces.reduce((s, x) => s + x.txBytes, 0);
+      const totalDrops = interfaces.reduce((s, x) => s + x.rxDrops + x.txDrops, 0);
+
+      res.status(200).json({
+        ok: true,
+        timestamp: Date.now(),
+        adapter: primary ? primary.name : 'net0',
+        ipv4: primary ? primary.ipv4 : '',
+        rxPackets: primary ? primary.rxPackets : totalRxPackets,
+        txPackets: primary ? primary.txPackets : totalTxPackets,
+        rxBytes: primary ? primary.rxBytes : totalRxBytes,
+        txBytes: primary ? primary.txBytes : totalTxBytes,
+        drops: primary ? primary.rxDrops + primary.txDrops : totalDrops,
+        interfacesCount: interfaces.length,
+      });
+    } catch {
+      res.status(500).json({ ok: false, error: 'Unable to read interface packet statistics' });
+    }
   });
 
   // Pre-allocated incompressible payload chunk for accurate HTTP download speed testing

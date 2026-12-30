@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.15';
+export const APP_VERSION = '1.1.16';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.16',
+    date: '2026-12-30',
+    changes: {
+      uk: [
+        'Виправлено 5 причин відмови точки доступу Wi-Fi на Windows: усунено конфлікт пріоритету Windows Firewall Block>Allow (правило ізоляції LAN більше не блокує власний шлюз 192.168.137.1, DHCP і DNS клієнтів), виправлено аварійне переривання скрипту на netsh portproxy, додано авто-розблокування служб WlanSvc / SharedAccess / icssvc, перебір усіх доступних WinRT-профілів з автоматичним відкатом діапазону частот на Auto та додано 1-клік тест готовності «Тест Wi-Fi».',
+        'Перенесено головну кнопку «Увімкнути точку Wi-Fi / Вимкнути точку Wi-Fi» вгору на верхню панель дій у веб- та Windows-версіях для миттєвого доступу.',
+        'Додано компактне вікно живого відстеження пакетів даних точки доступу Wi-Fi (TX/RX pkt/s, KB/s, загальний обсяг, втрати, активні TCP-потоки, 30-секундний живий графік та журнал пакетів із кнопками «Пауза» й «Очистити»).',
+      ],
+      en: [
+        'Fixed 5 root causes behind Windows Wi-Fi Hotspot failures: resolved Windows Firewall Block>Allow precedence bug (LAN isolation now dynamically blocks only other PC LAN subnets and never blocks the Hotspot gateway 192.168.137.1, DHCP, or client DNS), prevented script aborts on netsh portproxy, added automatic WlanSvc / SharedAccess / icssvc service unblocking, multi-profile WinRT scanning with Auto band fallback, and added a 1-click "Test Wi-Fi" readiness diagnostic.',
+        'Moved the primary "Start Wi-Fi Hotspot / Stop Wi-Fi Hotspot" button to the top action bar in both Web and Windows Desktop views for instant access.',
+        'Added a compact Live Wi-Fi Hotspot Packet Monitor window showing real-time TX/RX pkt/s, KB/s, session totals, dropped packets, active flows, a 30-second bar sparkline, and a scrollable timestamped packet feed with Pause and Clear controls.',
+      ],
+    },
+  },
   {
     version: '1.1.15',
     date: '2026-12-29',

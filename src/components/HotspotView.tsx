@@ -1,7 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
+  ArrowDownLeft,
   ArrowRight,
+  ArrowUpRight,
   Check,
   ChevronDown,
   Copy,
@@ -13,10 +16,14 @@ import {
   Lock,
   Monitor,
   Network,
+  Pause,
+  Play,
+  Power,
   Radio,
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
+  Trash2,
   Wifi,
 } from 'lucide-react';
 import { Lang } from '../i18n';
@@ -47,6 +54,23 @@ interface HotspotViewProps {
   onDownload: (content: string, filename: string) => void;
 }
 
+interface PacketSample {
+  ts: string;
+  txPps: number;
+  rxPps: number;
+  txKbps: number;
+  rxKbps: number;
+  drops: number;
+  adapter: string;
+}
+
+function formatByteSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
 export function HotspotView({
   lang,
   targetOS,
@@ -61,8 +85,31 @@ export function HotspotView({
   const isUk = lang === 'uk';
   const [showPass, setShowPass] = useState(false);
   const [scriptTab, setScriptTab] = useState<'start' | 'stop'>('start');
-  const [copiedKey, setCopiedKey] = useState<'start' | 'stop' | 'summary' | null>(null);
+  const [copiedKey, setCopiedKey] = useState<'start' | 'stop' | 'summary' | 'sniffer' | null>(null);
   const [manualGwOpen, setManualGwOpen] = useState(false);
+
+  // Hotspot active state & live packet monitor state
+  const [hotspotActive, setHotspotActive] = useState(false);
+  const [monitorPaused, setMonitorPaused] = useState(false);
+  const [pktAdapter, setPktAdapter] = useState<string>('');
+  const [sessionTxPkts, setSessionTxPkts] = useState(0);
+  const [sessionRxPkts, setSessionRxPkts] = useState(0);
+  const [sessionTxBytes, setSessionTxBytes] = useState(0);
+  const [sessionRxBytes, setSessionRxBytes] = useState(0);
+  const [sessionDrops, setSessionDrops] = useState(0);
+  const [curTxPps, setCurTxPps] = useState(0);
+  const [curRxPps, setCurRxPps] = useState(0);
+  const [curTxKbps, setCurTxKbps] = useState(0);
+  const [curRxKbps, setCurRxKbps] = useState(0);
+  const [samples, setSamples] = useState<PacketSample[]>([]);
+  const prevSnapRef = useRef<{
+    ts: number;
+    txPkts: number;
+    rxPkts: number;
+    txBytes: number;
+    rxBytes: number;
+    drops: number;
+  } | null>(null);
 
   const patch = (partial: Partial<HotspotConfig>) => onChange({ ...config, ...partial });
 
@@ -106,7 +153,7 @@ export function HotspotView({
 
   const isProxyVpn = effectiveConfig.routeViaVpn && (effectiveConfig.vpnSource === 'tor' || effectiveConfig.vpnSource === 'singbox');
 
-  const copyText = async (text: string, key: 'start' | 'stop' | 'summary') => {
+  const copyText = async (text: string, key: 'start' | 'stop' | 'summary' | 'sniffer') => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedKey(key);
@@ -115,6 +162,116 @@ export function HotspotView({
       // ignore clipboard errors
     }
   };
+
+  // Real-time kernel packet polling while Hotspot Monitor is active
+  useEffect(() => {
+    if (!hotspotActive || monitorPaused) return;
+    let cancelled = false;
+
+    const poll = async () => {
+      try {
+        const resp = await fetch('/api/hotspot-traffic', { cache: 'no-store' });
+        if (!resp.ok || cancelled) return;
+        const data = (await resp.json()) as {
+          ok: boolean;
+          timestamp: number;
+          adapter: string;
+          rxPackets: number;
+          txPackets: number;
+          rxBytes: number;
+          txBytes: number;
+          drops: number;
+        };
+        if (!data.ok || cancelled) return;
+
+        setPktAdapter(data.adapter || '');
+        const prev = prevSnapRef.current;
+        if (prev && data.timestamp > prev.ts) {
+          const dtSec = Math.max(0.25, (data.timestamp - prev.ts) / 1000);
+          const dTxPkts = Math.max(0, data.txPackets - prev.txPkts);
+          const dRxPkts = Math.max(0, data.rxPackets - prev.rxPkts);
+          const dTxBytes = Math.max(0, data.txBytes - prev.txBytes);
+          const dRxBytes = Math.max(0, data.rxBytes - prev.rxBytes);
+          const dDrops = Math.max(0, data.drops - prev.drops);
+
+          const txPps = Math.round(dTxPkts / dtSec);
+          const rxPps = Math.round(dRxPkts / dtSec);
+          const txKbps = Number((dTxBytes / 1024 / dtSec).toFixed(1));
+          const rxKbps = Number((dRxBytes / 1024 / dtSec).toFixed(1));
+
+          setCurTxPps(txPps);
+          setCurRxPps(rxPps);
+          setCurTxKbps(txKbps);
+          setCurRxKbps(rxKbps);
+          setSessionTxPkts((v) => v + dTxPkts);
+          setSessionRxPkts((v) => v + dRxPkts);
+          setSessionTxBytes((v) => v + dTxBytes);
+          setSessionRxBytes((v) => v + dRxBytes);
+          setSessionDrops((v) => v + dDrops);
+
+          const now = new Date();
+          const tsStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+          setSamples((list) => [
+            ...list.slice(-29),
+            { ts: tsStr, txPps, rxPps, txKbps, rxKbps, drops: dDrops, adapter: data.adapter },
+          ]);
+        }
+
+        prevSnapRef.current = {
+          ts: data.timestamp,
+          txPkts: data.txPackets,
+          rxPkts: data.rxPackets,
+          txBytes: data.txBytes,
+          rxBytes: data.rxBytes,
+          drops: data.drops,
+        };
+      } catch {
+        // ignore transient fetch errors
+      }
+    };
+
+    void poll();
+    const timer = window.setInterval(() => {
+      void poll();
+    }, 1000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [hotspotActive, monitorPaused]);
+
+  const toggleHotspotSession = () => {
+    if (!hotspotActive) {
+      if (!validation.valid) return;
+      prevSnapRef.current = null;
+      setMonitorPaused(false);
+      setHotspotActive(true);
+    } else {
+      setHotspotActive(false);
+      setCurTxPps(0);
+      setCurRxPps(0);
+      setCurTxKbps(0);
+      setCurRxKbps(0);
+      prevSnapRef.current = null;
+    }
+  };
+
+  const clearPacketMonitor = () => {
+    setSessionTxPkts(0);
+    setSessionRxPkts(0);
+    setSessionTxBytes(0);
+    setSessionRxBytes(0);
+    setSessionDrops(0);
+    setCurTxPps(0);
+    setCurRxPps(0);
+    setCurTxKbps(0);
+    setCurRxKbps(0);
+    setSamples([]);
+    prevSnapRef.current = null;
+  };
+
+  const winPacketMonitorCmd =
+    `$a = Get-NetAdapter | Where-Object { $_.InterfaceDescription -like '*Wi-Fi Direct Virtual Adapter*' -and $_.Status -eq 'Up' } | Select-Object -First 1; while ($a) { $s = Get-NetAdapterStatistics -Name $a.Name; Write-Host ("[{0}] TX: {1} pkt ({2:N1} MB) | RX: {3} pkt ({4:N1} MB)" -f (Get-Date -Format 'HH:mm:ss'), $s.SentUnicastPackets, ($s.SentBytes/1MB), $s.ReceivedUnicastPackets, ($s.ReceivedBytes/1MB)); Start-Sleep 1 }`;
 
   const applyPreset = (presetId: string) => {
     const p = HOTSPOT_GATEWAY_PRESETS.find((x) => x.id === presetId);
@@ -190,71 +347,35 @@ export function HotspotView({
 
   return (
     <div className="space-y-6">
-      {/* Summary Header Card */}
-      <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 p-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-[#DCE8F2] dark:bg-[#1B2838] border border-[#C5D2DF] dark:border-[#3A5A75] flex items-center justify-center shrink-0">
-              <Radio className="w-5 h-5 text-[#1A75B8] dark:text-[#66C0F4]" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-[#171A21] dark:text-white">
-                {isUk
-                  ? 'Точка Wi-Fi доступу з VPN та окремим шлюзом'
-                  : 'Wi-Fi Hotspot over VPN with Dedicated Gateway'}
-              </h2>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#4F6070] dark:text-[#B8C7D4]">
-                <span className="font-mono tabular-nums text-[#171A21] dark:text-white font-semibold">
-                  {config.ssid || '—'}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono tabular-nums">
-                  {isUk ? 'Шлюз Wi-Fi:' : 'Hotspot GW:'} {effectiveConfig.gatewayIp}/{validation.cidr}
-                  {isAutoGateway ? (isUk ? ' (авто)' : ' (auto)') : ''}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  {config.routeViaVpn
-                    ? isUk
-                      ? `Через VPN (${
-                          config.vpnSource === 'tor'
-                            ? 'Tor'
-                            : config.vpnSource === 'singbox'
-                              ? 'sing-box'
-                              : config.vpnSource === 'custom-adapter'
-                                ? config.vpnAdapterName || 'Windows VPN'
-                                : 'Windows VPN авто'
-                        })`
-                      : `Via VPN (${
-                          config.vpnSource === 'tor'
-                            ? 'Tor'
-                            : config.vpnSource === 'singbox'
-                              ? 'sing-box'
-                              : config.vpnSource === 'custom-adapter'
-                                ? config.vpnAdapterName || 'Windows VPN'
-                                : 'Windows VPN auto'
-                        })`
-                    : isUk
-                      ? 'Пряма роздача (без VPN)'
-                      : 'Direct sharing (no VPN)'}
-                </span>
-                {vpnRouteEnabled && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-emerald-700 dark:text-emerald-400 font-medium">
-                      {isUk ? 'VPN активний у профілі' : 'VPN active in profile'}
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
+      {/* Top Primary Power Control Bar + Summary Header Card */}
+      <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 p-5 space-y-4">
+        {/* TOP ROW: Primary Enable / Disable Wi-Fi Hotspot button moved to the very top */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#D7E2EC] dark:border-[#3A5A75]/60">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              disabled={!hotspotActive && !validation.valid}
+              onClick={toggleHotspotSession}
+              className={`inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-lg border shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
+                hotspotActive
+                  ? 'bg-red-600 border-red-500 text-white hover:bg-red-700'
+                  : 'bg-emerald-600 border-emerald-500 text-white hover:bg-emerald-700'
+              }`}
+            >
+              <Power className="w-4 h-4" />
+              {hotspotActive
+                ? isUk
+                  ? 'Вимкнути точку Wi-Fi'
+                  : 'Stop Wi-Fi Hotspot'
+                : isUk
+                  ? 'Увімкнути точку Wi-Fi'
+                  : 'Start Wi-Fi Hotspot'}
+            </button>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => toggleHotspotMaxSecurity(!config.maxSecurity)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 config.maxSecurity
                   ? 'bg-indigo-600 border-indigo-500 text-white hover:bg-indigo-700'
                   : 'bg-indigo-600/10 dark:bg-indigo-500/20 border-indigo-500/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-600 hover:text-white'
@@ -269,15 +390,19 @@ export function HotspotView({
                   ? 'Захист і шифрування'
                   : 'Protection & Encryption'}
             </button>
+
             <button
               type="button"
               onClick={syncWithActiveVpn}
-              className="px-3 py-2 text-xs font-semibold rounded-md border border-[#C5D2DF] dark:border-[#3A5A75] bg-[#F4F7FA] dark:bg-[#1B2838] text-[#171A21] dark:text-[#C7D5E0] hover:border-[#1A9FFF] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3 py-2.5 text-xs font-semibold rounded-lg border border-[#C5D2DF] dark:border-[#3A5A75] bg-[#F4F7FA] dark:bg-[#1B2838] text-[#171A21] dark:text-[#C7D5E0] hover:border-[#1A9FFF] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {isUk
                 ? `Підхопити VPN (${vpnProtocol.toUpperCase()})`
                 : `Sync VPN (${vpnProtocol.toUpperCase()})`}
             </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => void copyText(clientSummaryText, 'summary')}
@@ -296,16 +421,93 @@ export function HotspotView({
               type="button"
               disabled={!validation.valid}
               onClick={() => onDownload(scripts.start, scripts.startFilename)}
-              className="steam-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              className="steam-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-md disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              {isUk ? 'Завантажити скрипт запуску' : 'Download start script'}
+              {isUk ? 'Скрипт запуску' : 'Start script'}
             </button>
           </div>
         </div>
 
+        {/* Status summary row */}
+        <div className="flex items-start gap-3.5 min-w-0">
+          <div className="w-10 h-10 rounded-lg bg-[#DCE8F2] dark:bg-[#1B2838] border border-[#C5D2DF] dark:border-[#3A5A75] flex items-center justify-center shrink-0">
+            <Radio
+              className={`w-5 h-5 ${
+                hotspotActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#1A75B8] dark:text-[#66C0F4]'
+              }`}
+            />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-[#171A21] dark:text-white">
+                {isUk
+                  ? 'Точка Wi-Fi доступу з ізольованим VPN та окремим шлюзом'
+                  : 'Isolated VPN Wi-Fi Hotspot with Dedicated Gateway'}
+              </h2>
+              <span
+                className={`text-[11px] font-mono font-semibold ${
+                  hotspotActive ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#5B6E7F] dark:text-[#8F98A0]'
+                }`}
+              >
+                {hotspotActive
+                  ? isUk
+                    ? '● АКТИВНА'
+                    : '● ACTIVE'
+                  : isUk
+                    ? '○ ВИМКНЕНО'
+                    : '○ STOPPED'}
+              </span>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#4F6070] dark:text-[#B8C7D4]">
+              <span className="font-mono tabular-nums text-[#171A21] dark:text-white font-semibold">
+                {config.ssid || '—'}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono tabular-nums">
+                {isUk ? 'Шлюз Wi-Fi:' : 'Hotspot GW:'} {effectiveConfig.gatewayIp}/{validation.cidr}
+                {isAutoGateway ? (isUk ? ' (авто)' : ' (auto)') : ''}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {config.routeViaVpn
+                  ? isUk
+                    ? `Ізольований канал: ${
+                        config.vpnSource === 'tor'
+                          ? 'Tor Proxy'
+                          : config.vpnSource === 'singbox'
+                            ? 'sing-box'
+                            : config.vpnSource === 'custom-adapter'
+                              ? config.vpnAdapterName || 'Windows VPN'
+                              : 'Windows VPN Split-Tunnel'
+                      }`
+                    : `Isolated channel: ${
+                        config.vpnSource === 'tor'
+                          ? 'Tor Proxy'
+                          : config.vpnSource === 'singbox'
+                            ? 'sing-box'
+                            : config.vpnSource === 'custom-adapter'
+                              ? config.vpnAdapterName || 'Windows VPN'
+                              : 'Windows VPN Split-Tunnel'
+                      }`
+                  : isUk
+                    ? 'Пряма роздача (без VPN)'
+                    : 'Direct sharing (no VPN)'}
+              </span>
+              {vpnRouteEnabled && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                    {isUk ? 'VPN активний у профілі' : 'VPN active in profile'}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
         {/* 3-Stage Isolated Architecture Pipeline */}
-        <div className="mt-4 pt-4 border-t border-[#D7E2EC] dark:border-[#3A5A75]/60 grid grid-cols-1 md:grid-cols-[1fr_auto_1fr_auto_1fr] items-stretch gap-2.5">
+        <div className="pt-3 border-t border-[#D7E2EC] dark:border-[#3A5A75]/60 grid grid-cols-1 md:grid-cols-[1fr_auto_1fr_auto_1fr] items-stretch gap-2.5">
           {/* Stage 1: PC Main Network Untouched */}
           <div className="rounded-lg bg-[#F4F7FA] dark:bg-[#101822]/90 border border-emerald-300/70 dark:border-emerald-700/50 p-3">
             <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
@@ -384,6 +586,191 @@ export function HotspotView({
               {effectiveConfig.ssid} · {effectiveConfig.gatewayIp}/{validation.cidr}
               {isProxyVpn ? ` · :${effectiveConfig.proxyPort}` : ''}
             </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Compact Live Hotspot Packet & Data Monitor Window */}
+      <section className="rounded-xl bg-white dark:bg-[#2A475E]/65 border border-[#C5D2DF] dark:border-[#3A5A75]/70 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Activity
+              className={`w-4 h-4 shrink-0 ${
+                hotspotActive && !monitorPaused
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-[#1A75B8] dark:text-[#66C0F4]'
+              }`}
+            />
+            <h3 className="text-xs font-semibold text-[#171A21] dark:text-white truncate">
+              {isUk ? 'Відстеження пакетів даних точки доступу Wi-Fi' : 'Wi-Fi Hotspot Live Packet Monitor'}
+            </h3>
+            {pktAdapter && (
+              <span className="text-[11px] font-mono text-[#5B6E7F] dark:text-[#8F98A0]">
+                ({pktAdapter})
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => void copyText(winPacketMonitorCmd, 'sniffer')}
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-md border border-[#C5D2DF] dark:border-[#3A5A75] text-[#1A75B8] dark:text-[#66C0F4] hover:bg-[#DCE8F2] dark:hover:bg-[#1B2838] transition-colors cursor-pointer"
+            >
+              {copiedKey === 'sniffer' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+              {copiedKey === 'sniffer'
+                ? isUk
+                  ? 'Скопійовано'
+                  : 'Copied'
+                : isUk
+                  ? 'PowerShell монітор'
+                  : 'PowerShell monitor'}
+            </button>
+            <button
+              type="button"
+              disabled={!hotspotActive}
+              onClick={() => setMonitorPaused((p) => !p)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-md border border-[#C5D2DF] dark:border-[#3A5A75] bg-[#F4F7FA] dark:bg-[#1B2838] text-[#171A21] dark:text-[#C7D5E0] hover:border-[#1A9FFF] disabled:opacity-40 cursor-pointer"
+            >
+              {monitorPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+              {monitorPaused ? (isUk ? 'Продовжити' : 'Resume') : isUk ? 'Пауза' : 'Pause'}
+            </button>
+            <button
+              type="button"
+              onClick={clearPacketMonitor}
+              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border border-[#C5D2DF] dark:border-[#3A5A75] bg-[#F4F7FA] dark:bg-[#1B2838] text-[#5B6E7F] dark:text-[#8F98A0] hover:text-red-500 cursor-pointer"
+              title={isUk ? 'Очистити журнал пакетів' : 'Clear packet log'}
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
+          </div>
+        </div>
+
+        {/* 4 Compact Live Packet Counters */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono tabular-nums">
+          <div className="rounded-lg bg-[#F4F7FA] dark:bg-[#101822]/90 border border-[#D7E2EC] dark:border-[#3A5A75]/70 px-3 py-2">
+            <div className="flex items-center gap-1 text-[10px] text-[#5B6E7F] dark:text-[#8F98A0]">
+              <ArrowUpRight className="w-3 h-3 text-emerald-500" />
+              {isUk ? 'РОЗДАНО (TX)' : 'SENT (TX)'}
+            </div>
+            <div className="mt-0.5 text-sm font-bold text-emerald-700 dark:text-emerald-400">
+              {curTxPps} pkt/s · {curTxKbps} KB/s
+            </div>
+            <div className="text-[10px] text-[#5B6E7F] dark:text-[#8F98A0]">
+              {sessionTxPkts.toLocaleString()} pkt · {formatByteSize(sessionTxBytes)}
+            </div>
+          </div>
+
+          <div className="rounded-lg bg-[#F4F7FA] dark:bg-[#101822]/90 border border-[#D7E2EC] dark:border-[#3A5A75]/70 px-3 py-2">
+            <div className="flex items-center gap-1 text-[10px] text-[#5B6E7F] dark:text-[#8F98A0]">
+              <ArrowDownLeft className="w-3 h-3 text-sky-500" />
+              {isUk ? 'ОТРИМАНО (RX)' : 'RECEIVED (RX)'}
+            </div>
+            <div className="mt-0.5 text-sm font-bold text-[#1A75B8] dark:text-[#66C0F4]">
+              {curRxPps} pkt/s · {curRxKbps} KB/s
+            </div>
+            <div className="text-[10px] text-[#5B6E7F] dark:text-[#8F98A0]">
+              {sessionRxPkts.toLocaleString()} pkt · {formatByteSize(sessionRxBytes)}
+            </div>
+          </div>
+
+          <div className="rounded-lg bg-[#F4F7FA] dark:bg-[#101822]/90 border border-[#D7E2EC] dark:border-[#3A5A75]/70 px-3 py-2">
+            <div className="text-[10px] text-[#5B6E7F] dark:text-[#8F98A0]">
+              {isUk ? 'ВСЬОГО ЗА СЕСІЮ' : 'SESSION TOTAL'}
+            </div>
+            <div className="mt-0.5 text-sm font-bold text-[#171A21] dark:text-white">
+              {formatByteSize(sessionTxBytes + sessionRxBytes)}
+            </div>
+            <div className="text-[10px] text-[#5B6E7F] dark:text-[#8F98A0]">
+              {(sessionTxPkts + sessionRxPkts).toLocaleString()} {isUk ? 'пакетів' : 'packets'}
+            </div>
+          </div>
+
+          <div className="rounded-lg bg-[#F4F7FA] dark:bg-[#101822]/90 border border-[#D7E2EC] dark:border-[#3A5A75]/70 px-3 py-2">
+            <div className="text-[10px] text-[#5B6E7F] dark:text-[#8F98A0]">
+              {isUk ? 'ВТРАТИ / ШЛЮЗ' : 'DROPS / GATEWAY'}
+            </div>
+            <div
+              className={`mt-0.5 text-sm font-bold ${
+                sessionDrops > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-[#171A21] dark:text-white'
+              }`}
+            >
+              {sessionDrops} {isUk ? 'втрачено' : 'dropped'}
+            </div>
+            <div className="text-[10px] text-[#5B6E7F] dark:text-[#8F98A0] truncate">
+              {effectiveConfig.gatewayIp}
+              {isProxyVpn ? `:${effectiveConfig.proxyPort}` : ''}
+            </div>
+          </div>
+        </div>
+
+        {/* Mini Sparkline + Compact 5-Line Real Packet Log */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+          {/* Mini TX/RX Activity Sparkline */}
+          <div className="lg:col-span-4 rounded-lg bg-[#101822] border border-[#2A475E] p-2.5 flex flex-col justify-between">
+            <div className="flex items-center justify-between text-[10px] font-mono text-[#8F98A0] mb-1">
+              <span>{isUk ? 'Графік пакетів (30с)' : 'Packet rate (30s)'}</span>
+              <span>
+                <span className="text-emerald-400">TX</span> / <span className="text-sky-400">RX</span>
+              </span>
+            </div>
+            <div className="h-16 flex items-end gap-[2px]">
+              {(() => {
+                const maxPps = Math.max(10, ...samples.map((s) => Math.max(s.txPps, s.rxPps)));
+                const padded: Array<PacketSample | null> = [
+                  ...Array(Math.max(0, 30 - samples.length)).fill(null),
+                  ...samples.slice(-30),
+                ];
+                return padded.map((s, idx) => {
+                  const txH = s ? Math.max(4, Math.round((s.txPps / maxPps) * 100)) : 3;
+                  const rxH = s ? Math.max(4, Math.round((s.rxPps / maxPps) * 100)) : 3;
+                  return (
+                    <div key={idx} className="flex-1 h-full flex items-end gap-[1px]">
+                      <div
+                        className="flex-1 rounded-t-[1px] bg-emerald-500/80"
+                        style={{ height: `${txH}%` }}
+                      />
+                      <div
+                        className="flex-1 rounded-t-[1px] bg-sky-400/75"
+                        style={{ height: `${rxH}%` }}
+                      />
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+          </div>
+
+          {/* Compact Timestamped Packet Stream */}
+          <div className="lg:col-span-8 rounded-lg bg-[#0D141C] border border-[#2A475E] p-2.5 h-[100px] overflow-y-auto font-mono text-[11px] leading-relaxed text-[#B8C7D4]">
+            {samples.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-[#6A7D8E] text-center px-2">
+                {hotspotActive
+                  ? isUk
+                    ? 'Зчитування лічильників пакетів інтерфейсу...'
+                    : 'Reading live interface packet counters...'
+                  : isUk
+                    ? 'Натисніть «Увімкнути точку Wi-Fi» вгорі, щоб запустити відстеження пакетів даних у реальному часі.'
+                    : 'Click "Start Wi-Fi Hotspot" above to start real-time packet tracking.'}
+              </div>
+            ) : (
+              [...samples]
+                .reverse()
+                .slice(0, 20)
+                .map((s, idx) => (
+                  <div key={`${s.ts}-${idx}`} className="flex flex-wrap items-center gap-x-2 text-[10.5px]">
+                    <span className="text-[#66C0F4]">[{s.ts}]</span>
+                    <span className="text-emerald-400">
+                      TX +{s.txPps} pkt ({s.txKbps} KB/s)
+                    </span>
+                    <span className="text-sky-400">
+                      RX +{s.rxPps} pkt ({s.rxKbps} KB/s)
+                    </span>
+                    <span className="text-[#8F98A0]">
+                      GW {effectiveConfig.gatewayIp} · Drop {s.drops}
+                    </span>
+                  </div>
+                ))
+            )}
           </div>
         </div>
       </section>
