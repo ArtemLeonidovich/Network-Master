@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.26';
+export const APP_VERSION = '1.1.27';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,18 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.27',
+    date: '2026-12-31',
+    changes: {
+      uk: [
+        'Виправлено перекриття верхньої шапки та інтерфейсу системною панеллю статусу телефону (годинник, сповіщення, VPN, Wi-Fi, батарея, виріз камери) і нижньою панеллю навігації на Android 15 / Xiaomi HyperOS / Samsung One UI: WebView обгорнуто в нативний FrameLayout-контейнер із реальними системними відступами (systemBars + displayCutout + IME) та безшовним фоном під світлу й темну тему.',
+      ],
+      en: [
+        'Fixed the Android phone status bar (clock, notifications, VPN, Wi-Fi, battery, display cutout) and bottom navigation bar overlapping the app header on Android 15 / Xiaomi HyperOS / Samsung One UI by wrapping the WebView in a native FrameLayout root container that applies real systemBars + displayCutout + IME insets with seamless dark/light theme matching.',
+      ],
+    },
+  },
   {
     version: '1.1.26',
     date: '2026-12-31',

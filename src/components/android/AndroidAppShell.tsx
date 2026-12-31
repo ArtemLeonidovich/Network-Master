@@ -149,8 +149,13 @@ export function AndroidAppShell({
   return (
     <div className="min-h-[100dvh] flex flex-col bg-[#EDF2F7] dark:bg-[#0F1722] text-[#171A21] dark:text-[#E2EBF2] select-none">
       {/* Compact 52px Mobile Top Bar */}
-      <header className="sticky top-0 z-30 h-[52px] bg-white/95 dark:bg-[#171A21]/95 backdrop-blur-md border-b border-[#C5D2DF] dark:border-[#2A3F54] px-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <header
+        className={`sticky top-0 z-30 bg-white/95 dark:bg-[#171A21]/95 backdrop-blur-md border-b border-[#C5D2DF] dark:border-[#2A3F54] ${
+          native ? '' : 'pt-[env(safe-area-inset-top)]'
+        }`}
+      >
+        <div className="h-[52px] px-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
           <img
             src="/assets/aistudio/logo_anm.png"
             alt={APP_NAME}
@@ -208,6 +213,7 @@ export function AndroidAppShell({
             {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
         </div>
+        </div>
       </header>
 
       {/* Scrollable Mobile Content */}
@@ -261,7 +267,9 @@ export function AndroidAppShell({
       {/* Thumb-Zone 5-Tab Bottom Navigation Bar */}
       <nav
         aria-label="Android navigation"
-        className="fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#171A21]/95 backdrop-blur-md border-t border-[#C5D2DF] dark:border-[#2A3F54] pb-[env(safe-area-inset-bottom)]"
+        className={`fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#171A21]/95 backdrop-blur-md border-t border-[#C5D2DF] dark:border-[#2A3F54] ${
+          native ? '' : 'pb-[env(safe-area-inset-bottom)]'
+        }`}
       >
         <div className="max-w-[600px] mx-auto grid grid-cols-5 h-16 px-1">
           {navItems.map((item) => {
@@ -330,8 +338,8 @@ export function AndroidAppShell({
             <p className="text-xs text-[#4F6070] dark:text-[#B8C7D4]">
               {vpn?.active
                 ? isUk
-                  ? 'VPN DNS Guard зараз активний. Ви можете зупинити його перед виходом або залишити працювати у фоні.'
-                  : 'VPN DNS Guard is currently active. Stop it before exiting or leave it running in the background.'
+                  ? 'VPN-тунель зараз активний. Ви можете зупинити його перед виходом або залишити працювати у фоні.'
+                  : 'VPN tunnel is currently active. Stop it before exiting or leave it running in the background.'
                 : isUk
                   ? 'Завершити роботу Advanced Network Master?'
                   : 'Close Advanced Network Master?'}
