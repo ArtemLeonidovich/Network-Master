@@ -6,6 +6,7 @@ import {
   Download,
   Info,
   RefreshCw,
+  Smartphone,
 } from 'lucide-react';
 import {
   APP_AUTHOR,
@@ -44,8 +45,8 @@ interface RemoteRelease {
 type UpdateState =
   | { status: 'idle' }
   | { status: 'checking' }
-  | { status: 'up-to-date'; version: string; exeAsset?: ReleaseAsset; checkedAt: string }
-  | { status: 'available'; version: string; notes: string; exeAsset?: ReleaseAsset; checkedAt: string }
+  | { status: 'up-to-date'; version: string; exeAsset?: ReleaseAsset; apkAsset?: ReleaseAsset; checkedAt: string }
+  | { status: 'available'; version: string; notes: string; exeAsset?: ReleaseAsset; apkAsset?: ReleaseAsset; checkedAt: string }
   | { status: 'no-releases'; checkedAt: string }
   | { status: 'error'; code?: number; checkedAt: string };
 
@@ -79,7 +80,7 @@ export function UpdatesAndExeView({
     setActiveTab(initialTab);
   }, [initialTab]);
 
-  const checkForUpdates = useCallback(async (): Promise<{ asset?: ReleaseAsset; version?: string }> => {
+  const checkForUpdates = useCallback(async (): Promise<{ asset?: ReleaseAsset; apkAsset?: ReleaseAsset; version?: string }> => {
     setUpdateState({ status: 'checking' });
     const now = new Date().toLocaleTimeString(lang === 'uk' ? 'uk-UA' : 'en-US');
     try {
@@ -126,6 +127,11 @@ export function UpdatesAndExeView({
       );
       const exeAsset =
         (latestTag ? exeAssets.find((a) => a.name.includes(latestTag)) : undefined) || exeAssets[0];
+      const apkAssets = (data.assets || []).filter((a) =>
+        a.name.toLowerCase().endsWith('.apk')
+      );
+      const apkAsset =
+        (latestTag ? apkAssets.find((a) => a.name.includes(latestTag)) : undefined) || apkAssets[0];
 
       if (latestTag && compareSemver(latestTag, APP_VERSION) > 0) {
         setUpdateState({
@@ -133,6 +139,7 @@ export function UpdatesAndExeView({
           version: latestTag,
           notes: data.body || '',
           exeAsset,
+          apkAsset,
           checkedAt: now,
         });
       } else if (latestTag || statusCode === 200) {
@@ -140,12 +147,13 @@ export function UpdatesAndExeView({
           status: 'up-to-date',
           version: latestTag || APP_VERSION,
           exeAsset,
+          apkAsset,
           checkedAt: now,
         });
       } else {
         setUpdateState({ status: 'no-releases', checkedAt: now });
       }
-      return { asset: exeAsset, version: latestTag || undefined };
+      return { asset: exeAsset, apkAsset, version: latestTag || undefined };
     } catch {
       setUpdateState({ status: 'error', checkedAt: now });
       return {};
@@ -185,8 +193,11 @@ export function UpdatesAndExeView({
     const contentLen = parseInt(res.headers.get('Content-Length') || '', 10);
     const total = Number.isFinite(contentLen) && contentLen > 0 ? contentLen : expectedSize || 0;
     const relVer = (res.headers.get('X-Release-Version') || '').trim().replace(/^v/i, '');
+    const isApk = fallbackName.toLowerCase().endsWith('.apk');
     const finalName = /^\d+\.\d+\.\d+$/.test(relVer)
-      ? resolveExeDownloadName(relVer)
+      ? isApk
+        ? `${APP_NAME.replace(/\s+/g, '')}-v${relVer}-android.apk`
+        : resolveExeDownloadName(relVer)
       : fallbackName;
 
     setDownloadProgress({ percent: total > 0 ? 0 : null, loadedBytes: 0, totalBytes: total });
@@ -274,6 +285,46 @@ export function UpdatesAndExeView({
       }
     } finally {
       setDownloadingExe(false);
+    }
+  };
+
+  const handleDownloadApk = async (version = APP_VERSION, existingApk?: ReleaseAsset) => {
+    setExeNotice(null);
+    setDownloadingExe(true);
+    try {
+      const checked = existingApk ? { apkAsset: existingApk, version } : await checkForUpdates();
+      const apkAsset = checked.apkAsset;
+      const effectiveVer = (checked.version || version).replace(/^v/i, '').trim() || APP_VERSION;
+      const apkName = `${APP_NAME.replace(/\s+/g, '')}-v${effectiveVer}-android.apk`;
+      if (apkAsset) {
+        const proxyUrl = `/api/download-apk?version=${encodeURIComponent(effectiveVer)}`;
+        try {
+          await streamToBlobDownload(proxyUrl, apkName, apkAsset.size);
+        } catch {
+          const link = document.createElement('a');
+          link.href = apkAsset.browser_download_url;
+          link.download = apkName;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        }
+        setExeNotice({
+          kind: 'success',
+          text: isUk
+            ? `Android APK завантажено: ${apkName} (${formatBytes(apkAsset.size)}). Відкрийте файл на смартфоні для встановлення.`
+            : `Android APK downloaded: ${apkName} (${formatBytes(apkAsset.size)}). Open the file on your phone to install.`,
+        });
+      } else {
+        setExeNotice({
+          kind: 'info',
+          text: isUk
+            ? `APK-файл (${apkName}) ще не зібраний у GitHub Releases. Синхронізуйте репозиторій у гілку android-mobile (або main), і GitHub Actions автоматично скомпілює та опублікує підписаний APK.`
+            : `APK (${apkName}) is not yet published in GitHub Releases. Push to the android-mobile (or main) branch and GitHub Actions will automatically compile and publish the signed APK.`,
+        });
+      }
+    } finally {
+      setDownloadingExe(false);
+      setTimeout(() => setDownloadProgress(null), 900);
     }
   };
 
@@ -593,6 +644,44 @@ export function UpdatesAndExeView({
                   <span>{exeNotice.text}</span>
                 </div>
               )}
+
+              {/* Android Mobile App (APK) block */}
+              <div className="pt-4 border-t border-[#C5D2DF]/70 dark:border-[#3A5A75]/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#171A21] dark:text-white">
+                    <Smartphone className="w-4 h-4 text-[#1A9FFF] shrink-0" />
+                    <span>
+                      {isUk
+                        ? `Мобільний застосунок Android (APK · гілка android-mobile)`
+                        : `Android Mobile App (APK · android-mobile branch)`}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#4F6070] dark:text-[#B8C7D4] leading-relaxed">
+                    {isUk
+                      ? 'Нативний Android APK (Android 8.0+, API 26–35) із реальним сканером LAN, живими параметрами Wi-Fi, вбудованим VpnService DNS Guard, тестом принтерів TCP/9100 та адаптованою нижньою навігацією.'
+                      : 'Native Android APK (Android 8.0+, API 26–35) featuring real LAN scanner, live Wi-Fi telemetry, built-in VpnService DNS Guard, TCP/9100 printer tester, and thumb-zone bottom navigation.'}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={downloadingExe}
+                  onClick={() =>
+                    void handleDownloadApk(
+                      updateState.status === 'available' || updateState.status === 'up-to-date'
+                        ? updateState.version
+                        : APP_VERSION,
+                      updateState.status === 'available' || updateState.status === 'up-to-date'
+                        ? updateState.apkAsset
+                        : undefined
+                    )
+                  }
+                  className="steam-btn-green inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{isUk ? 'Завантажити Android APK' : 'Download Android APK'}</span>
+                </button>
+              </div>
             </div>
           </section>
 

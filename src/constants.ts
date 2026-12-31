@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.22';
+export const APP_VERSION = '1.1.23';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.23',
+    date: '2026-12-31',
+    changes: {
+      uk: [
+        'Створено повноцінну Android-адаптацію програми та нативний Gradle/Kotlin проєкт (/android) для компіляції підписаного APK (Android 8.0–15, API 26–35) із автоматичною збіркою та синхронізацією окремої гілки android-mobile через GitHub Actions.',
+        'Реалізовано нативні Android-модулі: реальний багатопотоковий LAN-сканер (LanScanner.kt), зчитування живих параметрів Wi-Fi (SSID, IPv4, шлюз, DNS, сигнал dBm, швидкість), вбудований Android VpnService DNS Guard (AnmVpnService.kt) із лічильником пакетів, тест мережевих принтерів TCP/9100 та експорт файлів у Downloads через MediaStore.',
+        'Адаптовано мобільний інтерфейс: додано нижню навігаційну панель під великий палець (MobileBottomNav + Material Bottom Sheet), нативну панель AndroidLivePanel, обробку апаратної кнопки «Назад» та завантаження Android APK у розділі «Про програму».',
+      ],
+      en: [
+        'Added full Android mobile adaptation and a native Gradle/Kotlin project (/android) compiling a signed Android APK (Android 8.0–15, API 26–35) with automated GitHub Actions builds and dedicated android-mobile branch sync.',
+        'Implemented native Android modules: multithreaded LAN scanner (LanScanner.kt), live Wi-Fi telemetry (SSID, IPv4, gateway, DNS, RSSI, link speed), non-blackholing Android VpnService DNS Guard (AnmVpnService.kt) with packet counters, RAW TCP/9100 printer tester, and MediaStore Downloads export.',
+        'Adapted mobile UI with a thumb-zone bottom navigation bar and Material bottom sheet (MobileBottomNav), native AndroidLivePanel, hardware Back button integration, and direct Android APK downloads in About/Updates.',
+      ],
+    },
+  },
   {
     version: '1.1.22',
     date: '2026-12-30',

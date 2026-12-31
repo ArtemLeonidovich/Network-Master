@@ -20,6 +20,7 @@ const ALLOWED_RELEASE_REDIRECT_HOSTS = new Set([
 ]);
 const SAFE_SEMVER_RE = /^\d+\.\d+\.\d+$/;
 const MAX_EXE_DOWNLOAD_BYTES = 32 * 1024 * 1024;
+const MAX_APK_DOWNLOAD_BYTES = 80 * 1024 * 1024;
 const MAX_CONCURRENT_SPEEDTESTS = 8;
 const MAX_RATE_KEYS = 2000;
 
@@ -46,10 +47,20 @@ function isValidPeBuffer(buf: Buffer): boolean {
   );
 }
 
+function isValidZipApkBuffer(buf: Buffer): boolean {
+  return buf.length >= 4096 && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04;
+}
+
 function buildSafeExeFilename(version: string): string {
   const cleanApp = APP_NAME.replace(/\s+/g, '');
   const safeVer = SAFE_SEMVER_RE.test(version) ? version : APP_VERSION;
   return `${cleanApp} v${safeVer}.exe`;
+}
+
+function buildSafeApkFilename(version: string): string {
+  const cleanApp = APP_NAME.replace(/\s+/g, '');
+  const safeVer = SAFE_SEMVER_RE.test(version) ? version : APP_VERSION;
+  return `${cleanApp}-v${safeVer}-android.apk`;
 }
 
 interface CachedUpdateMeta {
@@ -139,6 +150,7 @@ async function createServer() {
   app.use('/api/vpn/', createRateLimiter('vpn', 60_000, 30));
   app.use('/api/speedtest/', createRateLimiter('speed', 60_000, 90));
   app.use('/api/download-exe', createRateLimiter('dl', 60_000, 12));
+  app.use('/api/download-apk', createRateLimiter('dl-apk', 60_000, 12));
   app.use('/api/my-ip', createRateLimiter('ip', 60_000, 45));
   app.use('/api/check-update', createRateLimiter('upd', 60_000, 30));
 
@@ -1042,6 +1054,113 @@ async function createServer() {
     } catch {
       if (!res.headersSent) {
         res.status(502).json({ error: 'Download proxy error.' });
+      }
+    }
+  });
+
+  // Same-origin Android APK download proxy with strict HTTPS host allowlist, size cap & ZIP/APK signature verification
+  app.get('/api/download-apk', async (req, res) => {
+    try {
+      const requestedRaw =
+        typeof req.query.version === 'string' ? req.query.version.trim().replace(/^v/i, '') : '';
+      const targetVersion = SAFE_SEMVER_RE.test(requestedRaw) ? requestedRaw : APP_VERSION;
+      const downloadName = buildSafeApkFilename(targetVersion);
+
+      const metaRes = await fetchWithTimeout(
+        UPDATE_CHECK_ENDPOINT,
+        {
+          headers: {
+            Accept: 'application/vnd.github+json',
+            'User-Agent': `NetworkMaster/${APP_VERSION}`,
+          },
+        },
+        10_000
+      );
+
+      if (!metaRes.ok) {
+        res.status(metaRes.status === 404 ? 404 : 502).json({
+          error: 'No published Android APK release found.',
+        });
+        return;
+      }
+
+      const release = (await metaRes.json()) as GitHubRelease;
+      const actualReleaseVersion = (release.tag_name || '').trim().replace(/^v/i, '');
+      const effectiveDownloadName = SAFE_SEMVER_RE.test(actualReleaseVersion)
+        ? buildSafeApkFilename(actualReleaseVersion)
+        : downloadName;
+      const apkAsset = (release.assets || []).find(
+        (a) => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.apk')
+      );
+
+      if (
+        !apkAsset ||
+        typeof apkAsset.browser_download_url !== 'string' ||
+        !apkAsset.browser_download_url.startsWith(ALLOWED_DOWNLOAD_PREFIX)
+      ) {
+        res.status(404).json({ error: 'Android APK asset is not available in the latest release yet.' });
+        return;
+      }
+
+      if (typeof apkAsset.size === 'number' && apkAsset.size > MAX_APK_DOWNLOAD_BYTES) {
+        res.status(502).json({ error: 'APK release asset exceeds maximum allowed size.' });
+        return;
+      }
+
+      const fileRes = await fetchAllowlistedReleaseFile(apkAsset.browser_download_url);
+      if (!fileRes.ok || !fileRes.body) {
+        res.status(502).json({ error: 'Failed to retrieve release APK.' });
+        return;
+      }
+
+      const reader = fileRes.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let totalBytes = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          totalBytes += value.byteLength;
+          if (totalBytes > MAX_APK_DOWNLOAD_BYTES) {
+            try {
+              await reader.cancel();
+            } catch {
+              // ignore
+            }
+            res.status(502).json({ error: 'APK release asset exceeds maximum allowed size.' });
+            return;
+          }
+          chunks.push(value);
+        }
+      }
+
+      const buf = Buffer.concat(chunks, totalBytes);
+      if (
+        !isValidZipApkBuffer(buf) ||
+        (typeof apkAsset.size === 'number' && apkAsset.size > 0 && buf.length !== apkAsset.size)
+      ) {
+        res.status(502).json({ error: 'APK asset failed integrity verification.' });
+        return;
+      }
+
+      const encodedName = encodeURIComponent(effectiveDownloadName);
+      res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${effectiveDownloadName}"; filename*=UTF-8''${encodedName}`
+      );
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Accept-Ranges', 'none');
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Content-Length', String(buf.length));
+      res.setHeader('X-Content-SHA256', crypto.createHash('sha256').update(buf).digest('hex'));
+      if (actualReleaseVersion) {
+        res.setHeader('X-Release-Version', actualReleaseVersion);
+      }
+      res.status(200).send(buf);
+    } catch {
+      if (!res.headersSent) {
+        res.status(502).json({ error: 'APK download proxy error.' });
       }
     }
   });

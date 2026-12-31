@@ -1,0 +1,147 @@
+name: Build and Publish Android APK
+
+on:
+  push:
+    branches:
+      - android-mobile
+      - mobile
+      - android
+      - main
+      - master
+    paths:
+      - 'android/**'
+      - 'src/**'
+      - 'index.html'
+      - 'package.json'
+      - '.github/workflows/build-apk.yml'
+    tags:
+      - 'v*'
+      - 'android-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Ensure dedicated android-mobile branch exists
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git push origin HEAD:refs/heads/android-mobile --force
+
+      - name: Read app version
+        id: meta
+        run: |
+          VER=$(grep -oE "APP_VERSION\s*=\s*['\"][0-9]+\.[0-9]+\.[0-9]+['\"]" src/constants.ts | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" | head -n 1 || echo "1.1.23")
+          APK_NAME="AdvancedNetworkMaster-v${VER}-android.apk"
+          echo "Detected version: v${VER} (${APK_NAME})"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build web bundle for Android assets
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+          rm -rf android/app/src/main/assets/www
+          mkdir -p android/app/src/main/assets/www
+          cp -r dist/* android/app/src/main/assets/www/
+          # Keep APK lightweight: retain only app logo inside assets/aistudio
+          if [ -d "android/app/src/main/assets/www/assets/aistudio" ]; then
+            find android/app/src/main/assets/www/assets/aistudio -type f ! -name 'logo_anm.png' -delete
+          fi
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Prepare APK signing keystore
+        run: |
+          KS_PATH="${RUNNER_TEMP}/anm-release.jks"
+          if [ -n "${ANM_KEYSTORE_BASE64:-}" ]; then
+            echo "$ANM_KEYSTORE_BASE64" | base64 -d > "$KS_PATH"
+            echo "ANM_KEYSTORE_PATH=${KS_PATH}" >> "$GITHUB_ENV"
+            echo "ANM_KEYSTORE_PASSWORD=${ANM_KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "ANM_KEY_ALIAS=${ANM_KEY_ALIAS}" >> "$GITHUB_ENV"
+            echo "ANM_KEY_PASSWORD=${ANM_KEY_PASSWORD}" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -v \
+              -keystore "$KS_PATH" \
+              -storepass "anmRelease2026" \
+              -alias "anm_release" \
+              -keypass "anmRelease2026" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Advanced Network Master, OU=Mobile, O=Artem Leonidovych, L=Kyiv, C=UA"
+            echo "ANM_KEYSTORE_PATH=${KS_PATH}" >> "$GITHUB_ENV"
+            echo "ANM_KEYSTORE_PASSWORD=anmRelease2026" >> "$GITHUB_ENV"
+            echo "ANM_KEY_ALIAS=anm_release" >> "$GITHUB_ENV"
+            echo "ANM_KEY_PASSWORD=anmRelease2026" >> "$GITHUB_ENV"
+          fi
+        env:
+          ANM_KEYSTORE_BASE64: ${{ secrets.ANM_KEYSTORE_BASE64 }}
+          ANM_KEYSTORE_PASSWORD: ${{ secrets.ANM_KEYSTORE_PASSWORD }}
+          ANM_KEY_ALIAS: ${{ secrets.ANM_KEY_ALIAS }}
+          ANM_KEY_PASSWORD: ${{ secrets.ANM_KEY_PASSWORD }}
+
+      - name: Compile Android APK
+        run: |
+          gradle -p android assembleRelease --no-daemon --stacktrace
+
+      - name: Verify compiled APK
+        run: |
+          APK_SRC=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -z "$APK_SRC" ] || [ ! -f "$APK_SRC" ]; then
+            echo "ERROR: Compiled APK not found!"
+            exit 1
+          fi
+          APK_OUT="${{ steps.meta.outputs.apk_name }}"
+          cp "$APK_SRC" "$APK_OUT"
+          SIZE=$(stat -c%s "$APK_OUT")
+          if [ "$SIZE" -lt 300000 ]; then
+            echo "ERROR: APK unexpectedly small (${SIZE} bytes)"
+            exit 1
+          fi
+          unzip -l "$APK_OUT" | grep -q "AndroidManifest.xml"
+          unzip -l "$APK_OUT" | grep -q "classes.dex"
+          unzip -l "$APK_OUT" | grep -q "assets/www/index.html"
+          SHA=$(sha256sum "$APK_OUT" | awk '{print $1}')
+          echo "Verified ${APK_OUT} (${SIZE} bytes, SHA256: ${SHA})"
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetworkMaster-Android-APK
+          path: "${{ steps.meta.outputs.apk_name }}"
+
+      - name: Publish Android APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.meta.outputs.version }}
+          name: Advanced Network Master v${{ steps.meta.outputs.version }}
+          body: |
+            Portable Windows executable & Android APK (v${{ steps.meta.outputs.version }}).
+            Developed by Artem Leonidovych.
+          files: "${{ steps.meta.outputs.apk_name }}"
+          make_latest: "true"

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Network Master</string>
+    <string name="vpn_channel_name">Network Master VPN Guard</string>
+    <string name="vpn_channel_desc">Status notification for active Android DNS/VPN guard tunnel</string>
+    <string name="vpn_notif_title">Advanced Network Master VPN</string>
+    <string name="vpn_notif_active">Protected DNS tunnel active</string>
+    <string name="vpn_action_stop">Disconnect</string>
+</resources>

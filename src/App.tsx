@@ -45,8 +45,16 @@ import { UpdatesAndExeView } from './components/UpdatesAndExeView';
 import { SettingsView, buildWindowsFullNetworkResetPs1 } from './components/SettingsView';
 import { ExitCountdownModal } from './components/ExitCountdownModal';
 import { FlagGB, FlagUA } from './components/LanguageFlags';
+import { MobileBottomNav } from './components/MobileBottomNav';
+import { AndroidLivePanel } from './components/AndroidLivePanel';
 import { LanDevice, NetworkShare, ShareFileEntry } from './utils/networkTools';
 import { DEFAULT_HOTSPOT_CONFIG, HotspotConfig } from './utils/hotspotScriptBuilder';
+import {
+  AndroidWifiInfo,
+  closeAndroidApp,
+  isAndroidApp,
+  saveAndroidFile,
+} from './utils/androidBridge';
 
 const STORAGE_KEYS = {
   network: 'network_master_network_v2',
@@ -119,6 +127,7 @@ export default function App() {
     initialSession.networkTab === 'topology' ? 'topology' : 'settings'
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 
   const [lang, setLang] = useState<Lang>(() => {
     try {
@@ -227,6 +236,33 @@ export default function App() {
     const timer = window.setTimeout(() => setToast(null), 2800);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  // Register Android hardware Back button handler when running inside the compiled APK
+  useEffect(() => {
+    window.__anmHandleAndroidBack = () => {
+      if (exitModalOpen) {
+        setExitModalOpen(false);
+        return true;
+      }
+      if (mobileMoreOpen) {
+        setMobileMoreOpen(false);
+        return true;
+      }
+      if (mobileMenuOpen) {
+        setMobileMenuOpen(false);
+        return true;
+      }
+      if (section !== 'network') {
+        setSection('network');
+        return true;
+      }
+      setExitModalOpen(true);
+      return true;
+    };
+    return () => {
+      delete window.__anmHandleAndroidBack;
+    };
+  }, [exitModalOpen, mobileMoreOpen, mobileMenuOpen, section]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
@@ -426,6 +462,18 @@ export default function App() {
         ? content.replace(/\r?\n/g, '\r\n')
         : content;
     const payload = filename.endsWith('.ps1') ? '\uFEFF' + normalized : normalized;
+    if (isAndroidApp()) {
+      const ok = saveAndroidFile(payload, filename, mime);
+      showToast(
+        ok
+          ? t.downloadedToast(filename)
+          : lang === 'uk'
+            ? `Не вдалося зберегти ${filename}`
+            : `Failed to save ${filename}`,
+        ok ? 'success' : 'error'
+      );
+      return;
+    }
     const blob = new Blob([payload], { type: mime });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -436,6 +484,19 @@ export default function App() {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
     showToast(t.downloadedToast(filename));
+  };
+
+  const handleSyncAndroidWifi = (wifi: AndroidWifiInfo) => {
+    if (!wifi.ok || !wifi.ipAddress) return;
+    setNetwork((prev) => ({
+      ...prev,
+      adapterName: wifi.ssid ? `Wi-Fi (${wifi.ssid})` : 'wlan0',
+      ipAddress: wifi.ipAddress || prev.ipAddress,
+      subnetMask: wifi.subnetMask || prev.subnetMask,
+      gateway: wifi.gateway || prev.gateway,
+      dnsPrimary: wifi.dnsServers?.[0] || prev.dnsPrimary,
+      dnsSecondary: wifi.dnsServers?.[1] || prev.dnsSecondary,
+    }));
   };
 
   const handleQuickDownload = () => {
@@ -539,9 +600,9 @@ export default function App() {
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col pb-16 lg:pb-0">
         {/* Top bar */}
-        <header className="h-16 sticky top-0 z-30 bg-[#F4F7FA]/95 dark:bg-[#171A21]/95 backdrop-blur-sm border-b border-[#C5D2DF] dark:border-[#2A3F54] px-4 sm:px-8 flex items-center justify-between gap-4">
+        <header className="h-14 lg:h-16 sticky top-0 z-30 bg-[#F4F7FA]/95 dark:bg-[#171A21]/95 backdrop-blur-sm border-b border-[#C5D2DF] dark:border-[#2A3F54] px-3 sm:px-8 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -659,7 +720,21 @@ export default function App() {
         </header>
 
         {/* Main workspace viewport */}
-        <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-8 py-8 space-y-6">
+        <main className="flex-1 w-full max-w-[1200px] mx-auto px-3 sm:px-8 py-5 sm:py-8 space-y-5 sm:space-y-6">
+          <AndroidLivePanel
+            lang={lang}
+            section={section}
+            network={network}
+            onSyncNetwork={handleSyncAndroidWifi}
+            onDevicesScanned={(found) => {
+              setLanDevices(found);
+              if (section !== 'devices') {
+                setDevicesSubTab('devices');
+                setSection('devices');
+              }
+            }}
+            onNotify={showToast}
+          />
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-[#C5D2DF] dark:border-[#2A3F54]">
             <div className="min-w-0">
               <h1 className="text-2xl font-bold tracking-tight text-[#171A21] dark:text-white">
@@ -1023,18 +1098,31 @@ export default function App() {
         </footer>
       </div>
 
+      <MobileBottomNav
+        lang={lang}
+        activeSection={section}
+        moreOpen={mobileMoreOpen}
+        onMoreOpenChange={setMobileMoreOpen}
+        onSelectSection={setSection}
+        printerCount={printers.length}
+      />
+
       <ExitCountdownModal
         open={exitModalOpen}
         lang={lang}
         countdownSeconds={10}
         onRestoreAndExit={() => {
+          setVpnRouteEnabled(false);
+          setHotspotConfig((prev) => ({ ...prev, maxSecurity: false }));
+          setExitModalOpen(false);
+          if (isAndroidApp()) {
+            closeAndroidApp(true);
+            return;
+          }
           downloadFile(
             buildWindowsFullNetworkResetPs1(lang === 'uk'),
             'reset_windows_network_vpn_proxy_defaults.ps1'
           );
-          setVpnRouteEnabled(false);
-          setHotspotConfig((prev) => ({ ...prev, maxSecurity: false }));
-          setExitModalOpen(false);
           showToast(
             lang === 'uk'
               ? 'Скрипт відновлення мережі завантажено. Запустіть його від імені адміністратора.'
@@ -1043,6 +1131,10 @@ export default function App() {
         }}
         onExitOnly={() => {
           setExitModalOpen(false);
+          if (isAndroidApp()) {
+            closeAndroidApp(false);
+            return;
+          }
           showToast(
             lang === 'uk'
               ? 'Сесію завершено без повного скидання мережевих налаштувань.'
@@ -1056,7 +1148,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-medium shadow-lg border ${
+          className={`fixed bottom-20 lg:bottom-5 right-4 lg:right-5 z-50 flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-medium shadow-lg border ${
             toast.kind === 'error'
               ? 'bg-red-50 dark:bg-red-950 text-red-800 dark:text-red-200 border-red-200 dark:border-red-800'
               : 'bg-[#171A21] dark:bg-[#2A475E] text-white border-[#3A5A75]'
