@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.28';
+export const APP_VERSION = '1.1.29';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,20 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.29',
+    date: '2026-12-31',
+    changes: {
+      uk: [
+        'Оновлено дизайн ярлика Android (Adaptive Icon + круглі mipmap-ресурси): логотип ANM з кільцями мережі та хвилями Wi-Fi точно відцентровано в безпечній зоні круглої маски, щоб усе зображення повністю вміщалось у кружечок без жодного обрізання на всіх оболонках (HyperOS, One UI, Pixel).',
+        'Налаштовано відображення назви Android-додатку: у системних налаштуваннях, списку додатків і верхній шапці інтерфейсу відображається повна назва «Advanced Network Master» без обрізання, а на робочому столі телефону — лаконічний підпис «ANM», який ніколи не обрізається трикрапкою.',
+      ],
+      en: [
+        'Redesigned the Android launcher icon (Adaptive Icon + round mipmap assets): centered the ANM emblem, network rings, and Wi-Fi arcs strictly inside the circular safe zone so the entire icon fits cleanly inside round launcher masks without clipping on any Android skin.',
+        'Fixed Android app naming across launcher & UI: full "Advanced Network Master" name is now shown without truncation in the in-app header and Android system settings, while the home screen desktop shortcut uses a crisp "ANM" label that never clips with ellipsis.',
+      ],
+    },
+  },
   {
     version: '1.1.28',
     date: '2026-12-31',

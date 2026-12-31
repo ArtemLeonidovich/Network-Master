@@ -154,65 +154,65 @@ export function AndroidAppShell({
           native ? '' : 'pt-[env(safe-area-inset-top)]'
         }`}
       >
-        <div className="h-[52px] px-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-          <img
-            src="/assets/aistudio/logo_anm.png"
-            alt={APP_NAME}
-            className="w-7 h-7 rounded-lg object-cover shrink-0"
-          />
-          <div className="min-w-0 leading-tight">
-            <div className="text-sm font-bold text-[#171A21] dark:text-white truncate">
-              Network Master
-            </div>
-            <div className="text-[10px] font-mono text-[#6B7C8D] dark:text-[#8F98A0]">
-              Android v{platform?.versionName || APP_VERSION}
+        <div className="min-h-[54px] px-2.5 py-1.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <img
+              src="/assets/aistudio/logo_anm.png"
+              alt={APP_NAME}
+              className="w-8 h-8 rounded-full object-cover shrink-0 ring-1 ring-[#1A75B8]/30 dark:ring-[#66C0F4]/30"
+            />
+            <div className="min-w-0 flex-1 leading-tight">
+              <div className="text-[13px] sm:text-sm font-bold tracking-[-0.015em] leading-[1.15] text-[#171A21] dark:text-white whitespace-normal break-words">
+                {APP_NAME}
+              </div>
+              <div className="text-[10px] font-mono leading-tight text-[#6B7C8D] dark:text-[#8F98A0] mt-0.5">
+                Android v{platform?.versionName || APP_VERSION}
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {vpn?.active && (
+          <div className="flex items-center gap-1 shrink-0">
+            {vpn?.active && (
+              <button
+                type="button"
+                onClick={() => setTab('vpn')}
+                className="min-h-[32px] px-2 rounded-lg bg-[#A4D007]/15 text-[#4E7A00] dark:text-[#A4D007] text-[10px] font-bold flex items-center gap-1"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>VPN</span>
+              </button>
+            )}
+
+            {!native && !isForcedAndroidBuild && onExitPreview && (
+              <button
+                type="button"
+                onClick={onExitPreview}
+                title={isUk ? 'Повернутись до десктопної версії' : 'Back to Desktop UI'}
+                className="min-h-[32px] px-2 rounded-lg border border-[#C5D2DF] dark:border-[#3A5A75] text-[11px] font-semibold text-[#4F6070] dark:text-[#C7D5E0] flex items-center gap-1"
+              >
+                <Monitor className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Desktop</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => setTab('vpn')}
-              className="min-h-[34px] px-2.5 rounded-lg bg-[#A4D007]/15 text-[#4E7A00] dark:text-[#A4D007] text-[11px] font-bold flex items-center gap-1"
+              onClick={() => onChangeLang(lang === 'uk' ? 'en' : 'uk')}
+              aria-label="Toggle language"
+              className="min-h-[32px] min-w-[34px] px-1.5 rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#2A3F54] text-[11px] font-bold text-[#171A21] dark:text-white"
             >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>VPN</span>
+              {lang === 'uk' ? 'UA' : 'EN'}
             </button>
-          )}
 
-          {!native && !isForcedAndroidBuild && onExitPreview && (
             <button
               type="button"
-              onClick={onExitPreview}
-              title={isUk ? 'Повернутись до десктопної версії' : 'Back to Desktop UI'}
-              className="min-h-[34px] px-2.5 rounded-lg border border-[#C5D2DF] dark:border-[#3A5A75] text-[11px] font-semibold text-[#4F6070] dark:text-[#C7D5E0] flex items-center gap-1"
+              onClick={onToggleDarkMode}
+              aria-label="Toggle theme"
+              className="min-h-[32px] min-w-[32px] rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#2A3F54] flex items-center justify-center text-[#1A75B8] dark:text-[#66C0F4]"
             >
-              <Monitor className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Desktop</span>
+              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => onChangeLang(lang === 'uk' ? 'en' : 'uk')}
-            aria-label="Toggle language"
-            className="min-h-[34px] min-w-[36px] px-2 rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#2A3F54] text-[11px] font-bold text-[#171A21] dark:text-white"
-          >
-            {lang === 'uk' ? 'UA' : 'EN'}
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleDarkMode}
-            aria-label="Toggle theme"
-            className="min-h-[34px] min-w-[34px] rounded-lg bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#2A3F54] flex items-center justify-center text-[#1A75B8] dark:text-[#66C0F4]"
-          >
-            {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-        </div>
+          </div>
         </div>
       </header>
 

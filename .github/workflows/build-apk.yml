@@ -41,7 +41,7 @@ jobs:
       - name: Read app version
         id: meta
         run: |
-          VER=$(grep -oE "APP_VERSION\s*=\s*['\"][0-9]+\.[0-9]+\.[0-9]+['\"]" src/constants.ts | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" | head -n 1 || echo "1.1.28")
+          VER=$(grep -oE "APP_VERSION\s*=\s*['\"][0-9]+\.[0-9]+\.[0-9]+['\"]" src/constants.ts | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" | head -n 1 || echo "1.1.29")
           APK_NAME="AdvancedNetworkMaster-v${VER}-android.apk"
           echo "Detected version: v${VER} (${APK_NAME})"
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
