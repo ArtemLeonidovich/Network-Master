@@ -315,7 +315,7 @@ class AnmVpnService : VpnService() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_vpn_shield)
             .setContentTitle(getString(R.string.vpn_notif_title))
             .setContentText("${getString(R.string.vpn_notif_active)} · DNS $dns1 / $dns2")
             .setContentIntent(openPi)

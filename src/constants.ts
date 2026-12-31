@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.23';
+export const APP_VERSION = '1.1.24';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,18 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.24',
+    date: '2026-12-31',
+    changes: {
+      uk: [
+        'Виправлено помилку компіляції Android APK у GitHub Actions (конфлікт peer-залежностей npm ERESOLVE між vite та esbuild: додано --legacy-peer-deps), додано автоматичне прийняття ліцензій Android SDK та монохромну векторну іконку сповіщення для Android VpnService.',
+      ],
+      en: [
+        'Fixed Android APK compilation failure in GitHub Actions (npm ERESOLVE peer dependency conflict between vite and esbuild resolved with --legacy-peer-deps), added automatic Android SDK license acceptance, and added a monochrome vector notification icon for Android VpnService.',
+      ],
+    },
+  },
   {
     version: '1.1.23',
     date: '2026-12-31',

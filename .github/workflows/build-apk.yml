@@ -41,7 +41,7 @@ jobs:
       - name: Read app version
         id: meta
         run: |
-          VER=$(grep -oE "APP_VERSION\s*=\s*['\"][0-9]+\.[0-9]+\.[0-9]+['\"]" src/constants.ts | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" | head -n 1 || echo "1.1.23")
+          VER=$(grep -oE "APP_VERSION\s*=\s*['\"][0-9]+\.[0-9]+\.[0-9]+['\"]" src/constants.ts | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" | head -n 1 || echo "1.1.24")
           APK_NAME="AdvancedNetworkMaster-v${VER}-android.apk"
           echo "Detected version: v${VER} (${APK_NAME})"
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
@@ -54,7 +54,7 @@ jobs:
 
       - name: Build web bundle for Android assets
         run: |
-          npm install --no-audit --no-fund
+          npm install --legacy-peer-deps --no-audit --no-fund
           npm run build
           rm -rf android/app/src/main/assets/www
           mkdir -p android/app/src/main/assets/www
@@ -74,6 +74,12 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          mkdir -p "$SDK_DIR/licenses"
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
 
       - name: Prepare APK signing keystore
         run: |
