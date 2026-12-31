@@ -28,13 +28,70 @@ export interface AndroidWifiInfo {
   error?: string;
 }
 
+export interface AndroidPublicIpInfo {
+  ok: boolean;
+  ip?: string;
+  country?: string;
+  countryCode?: string;
+  city?: string;
+  isp?: string;
+  error?: string;
+}
+
 export interface AndroidVpnStatus {
   active: boolean;
+  presetId: string;
   dnsPrimary: string;
   dnsSecondary: string;
+  useDoh: boolean;
   startedAt: number;
   txPackets: number;
   rxPackets: number;
+  dohQueries: number;
+  udpQueries: number;
+  lastLatencyMs: number;
+  lastDomain: string;
+  lastError: string;
+}
+
+export interface AndroidVpnVerifyResult {
+  ok: boolean;
+  tunnelActive?: boolean;
+  resolvedIp?: string;
+  dohReachable?: boolean;
+  latencyMs?: number;
+  txPackets?: number;
+  rxPackets?: number;
+  lastError?: string;
+  dnsError?: string;
+}
+
+export interface AndroidVpnGateServer {
+  host: string;
+  ip: string;
+  country: string;
+  countryCode: string;
+  pingMs: number;
+  speedMbps: number;
+  sessions: number;
+  score: number;
+}
+
+export interface AndroidSpeedProgress {
+  phase: 'ping' | 'download' | 'upload';
+  pingMs: number;
+  jitterMs: number;
+  downloadMbps?: number;
+  mbps: number;
+}
+
+export interface AndroidSpeedResult {
+  ok: boolean;
+  pingMs?: number;
+  jitterMs?: number;
+  downloadMbps?: number;
+  uploadMbps?: number;
+  error?: string;
 }
 
 export interface AndroidPingResult {
@@ -66,17 +123,35 @@ export interface AndroidPrinterTestResult {
   error?: string;
 }
 
+export interface AndroidUpdateCheckResult {
+  ok: boolean;
+  latestVersion?: string;
+  currentVersion?: string;
+  apkName?: string;
+  apkUrl?: string;
+  apkSize?: number;
+  error?: string;
+}
+
 export type AndroidSettingsTarget = 'wifi' | 'hotspot' | 'vpn' | 'private_dns' | 'print' | 'network';
 
 interface NativeAndroidBridge {
   getPlatformInfo(): string;
   getWifiNetworkInfo(): string;
+  fetchPublicIpAsync(callbackId: string): void;
   scanLanAsync(subnetPrefix: string, callbackId: string): void;
   pingHostAsync(host: string, count: number, callbackId: string): void;
+  runSpeedTestAsync(callbackId: string): void;
   testRawPrinterAsync(ip: string, port: number, sendTestPage: boolean, callbackId: string): void;
-  toggleVpnGuard(enable: boolean, dnsPrimary: string, dnsSecondary: string): void;
+  toggleVpnGuard(enable: boolean, presetId: string, dnsPrimary: string, dnsSecondary: string, useDoh: boolean): void;
   getVpnStatus(): string;
+  verifyVpnAsync(callbackId: string): void;
+  fetchVpnGateServersAsync(callbackId: string): void;
+  openOvpnProfileAsync(ip: string, callbackId: string): void;
+  checkAndroidUpdateAsync(callbackId: string): void;
+  openExternalUrl(url: string): boolean;
   openSystemSettings(target: string): boolean;
+  setSystemBarTheme(isDark: boolean): void;
   saveFileToDownloads(filename: string, contentBase64: string, mimeType: string): string;
   requestNetworkPermissions(): void;
   closeApp(restoreDefaults: boolean): void;
@@ -112,6 +187,16 @@ export function isAndroidApp(): boolean {
   return typeof window !== 'undefined' && typeof window.AndroidNetworkBridge !== 'undefined';
 }
 
+export function isAndroidBuildMode(): boolean {
+  if (isAndroidApp()) return true;
+  if (import.meta.env.VITE_ANDROID_BUILD === 'true') return true;
+  if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('android') === '1' || params.get('mode') === 'android') return true;
+  }
+  return false;
+}
+
 export function isAndroidUserAgent(): boolean {
   if (isAndroidApp()) return true;
   if (typeof navigator === 'undefined') return false;
@@ -145,14 +230,48 @@ export function getAndroidVpnStatus(): AndroidVpnStatus | null {
   }
 }
 
-export function toggleAndroidVpnGuard(enable: boolean, dnsPrimary = '1.1.1.1', dnsSecondary = '9.9.9.9'): boolean {
+export function toggleAndroidVpnGuard(
+  enable: boolean,
+  presetId = 'cloudflare',
+  dnsPrimary = '1.1.1.1',
+  dnsSecondary = '1.0.0.1',
+  useDoh = true
+): boolean {
   if (!isAndroidApp()) return false;
   try {
-    window.AndroidNetworkBridge!.toggleVpnGuard(enable, dnsPrimary, dnsSecondary);
+    window.AndroidNetworkBridge!.toggleVpnGuard(enable, presetId, dnsPrimary, dnsSecondary, useDoh);
     return true;
   } catch {
     return false;
   }
+}
+
+export function setAndroidSystemBarTheme(isDark: boolean): void {
+  if (!isAndroidApp()) return;
+  try {
+    window.AndroidNetworkBridge!.setSystemBarTheme(isDark);
+  } catch {
+    // ignore
+  }
+}
+
+export function openAndroidExternalUrl(url: string): boolean {
+  if (isAndroidApp()) {
+    try {
+      return Boolean(window.AndroidNetworkBridge!.openExternalUrl(url));
+    } catch {
+      return false;
+    }
+  }
+  if (typeof window !== 'undefined') {
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.click();
+    return true;
+  }
+  return false;
 }
 
 export function openAndroidSystemSettings(target: AndroidSettingsTarget): boolean {
@@ -201,109 +320,129 @@ export function saveAndroidFile(content: string, filename: string, mimeType = 't
   }
 }
 
-export function runAndroidLanScan(
-  subnetPrefix = '',
-  onProgress?: (done: number, total: number) => void
-): Promise<AndroidLanScanResult> {
+function invokeNativeAsync<T>(
+  prefix: string,
+  timeoutMs: number,
+  invoke: (callbackId: string) => void,
+  fallbackError: T,
+  onProgress?: (payload: unknown) => void
+): Promise<T> {
   if (!isAndroidApp()) {
-    return Promise.resolve({ ok: false, devices: [], error: 'Android native bridge unavailable' });
+    return Promise.resolve(fallbackError);
   }
   ensureCallbackDispatcher();
-  const id = `lan_${++cbSeq}_${Date.now()}`;
+  const id = `${prefix}_${++cbSeq}_${Date.now()}`;
   const progId = `${id}_progress`;
 
   return new Promise((resolve) => {
-    const timeout = window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
       pendingCallbacks.delete(id);
       pendingCallbacks.delete(progId);
-      resolve({ ok: false, devices: [], error: 'LAN scan timed out' });
-    }, 30000);
+      resolve(fallbackError);
+    }, timeoutMs);
 
     if (onProgress) {
-      pendingCallbacks.set(progId, (p) => {
-        const obj = p as { done?: number; total?: number };
-        if (typeof obj.done === 'number' && typeof obj.total === 'number') {
-          onProgress(obj.done, obj.total);
-        }
-      });
+      pendingCallbacks.set(progId, onProgress);
     }
 
     pendingCallbacks.set(id, (raw) => {
-      window.clearTimeout(timeout);
+      window.clearTimeout(timer);
       pendingCallbacks.delete(id);
       pendingCallbacks.delete(progId);
-      const data = raw as {
-        ok?: boolean;
-        subnet?: string;
-        count?: number;
-        error?: string;
-        devices?: Array<{
-          ip?: string;
-          mac?: string;
-          hostname?: string;
-          ports?: number[];
-          type?: string;
-          latencyMs?: number;
-        }>;
-      };
-      const validTypes: LanDeviceType[] = ['router', 'printer', 'pc', 'phone', 'web', 'ssh', 'other'];
-      const devices: LanDevice[] = (data.devices || [])
-        .filter((d) => typeof d.ip === 'string' && d.ip.length > 0)
-        .map((d) => ({
-          ip: String(d.ip),
-          mac: String(d.mac || '—'),
-          hostname: String(d.hostname || d.ip),
-          ports: Array.isArray(d.ports) ? d.ports.map(Number).filter(Number.isFinite) : [],
-          type: validTypes.includes(d.type as LanDeviceType) ? (d.type as LanDeviceType) : 'other',
-          latencyMs: Number(d.latencyMs) || 0,
-        }));
-      resolve({
-        ok: Boolean(data.ok),
-        subnet: data.subnet,
-        count: data.count ?? devices.length,
-        devices,
-        error: data.error,
-      });
+      resolve(raw as T);
     });
 
     try {
-      window.AndroidNetworkBridge!.scanLanAsync(subnetPrefix, id);
+      invoke(id);
     } catch {
-      window.clearTimeout(timeout);
+      window.clearTimeout(timer);
       pendingCallbacks.delete(id);
       pendingCallbacks.delete(progId);
-      resolve({ ok: false, devices: [], error: 'Failed to start native LAN scan' });
+      resolve(fallbackError);
     }
   });
 }
 
-export function runAndroidPing(host: string, count = 3): Promise<AndroidPingResult> {
+export function fetchAndroidPublicIp(): Promise<AndroidPublicIpInfo> {
   if (!isAndroidApp()) {
-    return Promise.resolve({ ok: false, error: 'Android native bridge unavailable' });
+    return fetch('/api/my-ip', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : { ok: false }))
+      .then((d: { ip?: string; country?: string; city?: string; isp?: string }) => ({
+        ok: Boolean(d.ip),
+        ip: d.ip,
+        country: d.country,
+        city: d.city,
+        isp: d.isp,
+      }))
+      .catch(() => ({ ok: false, error: 'Offline' }));
   }
-  ensureCallbackDispatcher();
-  const id = `ping_${++cbSeq}_${Date.now()}`;
+  return invokeNativeAsync<AndroidPublicIpInfo>(
+    'pubip',
+    9000,
+    (id) => window.AndroidNetworkBridge!.fetchPublicIpAsync(id),
+    { ok: false, error: 'IP lookup timed out' }
+  );
+}
 
-  return new Promise((resolve) => {
-    const timeout = window.setTimeout(() => {
-      pendingCallbacks.delete(id);
-      resolve({ ok: false, error: 'Ping timed out' });
-    }, 12000);
-
-    pendingCallbacks.set(id, (raw) => {
-      window.clearTimeout(timeout);
-      pendingCallbacks.delete(id);
-      resolve(raw as AndroidPingResult);
-    });
-
-    try {
-      window.AndroidNetworkBridge!.pingHostAsync(host, count, id);
-    } catch {
-      window.clearTimeout(timeout);
-      pendingCallbacks.delete(id);
-      resolve({ ok: false, error: 'Failed to invoke native ping' });
+export function runAndroidLanScan(
+  subnetPrefix = '',
+  onProgress?: (done: number, total: number) => void
+): Promise<AndroidLanScanResult> {
+  return invokeNativeAsync<AndroidLanScanResult>(
+    'lan',
+    30000,
+    (id) => window.AndroidNetworkBridge!.scanLanAsync(subnetPrefix, id),
+    { ok: false, devices: [], error: 'LAN scan unavailable outside Android APK' },
+    (p) => {
+      const obj = p as { done?: number; total?: number };
+      if (onProgress && typeof obj.done === 'number' && typeof obj.total === 'number') {
+        onProgress(obj.done, obj.total);
+      }
     }
+  ).then((data) => {
+    const validTypes: LanDeviceType[] = ['router', 'printer', 'pc', 'phone', 'web', 'ssh', 'other'];
+    const rawList = Array.isArray(data.devices) ? data.devices : [];
+    const devices: LanDevice[] = rawList
+      .filter((d) => typeof d?.ip === 'string' && d.ip.length > 0)
+      .map((d) => ({
+        ip: String(d.ip),
+        mac: String(d.mac || '—'),
+        hostname: String(d.hostname || d.ip),
+        ports: Array.isArray(d.ports) ? d.ports.map(Number).filter(Number.isFinite) : [],
+        type: validTypes.includes(d.type as LanDeviceType) ? (d.type as LanDeviceType) : 'other',
+        latencyMs: Number(d.latencyMs) || 0,
+      }));
+    return {
+      ok: Boolean(data.ok),
+      subnet: data.subnet,
+      count: data.count ?? devices.length,
+      devices,
+      error: data.error,
+    };
   });
+}
+
+export function runAndroidPing(host: string, count = 3): Promise<AndroidPingResult> {
+  return invokeNativeAsync<AndroidPingResult>(
+    'ping',
+    12000,
+    (id) => window.AndroidNetworkBridge!.pingHostAsync(host, count, id),
+    { ok: false, error: 'Native ping requires the installed Android APK' }
+  );
+}
+
+export function runAndroidSpeedTest(
+  onProgress?: (prog: AndroidSpeedProgress) => void
+): Promise<AndroidSpeedResult> {
+  return invokeNativeAsync<AndroidSpeedResult>(
+    'spd',
+    35000,
+    (id) => window.AndroidNetworkBridge!.runSpeedTestAsync(id),
+    { ok: false, error: 'Speed test timed out' },
+    (p) => {
+      if (onProgress) onProgress(p as AndroidSpeedProgress);
+    }
+  );
 }
 
 export function testAndroidPrinter(
@@ -311,30 +450,74 @@ export function testAndroidPrinter(
   port = 9100,
   sendTestPage = false
 ): Promise<AndroidPrinterTestResult> {
+  return invokeNativeAsync<AndroidPrinterTestResult>(
+    'prt',
+    8000,
+    (id) => window.AndroidNetworkBridge!.testRawPrinterAsync(ip, port, sendTestPage, id),
+    { ok: false, error: 'Printer TCP test requires the installed Android APK' }
+  );
+}
+
+export function verifyAndroidVpn(): Promise<AndroidVpnVerifyResult> {
+  return invokeNativeAsync<AndroidVpnVerifyResult>(
+    'vpnchk',
+    8000,
+    (id) => window.AndroidNetworkBridge!.verifyVpnAsync(id),
+    { ok: false, tunnelActive: false, lastError: 'Native VPN check requires Android APK' }
+  );
+}
+
+export function fetchAndroidVpnGateServers(): Promise<{
+  ok: boolean;
+  servers: AndroidVpnGateServer[];
+  error?: string;
+}> {
   if (!isAndroidApp()) {
-    return Promise.resolve({ ok: false, error: 'Android native bridge unavailable' });
+    return fetch('/api/vpn/servers', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : { servers: [] }))
+      .then((d: { servers?: AndroidVpnGateServer[] }) => ({
+        ok: Array.isArray(d.servers) && d.servers.length > 0,
+        servers: d.servers || [],
+      }))
+      .catch(() => ({ ok: false, servers: [], error: 'Unable to load VPN servers' }));
   }
-  ensureCallbackDispatcher();
-  const id = `prt_${++cbSeq}_${Date.now()}`;
+  return invokeNativeAsync<{ ok: boolean; servers: AndroidVpnGateServer[]; error?: string }>(
+    'vpngate',
+    16000,
+    (id) => window.AndroidNetworkBridge!.fetchVpnGateServersAsync(id),
+    { ok: false, servers: [], error: 'VPNGate request timed out' }
+  );
+}
 
-  return new Promise((resolve) => {
-    const timeout = window.setTimeout(() => {
-      pendingCallbacks.delete(id);
-      resolve({ ok: false, error: 'Printer test timed out' });
-    }, 8000);
+export function openAndroidOvpnProfile(ip: string): Promise<{ ok: boolean; filename?: string; error?: string }> {
+  return invokeNativeAsync<{ ok: boolean; filename?: string; error?: string }>(
+    'ovpn',
+    10000,
+    (id) => window.AndroidNetworkBridge!.openOvpnProfileAsync(ip, id),
+    { ok: false, error: 'OpenVPN export requires Android APK' }
+  );
+}
 
-    pendingCallbacks.set(id, (raw) => {
-      window.clearTimeout(timeout);
-      pendingCallbacks.delete(id);
-      resolve(raw as AndroidPrinterTestResult);
-    });
-
-    try {
-      window.AndroidNetworkBridge!.testRawPrinterAsync(ip, port, sendTestPage, id);
-    } catch {
-      window.clearTimeout(timeout);
-      pendingCallbacks.delete(id);
-      resolve({ ok: false, error: 'Failed to test printer' });
-    }
-  });
+export function checkAndroidApkUpdate(): Promise<AndroidUpdateCheckResult> {
+  if (!isAndroidApp()) {
+    return fetch('/api/check-update', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((d: { tag_name?: string; assets?: Array<{ name: string; size: number; browser_download_url: string }> }) => {
+        const apk = (d.assets || []).find((a) => a.name.toLowerCase().endsWith('.apk'));
+        return {
+          ok: Boolean(d.tag_name),
+          latestVersion: (d.tag_name || '').replace(/^v/i, ''),
+          apkName: apk?.name || '',
+          apkUrl: apk?.browser_download_url || '',
+          apkSize: apk?.size || 0,
+        };
+      })
+      .catch(() => ({ ok: false, error: 'Update check unavailable' }));
+  }
+  return invokeNativeAsync<AndroidUpdateCheckResult>(
+    'apkupd',
+    12000,
+    (id) => window.AndroidNetworkBridge!.checkAndroidUpdateAsync(id),
+    { ok: false, error: 'Update check timed out' }
+  );
 }

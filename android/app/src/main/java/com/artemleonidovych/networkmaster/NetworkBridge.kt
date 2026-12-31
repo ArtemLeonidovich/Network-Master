@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Environment
@@ -13,25 +14,35 @@ import android.provider.Settings
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStreamReader
+import java.net.HttpURLConnection
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 class NetworkBridge(private val activity: MainActivity) {
 
     private val bgExecutor = Executors.newCachedThreadPool()
+    private val ovpnCache = ConcurrentHashMap<String, Pair<String, String>>() // ip -> (countryCode, sanitizedOvpn)
 
     companion object {
         private val SAFE_HOST_REGEX = Regex("""^[a-zA-Z0-9._-]{1,128}$""")
         private val SAFE_IPV4_REGEX = Regex("""^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$""")
         private val SAFE_CALLBACK_REGEX = Regex("""^[a-zA-Z0-9_]{1,64}$""")
+        private val DANGEROUS_OVPN_LINE = Regex(
+            """^\s*(script-security|up|down|ipchange|route-up|route-pre-down|client-connect|client-disconnect|learn-address|tls-verify|plugin|management|setenv|config|cd|chroot|log|askpass)\b""",
+            RegexOption.IGNORE_CASE
+        )
     }
 
     @JavascriptInterface
@@ -110,7 +121,6 @@ class NetworkBridge(private val activity: MainActivity) {
                     rssiDbm = info.rssi
                 }
             } catch (_: Exception) {
-                // Location permission not yet granted
             }
 
             val subnetMask = prefixToMask(prefixLength)
@@ -135,6 +145,48 @@ class NetworkBridge(private val activity: MainActivity) {
             out.put("error", e.message ?: "Unable to read network info")
         }
         return out.toString()
+    }
+
+    @JavascriptInterface
+    fun fetchPublicIpAsync(callbackId: String) {
+        if (!SAFE_CALLBACK_REGEX.matches(callbackId)) return
+        bgExecutor.execute {
+            val out = JSONObject()
+            try {
+                val body = httpGetString("https://ipwho.is/", 5000)
+                if (body != null) {
+                    val json = JSONObject(body)
+                    if (json.optBoolean("success", false)) {
+                        val conn = json.optJSONObject("connection")
+                        out.put("ok", true)
+                        out.put("ip", json.optString("ip", ""))
+                        out.put("country", json.optString("country", ""))
+                        out.put("countryCode", json.optString("country_code", ""))
+                        out.put("city", json.optString("city", ""))
+                        out.put("isp", conn?.optString("isp", "") ?: conn?.optString("org", "") ?: "")
+                        activity.dispatchNativeCallback(callbackId, out.toString())
+                        return@execute
+                    }
+                }
+                val ipify = httpGetString("https://api.ipify.org?format=json", 4000)
+                if (ipify != null) {
+                    val j = JSONObject(ipify)
+                    out.put("ok", true)
+                    out.put("ip", j.optString("ip", ""))
+                    out.put("country", "")
+                    out.put("countryCode", "")
+                    out.put("city", "")
+                    out.put("isp", "")
+                } else {
+                    out.put("ok", false)
+                    out.put("error", "Offline or unable to reach IP lookup service")
+                }
+            } catch (e: Exception) {
+                out.put("ok", false)
+                out.put("error", e.message ?: "IP lookup error")
+            }
+            activity.dispatchNativeCallback(callbackId, out.toString())
+        }
     }
 
     @JavascriptInterface
@@ -206,7 +258,6 @@ class NetworkBridge(private val activity: MainActivity) {
                     out.put("maxMs", times.max())
                     out.put("raw", outputText.take(600))
                 } else {
-                    // Fallback TCP 80/443 reachability check
                     val tcpMs = probeTcpLatency(cleanHost, intArrayOf(443, 80, 9100))
                     if (tcpMs > 0) {
                         out.put("ok", true)
@@ -227,6 +278,141 @@ class NetworkBridge(private val activity: MainActivity) {
             } catch (e: Exception) {
                 out.put("ok", false)
                 out.put("error", e.message ?: "Ping error")
+            }
+            activity.dispatchNativeCallback(callbackId, out.toString())
+        }
+    }
+
+    @JavascriptInterface
+    fun runSpeedTestAsync(callbackId: String) {
+        if (!SAFE_CALLBACK_REGEX.matches(callbackId)) return
+        bgExecutor.execute {
+            val out = JSONObject()
+            try {
+                // 1) Ping phase (4 probes to Cloudflare edge)
+                val pings = mutableListOf<Long>()
+                for (i in 0 until 4) {
+                    val t0 = System.nanoTime()
+                    val conn = (URL("https://speed.cloudflare.com/__down?bytes=0").openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 4000
+                        readTimeout = 4000
+                        useCaches = false
+                    }
+                    try {
+                        conn.responseCode
+                        val ms = ((System.nanoTime() - t0) / 1_000_000L).coerceAtLeast(1L)
+                        pings.add(ms)
+                    } finally {
+                        conn.disconnect()
+                    }
+                }
+                val pingMs = if (pings.isNotEmpty()) pings.min() else 0L
+                val jitterMs = if (pings.size >= 2) (pings.max() - pings.min()) else 0L
+                activity.dispatchNativeCallback(
+                    "${callbackId}_progress",
+                    JSONObject().apply {
+                        put("phase", "download")
+                        put("pingMs", pingMs)
+                        put("jitterMs", jitterMs)
+                        put("mbps", 0.0)
+                    }.toString()
+                )
+
+                // 2) Download phase (5 MB stream from Cloudflare edge)
+                val dlStart = System.nanoTime()
+                var dlBytes = 0L
+                var dlMbps = 0.0
+                val dlConn = (URL("https://speed.cloudflare.com/__down?bytes=5000000").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 15000
+                    useCaches = false
+                }
+                try {
+                    val buf = ByteArray(32768)
+                    var lastEmit = dlStart
+                    dlConn.inputStream.use { input ->
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n <= 0) break
+                            dlBytes += n
+                            val now = System.nanoTime()
+                            if (now - lastEmit > 160_000_000L) {
+                                lastEmit = now
+                                val sec = ((now - dlStart) / 1_000_000_000.0).coerceAtLeast(0.05)
+                                dlMbps = (dlBytes * 8.0) / (sec * 1_000_000.0)
+                                activity.dispatchNativeCallback(
+                                    "${callbackId}_progress",
+                                    JSONObject().apply {
+                                        put("phase", "download")
+                                        put("pingMs", pingMs)
+                                        put("jitterMs", jitterMs)
+                                        put("mbps", Math.round(dlMbps * 10.0) / 10.0)
+                                    }.toString()
+                                )
+                            }
+                        }
+                    }
+                    val totalDlSec = ((System.nanoTime() - dlStart) / 1_000_000_000.0).coerceAtLeast(0.05)
+                    dlMbps = (dlBytes * 8.0) / (totalDlSec * 1_000_000.0)
+                } finally {
+                    dlConn.disconnect()
+                }
+
+                // 3) Upload phase (1.5 MB POST to Cloudflare edge)
+                val ulBytes = 1_500_000
+                val payload = ByteArray(32768) { (it and 0xFF).toByte() }
+                val ulStart = System.nanoTime()
+                var ulMbps = 0.0
+                val ulConn = (URL("https://speed.cloudflare.com/__up").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 8000
+                    readTimeout = 15000
+                    setFixedLengthStreamingMode(ulBytes)
+                    setRequestProperty("Content-Type", "application/octet-stream")
+                }
+                try {
+                    var sent = 0
+                    var lastEmit = ulStart
+                    ulConn.outputStream.use { os ->
+                        while (sent < ulBytes) {
+                            val chunk = minOf(payload.size, ulBytes - sent)
+                            os.write(payload, 0, chunk)
+                            sent += chunk
+                            val now = System.nanoTime()
+                            if (now - lastEmit > 160_000_000L) {
+                                lastEmit = now
+                                val sec = ((now - ulStart) / 1_000_000_000.0).coerceAtLeast(0.05)
+                                ulMbps = (sent * 8.0) / (sec * 1_000_000.0)
+                                activity.dispatchNativeCallback(
+                                    "${callbackId}_progress",
+                                    JSONObject().apply {
+                                        put("phase", "upload")
+                                        put("pingMs", pingMs)
+                                        put("jitterMs", jitterMs)
+                                        put("downloadMbps", Math.round(dlMbps * 10.0) / 10.0)
+                                        put("mbps", Math.round(ulMbps * 10.0) / 10.0)
+                                    }.toString()
+                                )
+                            }
+                        }
+                        os.flush()
+                    }
+                    ulConn.responseCode
+                    val totalUlSec = ((System.nanoTime() - ulStart) / 1_000_000_000.0).coerceAtLeast(0.05)
+                    ulMbps = (ulBytes * 8.0) / (totalUlSec * 1_000_000.0)
+                } finally {
+                    ulConn.disconnect()
+                }
+
+                out.put("ok", true)
+                out.put("pingMs", pingMs)
+                out.put("jitterMs", jitterMs)
+                out.put("downloadMbps", Math.round(dlMbps * 10.0) / 10.0)
+                out.put("uploadMbps", Math.round(ulMbps * 10.0) / 10.0)
+            } catch (e: Exception) {
+                out.put("ok", false)
+                out.put("error", e.message ?: "Speed test failed")
             }
             activity.dispatchNativeCallback(callbackId, out.toString())
         }
@@ -283,12 +469,13 @@ class NetworkBridge(private val activity: MainActivity) {
     }
 
     @JavascriptInterface
-    fun toggleVpnGuard(enable: Boolean, dnsPrimary: String, dnsSecondary: String) {
+    fun toggleVpnGuard(enable: Boolean, presetId: String, dnsPrimary: String, dnsSecondary: String, useDoh: Boolean) {
         val d1 = AnmVpnService.sanitizeDns(dnsPrimary, "1.1.1.1")
-        val d2 = AnmVpnService.sanitizeDns(dnsSecondary, "9.9.9.9")
+        val d2 = AnmVpnService.sanitizeDns(dnsSecondary, "1.0.0.1")
+        val safePreset = presetId.trim().ifEmpty { "cloudflare" }
         activity.runOnUiThread {
             if (enable) {
-                activity.requestStartVpn(d1, d2)
+                activity.requestStartVpn(safePreset, d1, d2, useDoh)
             } else {
                 activity.stopVpnService()
             }
@@ -299,12 +486,235 @@ class NetworkBridge(private val activity: MainActivity) {
     fun getVpnStatus(): String {
         return JSONObject().apply {
             put("active", AnmVpnService.isRunning.get())
+            put("presetId", AnmVpnService.activePresetId)
             put("dnsPrimary", AnmVpnService.activeDnsPrimary)
             put("dnsSecondary", AnmVpnService.activeDnsSecondary)
+            put("useDoh", AnmVpnService.activeUseDoh)
             put("startedAt", AnmVpnService.startedAt.get())
             put("txPackets", AnmVpnService.txPackets.get())
             put("rxPackets", AnmVpnService.rxPackets.get())
+            put("dohQueries", AnmVpnService.dohQueries.get())
+            put("udpQueries", AnmVpnService.udpQueries.get())
+            put("lastLatencyMs", AnmVpnService.lastLatencyMs.get())
+            put("lastDomain", AnmVpnService.lastDomain)
+            put("lastError", AnmVpnService.lastError)
         }.toString()
+    }
+
+    @JavascriptInterface
+    fun verifyVpnAsync(callbackId: String) {
+        if (!SAFE_CALLBACK_REGEX.matches(callbackId)) return
+        bgExecutor.execute {
+            val out = JSONObject()
+            val running = AnmVpnService.isRunning.get()
+            val t0 = System.currentTimeMillis()
+            var resolvedIp = ""
+            var dohOk = false
+            try {
+                // Verify real upstream DNS resolution
+                val addr = InetAddress.getByName("cloudflare.com")
+                resolvedIp = addr.hostAddress ?: ""
+                val dohUrl = AnmVpnService.resolveDohEndpoint(AnmVpnService.activePresetId, AnmVpnService.activeDnsPrimary)
+                if (dohUrl != null) {
+                    val conn = (URL(dohUrl).openConnection() as HttpURLConnection).apply {
+                        requestMethod = "HEAD"
+                        connectTimeout = 2500
+                        readTimeout = 2500
+                    }
+                    try {
+                        dohOk = conn.responseCode in 200..499
+                    } finally {
+                        conn.disconnect()
+                    }
+                }
+            } catch (e: Exception) {
+                out.put("dnsError", e.message ?: "DNS check failed")
+            }
+            val elapsed = (System.currentTimeMillis() - t0).coerceAtLeast(1L)
+            out.put("ok", running && resolvedIp.isNotEmpty())
+            out.put("tunnelActive", running)
+            out.put("resolvedIp", resolvedIp)
+            out.put("dohReachable", dohOk)
+            out.put("latencyMs", elapsed)
+            out.put("txPackets", AnmVpnService.txPackets.get())
+            out.put("rxPackets", AnmVpnService.rxPackets.get())
+            out.put("lastError", AnmVpnService.lastError)
+            activity.dispatchNativeCallback(callbackId, out.toString())
+        }
+    }
+
+    @JavascriptInterface
+    fun fetchVpnGateServersAsync(callbackId: String) {
+        if (!SAFE_CALLBACK_REGEX.matches(callbackId)) return
+        bgExecutor.execute {
+            val out = JSONObject()
+            try {
+                val csv = httpGetString("https://www.vpngate.net/api/iphone/", 12000)
+                    ?: throw IllegalStateException("VPNGate feed unreachable")
+                val lines = csv.lines()
+                val candidates = mutableListOf<JSONObject>()
+                val seenIp = mutableSetOf<String>()
+
+                for (line in lines) {
+                    if (line.isBlank() || line.startsWith("*") || line.startsWith("#")) continue
+                    val p = line.split(",")
+                    if (p.size < 15) continue
+                    val ip = p[1].trim()
+                    if (!SAFE_IPV4_REGEX.matches(ip) || !seenIp.add(ip)) continue
+                    val cc = p[6].trim().uppercase().take(2)
+                    val ovpnB64 = p[14].trim()
+                    if (cc.isEmpty() || ovpnB64.isEmpty()) continue
+                    val score = p[2].toLongOrNull() ?: 0L
+                    val ping = p[3].toIntOrNull() ?: 999
+                    val speedMbps = ((p[4].toDoubleOrNull() ?: 0.0) / 1_000_000.0)
+
+                    val decoded = try {
+                        String(Base64.decode(ovpnB64, Base64.DEFAULT), Charsets.UTF_8)
+                    } catch (_: Exception) {
+                        continue
+                    }
+                    val sanitized = decoded.lines().filterNot { DANGEROUS_OVPN_LINE.containsMatchIn(it) }.joinToString("\n")
+                    ovpnCache[ip] = cc to sanitized
+
+                    candidates.add(JSONObject().apply {
+                        put("host", p[0].trim().take(48))
+                        put("ip", ip)
+                        put("country", p[5].trim().take(40))
+                        put("countryCode", cc)
+                        put("pingMs", ping)
+                        put("speedMbps", Math.round(speedMbps * 10.0) / 10.0)
+                        put("sessions", p[7].toIntOrNull() ?: 0)
+                        put("score", score)
+                    })
+                    if (candidates.size >= 24) break
+                }
+
+                candidates.sortByDescending { it.optLong("score", 0L) }
+                val arr = JSONArray()
+                candidates.take(18).forEach { arr.put(it) }
+                out.put("ok", true)
+                out.put("servers", arr)
+            } catch (e: Exception) {
+                out.put("ok", false)
+                out.put("error", e.message ?: "Unable to fetch VPNGate servers")
+                out.put("servers", JSONArray())
+            }
+            activity.dispatchNativeCallback(callbackId, out.toString())
+        }
+    }
+
+    @JavascriptInterface
+    fun openOvpnProfileAsync(ip: String, callbackId: String) {
+        if (!SAFE_CALLBACK_REGEX.matches(callbackId)) return
+        bgExecutor.execute {
+            val out = JSONObject()
+            val entry = ovpnCache[ip.trim()]
+            if (entry == null) {
+                out.put("ok", false)
+                out.put("error", "OpenVPN profile not cached; refresh server list first.")
+                activity.dispatchNativeCallback(callbackId, out.toString())
+                return@execute
+            }
+            try {
+                val (cc, ovpnContent) = entry
+                val fileName = "vpngate_${cc}_${ip.replace('.', '_')}.ovpn"
+                val ovpnDir = File(activity.cacheDir, "ovpn").apply { mkdirs() }
+                val cacheFile = File(ovpnDir, fileName)
+                cacheFile.writeText(ovpnContent, Charsets.UTF_8)
+
+                // Also save a copy into Downloads so the user can import manually if needed
+                saveFileToDownloads(
+                    fileName,
+                    Base64.encodeToString(ovpnContent.toByteArray(Charsets.UTF_8), Base64.NO_WRAP),
+                    "application/x-openvpn-profile"
+                )
+
+                val contentUri = FileProvider.getUriForFile(
+                    activity,
+                    "${activity.packageName}.fileprovider",
+                    cacheFile
+                )
+
+                var opened = false
+                activity.runOnUiThread {
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(contentUri, "application/x-openvpn-profile")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        activity.startActivity(Intent.createChooser(intent, "Open OpenVPN Profile"))
+                        opened = true
+                    } catch (_: Exception) {
+                        Toast.makeText(
+                            activity,
+                            "Saved $fileName to Downloads. Install OpenVPN Connect to import.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+                out.put("ok", true)
+                out.put("filename", fileName)
+                out.put("openedChooser", opened)
+            } catch (e: Exception) {
+                out.put("ok", false)
+                out.put("error", e.message ?: "Failed to export .ovpn")
+            }
+            activity.dispatchNativeCallback(callbackId, out.toString())
+        }
+    }
+
+    @JavascriptInterface
+    fun checkAndroidUpdateAsync(callbackId: String) {
+        if (!SAFE_CALLBACK_REGEX.matches(callbackId)) return
+        bgExecutor.execute {
+            val out = JSONObject()
+            try {
+                val raw = httpGetString(
+                    "https://api.github.com/repos/ArtemLeonidovich/Network-Master/releases/latest",
+                    8000
+                ) ?: throw IllegalStateException("GitHub API unreachable")
+                val rel = JSONObject(raw)
+                val tag = rel.optString("tag_name", "").trim().removePrefix("v")
+                val assets = rel.optJSONArray("assets") ?: JSONArray()
+                var apkUrl = ""
+                var apkName = ""
+                var apkSize = 0L
+                for (i in 0 until assets.length()) {
+                    val a = assets.getJSONObject(i)
+                    val name = a.optString("name", "")
+                    if (name.lowercase().endsWith(".apk")) {
+                        apkName = name
+                        apkUrl = a.optString("browser_download_url", "")
+                        apkSize = a.optLong("size", 0L)
+                        break
+                    }
+                }
+                out.put("ok", true)
+                out.put("latestVersion", tag)
+                out.put("currentVersion", BuildConfig.VERSION_NAME)
+                out.put("apkName", apkName)
+                out.put("apkUrl", apkUrl)
+                out.put("apkSize", apkSize)
+            } catch (e: Exception) {
+                out.put("ok", false)
+                out.put("error", e.message ?: "Update check failed")
+            }
+            activity.dispatchNativeCallback(callbackId, out.toString())
+        }
+    }
+
+    @JavascriptInterface
+    fun openExternalUrl(url: String): Boolean {
+        val trimmed = url.trim()
+        if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) return false
+        return try {
+            activity.runOnUiThread {
+                activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(trimmed)))
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     @JavascriptInterface
@@ -330,6 +740,13 @@ class NetworkBridge(private val activity: MainActivity) {
             true
         } catch (_: Exception) {
             false
+        }
+    }
+
+    @JavascriptInterface
+    fun setSystemBarTheme(isDark: Boolean) {
+        activity.runOnUiThread {
+            activity.applySystemBarTheme(isDark)
         }
     }
 
@@ -384,6 +801,28 @@ class NetworkBridge(private val activity: MainActivity) {
                 activity.stopVpnService()
             }
             activity.finishAffinity()
+        }
+    }
+
+    private fun httpGetString(urlStr: String, timeoutMs: Int): String? {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
+                setRequestProperty("User-Agent", "AdvancedNetworkMasterAndroid/${BuildConfig.VERSION_NAME}")
+                setRequestProperty("Accept", "application/json, text/plain, */*")
+            }
+            if (conn.responseCode in 200..299) {
+                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
         }
     }
 

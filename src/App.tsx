@@ -11,6 +11,7 @@ import {
   Menu,
   Moon,
   Power,
+  Smartphone,
   Sun,
 } from 'lucide-react';
 import { APP_AUTHOR, APP_NAME, APP_VERSION } from './constants';
@@ -46,13 +47,13 @@ import { SettingsView, buildWindowsFullNetworkResetPs1 } from './components/Sett
 import { ExitCountdownModal } from './components/ExitCountdownModal';
 import { FlagGB, FlagUA } from './components/LanguageFlags';
 import { MobileBottomNav } from './components/MobileBottomNav';
-import { AndroidLivePanel } from './components/AndroidLivePanel';
+import { AndroidAppShell } from './components/android/AndroidAppShell';
 import { LanDevice, NetworkShare, ShareFileEntry } from './utils/networkTools';
 import { DEFAULT_HOTSPOT_CONFIG, HotspotConfig } from './utils/hotspotScriptBuilder';
 import {
-  AndroidWifiInfo,
   closeAndroidApp,
   isAndroidApp,
+  isAndroidBuildMode,
   saveAndroidFile,
 } from './utils/androidBridge';
 
@@ -128,6 +129,7 @@ export default function App() {
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const [androidMode, setAndroidMode] = useState<boolean>(() => isAndroidBuildMode());
 
   const [lang, setLang] = useState<Lang>(() => {
     try {
@@ -237,8 +239,9 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  // Register Android hardware Back button handler when running inside the compiled APK
+  // Register Android hardware Back button handler when running in desktop layout
   useEffect(() => {
+    if (androidMode) return;
     window.__anmHandleAndroidBack = () => {
       if (exitModalOpen) {
         setExitModalOpen(false);
@@ -262,7 +265,7 @@ export default function App() {
     return () => {
       delete window.__anmHandleAndroidBack;
     };
-  }, [exitModalOpen, mobileMoreOpen, mobileMenuOpen, section]);
+  }, [androidMode, exitModalOpen, mobileMoreOpen, mobileMenuOpen, section]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
@@ -486,18 +489,7 @@ export default function App() {
     showToast(t.downloadedToast(filename));
   };
 
-  const handleSyncAndroidWifi = (wifi: AndroidWifiInfo) => {
-    if (!wifi.ok || !wifi.ipAddress) return;
-    setNetwork((prev) => ({
-      ...prev,
-      adapterName: wifi.ssid ? `Wi-Fi (${wifi.ssid})` : 'wlan0',
-      ipAddress: wifi.ipAddress || prev.ipAddress,
-      subnetMask: wifi.subnetMask || prev.subnetMask,
-      gateway: wifi.gateway || prev.gateway,
-      dnsPrimary: wifi.dnsServers?.[0] || prev.dnsPrimary,
-      dnsSecondary: wifi.dnsServers?.[1] || prev.dnsSecondary,
-    }));
-  };
+
 
   const handleQuickDownload = () => {
     const generated = generateScript(targetOS, scriptFormat, network, printers, 'apply');
@@ -580,6 +572,22 @@ export default function App() {
   };
 
   const currentMeta = t.sections[section];
+
+  if (androidMode) {
+    return (
+      <AndroidAppShell
+        lang={lang}
+        darkMode={darkMode}
+        printers={printers}
+        lanDevices={lanDevices}
+        onChangeLang={setLang}
+        onToggleDarkMode={() => setDarkMode((v) => !v)}
+        onPrintersChange={setPrinters}
+        onDevicesChange={setLanDevices}
+        onExitPreview={() => setAndroidMode(false)}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen flex steam-canvas text-[#171A21] dark:text-[#C7D5E0]">
@@ -690,6 +698,20 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() => setAndroidMode(true)}
+              title={
+                lang === 'uk'
+                  ? 'Відкрити інтерфейс Android-додатку'
+                  : 'Preview Android Mobile App UI'
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[#C5D2DF] dark:border-[#3A5A75] text-[#1A75B8] dark:text-[#66C0F4] hover:bg-white dark:hover:bg-[#2A475E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Android</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleQuickDownload}
               title={
                 lang === 'uk'
@@ -721,20 +743,6 @@ export default function App() {
 
         {/* Main workspace viewport */}
         <main className="flex-1 w-full max-w-[1200px] mx-auto px-3 sm:px-8 py-5 sm:py-8 space-y-5 sm:space-y-6">
-          <AndroidLivePanel
-            lang={lang}
-            section={section}
-            network={network}
-            onSyncNetwork={handleSyncAndroidWifi}
-            onDevicesScanned={(found) => {
-              setLanDevices(found);
-              if (section !== 'devices') {
-                setDevicesSubTab('devices');
-                setSection('devices');
-              }
-            }}
-            onNotify={showToast}
-          />
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-[#C5D2DF] dark:border-[#2A3F54]">
             <div className="min-w-0">
               <h1 className="text-2xl font-bold tracking-tight text-[#171A21] dark:text-white">

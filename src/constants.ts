@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.24';
+export const APP_VERSION = '1.1.25';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.25',
+    date: '2026-12-31',
+    changes: {
+      uk: [
+        'Повністю перероблено Android-додаток під сучасні смартфони: створено окремий Android-інтерфейс (AndroidAppShell + 5-вкладочна нижня навігація, компактна 52px шапка, Bottom Sheets, синхронізація системних панелей Android) та прибрано з APK увесь не-Android функціонал (скрипти Windows/Linux/macOS, перемикачі ПК-ОС, Windows SoftAP/Driver Manager, завантаження .exe, десктопний сайдбар).',
+        'Виправлено й перевірено роботу VPN для Android: переписано нативний AnmVpnService.kt — віртуальний TUN DNS 10.214.0.1 без конфліктів маршрутизації, реальний RFC 768 UDP pseudo-header checksum (виправляє блокування пакетів ядром Android 12–15 на Samsung/Xiaomi), блокуючий режим setBlocking(true), шифрований DNS-over-HTTPS (DoH TLS 1.3 для Cloudflare, AdGuard Ad-Block, Quad9, Google) із резервним protect()-ed UDP/53, live-телеметрія пакетів/затримки/домену, кнопка живої перевірки тунелю «Перевірити роботу VPN» та пряме відкриття профілів VPNGate (.ovpn) у OpenVPN Connect через FileProvider.',
+        'Додано автономні нативні Kotlin-модулі (NetworkBridge.kt) для тесту швидкості (Cloudflare Ping/Download/Upload), визначення публічного IP/ISP, списку серверів VPNGate та перевірки оновлень Android APK — додаток тепер працює повністю незалежно без зовнішнього сервера.',
+      ],
+      en: [
+        'Redesigned the Android app specifically for modern smartphones: added a dedicated Android-only mobile shell (5-tab thumb-zone navigation, compact 52px top bar, Bottom Sheets, system bar theme sync) and removed all non-Android functionality from the APK (Windows/Linux/macOS switchers, PowerShell/BAT/SH scripts, Windows SoftAP/Driver Manager, .exe downloads, desktop sidebar).',
+        'Fixed and verified Android VPN functionality: rebuilt native AnmVpnService.kt with virtual TUN DNS 10.214.0.1 (no route conflicts), real RFC 768 UDP pseudo-header checksums (fixing packet drops on Android 12–15 Samsung/Xiaomi kernels), setBlocking(true), encrypted DNS-over-HTTPS (DoH TLS 1.3 for Cloudflare, AdGuard Ad-Block, Quad9, Google) with protect()-ed UDP/53 fallback, live packet/latency/domain telemetry, a live "Verify VPN Tunnel" diagnostic, and direct VPNGate .ovpn launch into OpenVPN Connect via FileProvider.',
+        'Added standalone native Kotlin engines in NetworkBridge.kt for Cloudflare speed tests, public IP/ISP lookup, VPNGate server browsing, and Android APK update checks so the APK runs 100% independently without a backend server.',
+      ],
+    },
+  },
   {
     version: '1.1.24',
     date: '2026-12-31',

@@ -29,15 +29,18 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private lateinit var bridge: NetworkBridge
+    private var pendingPresetId: String = "cloudflare"
     private var pendingDnsPrimary: String = "1.1.1.1"
-    private var pendingDnsSecondary: String = "9.9.9.9"
+    private var pendingDnsSecondary: String = "1.0.0.1"
+    private var pendingUseDoh: Boolean = true
 
     private val vpnPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == RESULT_OK) {
-            launchVpnService(pendingDnsPrimary, pendingDnsSecondary)
+            launchVpnService(pendingPresetId, pendingDnsPrimary, pendingDnsSecondary, pendingUseDoh)
         } else {
+            AnmVpnService.lastError = "VPN permission was declined by user."
             notifyVpnStateChanged()
         }
     }
@@ -45,7 +48,6 @@ class MainActivity : AppCompatActivity() {
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
-        // Refresh Wi-Fi info in WebView after permission prompt resolves
         webView.post {
             webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('anm-android-permissions-updated'));", null)
         }
@@ -56,10 +58,10 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         WindowCompat.setDecorFitsSystemWindows(window, true)
-        window.statusBarColor = Color.parseColor("#171A21")
-        window.navigationBarColor = Color.parseColor("#171A21")
+        applySystemBarTheme(true)
 
         bridge = NetworkBridge(this)
+        AnmVpnService.stateListener = { notifyVpnStateChanged() }
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/", object : WebViewAssetLoader.PathHandler {
@@ -72,7 +74,7 @@ class MainActivity : AppCompatActivity() {
             .build()
 
         webView = WebView(this).apply {
-            setBackgroundColor(Color.parseColor("#1B2838"))
+            setBackgroundColor(Color.parseColor("#0F1722"))
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
@@ -140,8 +142,18 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        requestRuntimePermissionsIfNeeded()
+        requestRuntimePermissions()
         webView.loadUrl("https://appassets.androidplatform.net/index.html")
+    }
+
+    @Suppress("DEPRECATION")
+    fun applySystemBarTheme(isDark: Boolean) {
+        val barColor = if (isDark) Color.parseColor("#0F1722") else Color.parseColor("#F1F5F9")
+        window.statusBarColor = barColor
+        window.navigationBarColor = barColor
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = !isDark
+        controller.isAppearanceLightNavigationBars = !isDark
     }
 
     fun requestRuntimePermissions() {
@@ -169,66 +181,88 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun requestRuntimePermissionsIfNeeded() {
-        requestRuntimePermissions()
-    }
-
-    fun requestStartVpn(dnsPrimary: String, dnsSecondary: String) {
+    fun requestStartVpn(presetId: String, dnsPrimary: String, dnsSecondary: String, useDoh: Boolean) {
+        pendingPresetId = presetId
         pendingDnsPrimary = dnsPrimary
         pendingDnsSecondary = dnsSecondary
+        pendingUseDoh = useDoh
+        AnmVpnService.lastError = ""
         val prepareIntent = VpnService.prepare(this)
         if (prepareIntent != null) {
             vpnPermissionLauncher.launch(prepareIntent)
         } else {
-            launchVpnService(dnsPrimary, dnsSecondary)
+            launchVpnService(presetId, dnsPrimary, dnsSecondary, useDoh)
         }
     }
 
-    private fun launchVpnService(dnsPrimary: String, dnsSecondary: String) {
+    private fun launchVpnService(presetId: String, dnsPrimary: String, dnsSecondary: String, useDoh: Boolean) {
         val intent = Intent(this, AnmVpnService::class.java).apply {
             action = AnmVpnService.ACTION_START
+            putExtra(AnmVpnService.EXTRA_PRESET_ID, presetId)
             putExtra(AnmVpnService.EXTRA_DNS_PRIMARY, dnsPrimary)
             putExtra(AnmVpnService.EXTRA_DNS_SECONDARY, dnsSecondary)
+            putExtra(AnmVpnService.EXTRA_USE_DOH, useDoh)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(intent)
-        } else {
-            startService(intent)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+        } catch (e: Exception) {
+            AnmVpnService.lastError = "Unable to start VPN service: ${e.message ?: "restricted"}"
         }
-        webView.postDelayed({ notifyVpnStateChanged() }, 450)
+        webView.postDelayed({ notifyVpnStateChanged() }, 400)
     }
 
     fun stopVpnService() {
+        if (!AnmVpnService.isRunning.get()) {
+            notifyVpnStateChanged()
+            return
+        }
         val intent = Intent(this, AnmVpnService::class.java).apply {
             action = AnmVpnService.ACTION_STOP
         }
-        startService(intent)
+        try {
+            startService(intent)
+        } catch (_: Exception) {
+            stopService(Intent(this, AnmVpnService::class.java))
+        }
         webView.postDelayed({ notifyVpnStateChanged() }, 250)
     }
 
     private fun notifyVpnStateChanged() {
+        if (!::webView.isInitialized) return
         val statusJson = bridge.getVpnStatus()
         val quoted = JSONObject.quote(statusJson)
-        webView.post {
-            webView.evaluateJavascript(
-                "window.dispatchEvent(new CustomEvent('anm-android-vpn-state', { detail: JSON.parse($quoted) }));",
-                null
-            )
+        runOnUiThread {
+            try {
+                webView.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent('anm-android-vpn-state', { detail: JSON.parse($quoted) }));",
+                    null
+                )
+            } catch (_: Exception) {
+            }
         }
     }
 
     fun dispatchNativeCallback(callbackId: String, jsonPayload: String) {
+        if (!::webView.isInitialized) return
         val safeId = JSONObject.quote(callbackId)
         val safePayload = JSONObject.quote(jsonPayload)
         runOnUiThread {
-            webView.evaluateJavascript(
-                "if (typeof window.__anmNativeCallback === 'function') { window.__anmNativeCallback($safeId, $safePayload); }",
-                null
-            )
+            try {
+                webView.evaluateJavascript(
+                    "if (typeof window.__anmNativeCallback === 'function') { window.__anmNativeCallback($safeId, $safePayload); }",
+                    null
+                )
+            } catch (_: Exception) {
+            }
         }
     }
 
     override fun onDestroy() {
+        AnmVpnService.stateListener = null
         webView.removeJavascriptInterface("AndroidNetworkBridge")
         webView.destroy()
         super.onDestroy()
