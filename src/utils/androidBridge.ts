@@ -39,6 +39,17 @@ export interface AndroidPublicIpInfo {
 }
 
 export type AndroidVpnMode = 'auto' | 'tor' | 'proxy' | 'dns';
+export type AndroidEncryptionProfile = 'maximum' | 'turbo_dpi' | 'standard';
+
+export interface AndroidVpnEncryptionConfig {
+  profile: AndroidEncryptionProfile;
+  strictTls13: boolean;
+  antiDpi: boolean;
+  torPadding: boolean;
+  killSwitch: boolean;
+  blockIpv6Leaks: boolean;
+  isolateLan: boolean;
+}
 
 export interface AndroidVpnStatus {
   active: boolean;
@@ -56,6 +67,15 @@ export interface AndroidVpnStatus {
   dnsPrimary: string;
   dnsSecondary: string;
   useDoh: boolean;
+  encProfile?: AndroidEncryptionProfile;
+  strictTls13?: boolean;
+  antiDpi?: boolean;
+  torPadding?: boolean;
+  killSwitch?: boolean;
+  blockIpv6Leaks?: boolean;
+  isolateLan?: boolean;
+  cipherSuite?: string;
+  dpiFragments?: number;
   startedAt: number;
   txPackets: number;
   rxPackets: number;
@@ -191,6 +211,16 @@ export interface AndroidUpdateCheckResult {
   error?: string;
 }
 
+export interface AndroidSelfUpdateState {
+  stage: 'idle' | 'permission' | 'downloading' | 'verifying' | 'installing' | 'installed' | 'error';
+  percent: number;
+  message: string;
+  downloadedBytes?: number;
+  totalBytes?: number;
+  targetVersion?: string;
+  signatureMismatch?: boolean;
+}
+
 export type AndroidSettingsTarget = 'wifi' | 'hotspot' | 'vpn' | 'private_dns' | 'print' | 'network';
 
 interface NativeAndroidBridge {
@@ -213,6 +243,18 @@ interface NativeAndroidBridge {
     serverPort: number,
     serverCountry: string
   ): void;
+  startVpnTunnelEncrypted(
+    vpnMode: string,
+    presetId: string,
+    dnsPrimary: string,
+    dnsSecondary: string,
+    useDoh: boolean,
+    serverProtocol: string,
+    serverHost: string,
+    serverPort: number,
+    serverCountry: string,
+    encryptionJson: string
+  ): void;
   stopVpnTunnel(): void;
   getVpnStatus(): string;
   benchmarkServersAsync(callbackId: string): void;
@@ -221,6 +263,9 @@ interface NativeAndroidBridge {
   fetchVpnGateServersAsync(callbackId: string): void;
   openOvpnProfileAsync(ip: string, callbackId: string): void;
   checkAndroidUpdateAsync(callbackId: string): void;
+  startSelfUpdate(apkUrl: string, targetVersion: string): string;
+  getSelfUpdateStatus(): string;
+  openCachedUpdateApk(): boolean;
   openExternalUrl(url: string): boolean;
   openSystemSettings(target: string): boolean;
   setSystemBarTheme(isDark: boolean): void;
@@ -328,21 +373,71 @@ export function startAndroidVpnTunnel(opts: {
   serverHost?: string;
   serverPort?: number;
   serverCountry?: string;
+  encryption?: AndroidVpnEncryptionConfig;
 }): boolean {
   if (!isAndroidApp()) return false;
   try {
-    window.AndroidNetworkBridge!.startVpnTunnel(
-      opts.vpnMode,
-      opts.presetId || 'cloudflare',
-      opts.dnsPrimary || '1.1.1.1',
-      opts.dnsSecondary || '1.0.0.1',
-      opts.useDoh ?? true,
-      opts.serverProtocol || '',
-      opts.serverHost || '',
-      opts.serverPort || 0,
-      opts.serverCountry || ''
-    );
+    const bridge = window.AndroidNetworkBridge!;
+    if (opts.encryption && typeof bridge.startVpnTunnelEncrypted === 'function') {
+      bridge.startVpnTunnelEncrypted(
+        opts.vpnMode,
+        opts.presetId || 'cloudflare',
+        opts.dnsPrimary || '1.1.1.1',
+        opts.dnsSecondary || '1.0.0.1',
+        opts.useDoh ?? true,
+        opts.serverProtocol || '',
+        opts.serverHost || '',
+        opts.serverPort || 0,
+        opts.serverCountry || '',
+        JSON.stringify(opts.encryption)
+      );
+    } else {
+      bridge.startVpnTunnel(
+        opts.vpnMode,
+        opts.presetId || 'cloudflare',
+        opts.dnsPrimary || '1.1.1.1',
+        opts.dnsSecondary || '1.0.0.1',
+        opts.useDoh ?? true,
+        opts.serverProtocol || '',
+        opts.serverHost || '',
+        opts.serverPort || 0,
+        opts.serverCountry || ''
+      );
+    }
     return true;
+  } catch {
+    return false;
+  }
+}
+
+export function startAndroidSelfUpdate(
+  apkUrl: string,
+  targetVersion: string
+): { ok: boolean; needsPermission?: boolean; error?: string } {
+  if (!isAndroidApp()) {
+    return { ok: false, error: 'In-app self-update runs inside the installed Android APK' };
+  }
+  try {
+    const raw = window.AndroidNetworkBridge!.startSelfUpdate(apkUrl, targetVersion);
+    return JSON.parse(raw) as { ok: boolean; needsPermission?: boolean; error?: string };
+  } catch {
+    return { ok: false, error: 'Self-update bridge unavailable' };
+  }
+}
+
+export function getAndroidSelfUpdateStatus(): AndroidSelfUpdateState | null {
+  if (!isAndroidApp()) return null;
+  try {
+    return JSON.parse(window.AndroidNetworkBridge!.getSelfUpdateStatus()) as AndroidSelfUpdateState;
+  } catch {
+    return null;
+  }
+}
+
+export function openAndroidCachedUpdateApk(): boolean {
+  if (!isAndroidApp()) return false;
+  try {
+    return Boolean(window.AndroidNetworkBridge!.openCachedUpdateApk());
   } catch {
     return false;
   }

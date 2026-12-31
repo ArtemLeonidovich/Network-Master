@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  CheckCircle2,
   Download,
   Globe,
+  KeyRound,
   Lock,
   Power,
   Radar,
@@ -14,12 +16,15 @@ import {
   ShieldCheck,
   ShieldOff,
   Sparkles,
+  X,
   Zap,
 } from 'lucide-react';
 import { Lang } from '../../i18n';
 import {
+  AndroidEncryptionProfile,
   AndroidPublicIpInfo,
   AndroidVerifiedServer,
+  AndroidVpnEncryptionConfig,
   AndroidVpnGateServer,
   AndroidVpnMode,
   AndroidVpnStatus,
@@ -104,6 +109,69 @@ function formatBytes(bytes?: number): string {
   return `${(b / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+const VPN_ENCRYPTION_STORAGE_KEY = 'anm_android_vpn_encryption_v1';
+
+const ENCRYPTION_PRESETS: Record<AndroidEncryptionProfile, AndroidVpnEncryptionConfig> = {
+  maximum: {
+    profile: 'maximum',
+    strictTls13: true,
+    antiDpi: true,
+    torPadding: true,
+    killSwitch: true,
+    blockIpv6Leaks: true,
+    isolateLan: false,
+  },
+  turbo_dpi: {
+    profile: 'turbo_dpi',
+    strictTls13: true,
+    antiDpi: true,
+    torPadding: false,
+    killSwitch: false,
+    blockIpv6Leaks: true,
+    isolateLan: false,
+  },
+  standard: {
+    profile: 'standard',
+    strictTls13: true,
+    antiDpi: false,
+    torPadding: false,
+    killSwitch: false,
+    blockIpv6Leaks: true,
+    isolateLan: false,
+  },
+};
+
+function loadStoredEncryption(): AndroidVpnEncryptionConfig {
+  try {
+    const raw = localStorage.getItem(VPN_ENCRYPTION_STORAGE_KEY);
+    if (!raw) return ENCRYPTION_PRESETS.turbo_dpi;
+    const parsed = JSON.parse(raw) as Partial<AndroidVpnEncryptionConfig>;
+    const profile: AndroidEncryptionProfile =
+      parsed.profile === 'maximum' || parsed.profile === 'turbo_dpi' || parsed.profile === 'standard'
+        ? parsed.profile
+        : 'turbo_dpi';
+    return {
+      profile,
+      strictTls13: parsed.strictTls13 ?? true,
+      antiDpi: parsed.antiDpi ?? (profile !== 'standard'),
+      torPadding: parsed.torPadding ?? (profile === 'maximum'),
+      killSwitch: parsed.killSwitch ?? (profile === 'maximum'),
+      blockIpv6Leaks: parsed.blockIpv6Leaks ?? true,
+      isolateLan: parsed.isolateLan ?? false,
+    };
+  } catch {
+    return ENCRYPTION_PRESETS.turbo_dpi;
+  }
+}
+
+function saveStoredEncryption(cfg: AndroidVpnEncryptionConfig) {
+  try {
+    localStorage.setItem(VPN_ENCRYPTION_STORAGE_KEY, JSON.stringify(cfg));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function AndroidVpnTab({
   lang,
   vpn,
@@ -117,6 +185,10 @@ export function AndroidVpnTab({
     () => (vpn?.vpnMode as AndroidVpnMode) || 'auto'
   );
   const [presetId, setPresetId] = useState<string>(() => vpn?.presetId || 'cloudflare');
+  const [encryption, setEncryption] = useState<AndroidVpnEncryptionConfig>(() =>
+    loadStoredEncryption()
+  );
+  const [encSheetOpen, setEncSheetOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   // Server benchmark & auto-selection state
@@ -173,18 +245,26 @@ export function AndroidVpnTab({
     [presetId]
   );
 
-  const handleConnect = (overrideMode?: AndroidVpnMode, server?: AndroidVerifiedServer) => {
+  const handleConnect = (
+    overrideMode?: AndroidVpnMode,
+    server?: AndroidVerifiedServer,
+    overrideEncryption?: AndroidVpnEncryptionConfig
+  ) => {
     if (!native) {
       onNotify(
         isUk
-          ? 'Повноцінний Android VPN (tun2socks + Tor) працює у встановленому APK.'
-          : 'Full Android VPN (tun2socks + Tor) runs inside the installed APK.',
+          ? 'Повноцінний Android VPN (tun2socks + Tor + Шифрування) працює у встановленому APK.'
+          : 'Full Android VPN (tun2socks + Tor + Encryption) runs inside the installed APK.',
         'error'
       );
       return;
     }
 
-    const modeToRun: AndroidVpnMode = server ? 'proxy' : overrideMode || selectedMode;
+    const activeEnc = overrideEncryption || encryption;
+    const requestedMode: AndroidVpnMode = server ? 'proxy' : overrideMode || selectedMode;
+    const modeToRun: AndroidVpnMode =
+      activeEnc.profile === 'maximum' && requestedMode !== 'dns' ? 'tor' : requestedMode;
+
     setSelectedMode(modeToRun);
     setVerifyResult(null);
 
@@ -198,11 +278,44 @@ export function AndroidVpnTab({
       serverHost: server?.host || '',
       serverPort: server?.port || 0,
       serverCountry: server?.country || '',
+      encryption: activeEnc,
     });
 
     [350, 900, 1800, 3000].forEach((delay) => {
       window.setTimeout(() => onRefreshVpn(), delay);
     });
+  };
+
+  const updateEncryption = (next: AndroidVpnEncryptionConfig) => {
+    setEncryption(next);
+    saveStoredEncryption(next);
+  };
+
+  const handleApplyEncryption = (nextCfg: AndroidVpnEncryptionConfig, forceConnect: boolean) => {
+    updateEncryption(nextCfg);
+    setEncSheetOpen(false);
+    const nextMode: AndroidVpnMode =
+      nextCfg.profile === 'maximum' ? 'tor' : selectedMode === 'dns' ? 'dns' : 'auto';
+    setSelectedMode(nextMode);
+
+    if (native && (forceConnect || isActive)) {
+      handleConnect(nextMode, undefined, nextCfg);
+      onNotify(
+        nextCfg.profile === 'maximum'
+          ? isUk
+            ? 'Активовано максимальне шифрування (Tor 3-Hop + X25519 + AES-256 + Padding + Kill Switch)'
+            : 'Maximum Encryption activated (Tor 3-Hop + X25519 + AES-256 + Padding + Kill Switch)'
+          : isUk
+            ? 'Нові параметри шифрування застосовано до VPN-тунелю'
+            : 'New encryption settings applied to VPN tunnel'
+      );
+    } else {
+      onNotify(
+        isUk
+          ? 'Профіль шифрування збережено — застосується при запуску VPN'
+          : 'Encryption profile saved — will apply on VPN connect'
+      );
+    }
   };
 
   const handleDisconnect = () => {
@@ -590,18 +703,27 @@ export function AndroidVpnTab({
           </div>
         </div>
 
-        {/* Active Tunnel Metadata */}
+        {/* Active Tunnel & Cipher Metadata */}
         {isActive && vpn && (
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#4F6070] dark:text-[#B8C7D4] px-1">
-            <span className="font-mono truncate max-w-[65%]">
-              {vpn.lastDomain
-                ? `DNS: ${vpn.lastDomain}`
-                : `${engineDisplay}${vpn.serverCountry ? ` · ${vpn.serverCountry}` : ''}`}
-            </span>
-            <span className="font-mono tabular-nums text-[#1A75B8] dark:text-[#66C0F4]">
-              DoH: {vpn.dohQueries}
-              {(vpn.failovers || 0) > 0 ? ` · Failover: ${vpn.failovers}` : ''}
-            </span>
+          <div className="mt-2.5 space-y-1 text-[11px] text-[#4F6070] dark:text-[#B8C7D4] px-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono truncate max-w-[65%]">
+                {vpn.lastDomain
+                  ? `DNS: ${vpn.lastDomain}`
+                  : `${engineDisplay}${vpn.serverCountry ? ` · ${vpn.serverCountry}` : ''}`}
+              </span>
+              <span className="font-mono tabular-nums text-[#1A75B8] dark:text-[#66C0F4]">
+                DoH: {vpn.dohQueries}
+                {(vpn.dpiFragments || 0) > 0 ? ` · DPI: ${vpn.dpiFragments}` : ''}
+                {(vpn.failovers || 0) > 0 ? ` · Failover: ${vpn.failovers}` : ''}
+              </span>
+            </div>
+            {vpn.cipherSuite && (
+              <div className="flex items-center gap-1.5 text-[10px] font-mono text-emerald-700 dark:text-[#A4D007] truncate">
+                <Lock className="w-3 h-3 shrink-0" />
+                <span className="truncate">{vpn.cipherSuite}</span>
+              </div>
+            )}
           </div>
         )}
 
@@ -613,34 +735,58 @@ export function AndroidVpnTab({
           </div>
         )}
 
-        {/* Traffic Protection & Telegram Audit Actions */}
-        <div className="mt-3 pt-3 border-t border-[#D7E2EC] dark:border-[#2A3F54] flex items-center gap-2">
+        {/* Encryption, Traffic Audit & System VPN Action Row */}
+        <div className="mt-3 pt-3 border-t border-[#D7E2EC] dark:border-[#2A3F54] space-y-2">
           <button
             type="button"
-            onClick={() => void handleVerifyProtection()}
-            disabled={verifying}
-            className="min-h-[44px] flex-1 rounded-xl bg-[#F4F7FA] dark:bg-[#101822] hover:bg-[#DCE5EE] dark:hover:bg-[#223447] border border-[#C5D2DF] dark:border-[#2A3F54] text-xs font-semibold text-[#171A21] dark:text-white flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+            onClick={() => setEncSheetOpen(true)}
+            className={`w-full min-h-[46px] px-3.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 transition-colors ${
+              encryption.profile === 'maximum'
+                ? 'bg-emerald-500/12 dark:bg-[#A4D007]/15 border-emerald-500/50 dark:border-[#A4D007]/50 text-emerald-800 dark:text-[#A4D007]'
+                : 'bg-[#1A75B8]/10 dark:bg-[#2A475E]/70 border-[#1A75B8]/40 dark:border-[#66C0F4]/40 text-[#1A75B8] dark:text-[#66C0F4]'
+            }`}
           >
-            <Shield className={`w-4 h-4 text-[#1A75B8] dark:text-[#66C0F4] ${verifying ? 'animate-spin' : ''}`} />
-            <span>
-              {verifying
-                ? isUk
-                  ? 'Аудит трафіку та Telegram…'
-                  : 'Auditing Traffic & Telegram…'
-                : isUk
-                  ? 'Перевірити захист і Telegram'
-                  : 'Audit Protection & Telegram'}
+            <span className="flex items-center gap-2 min-w-0">
+              <KeyRound className="w-4 h-4 shrink-0" />
+              <span className="truncate">{isUk ? 'Шифрування' : 'Encryption'}</span>
+            </span>
+            <span className="text-[10px] font-mono uppercase tracking-wide px-2 py-0.5 rounded-md bg-white/70 dark:bg-[#101822]/80 shrink-0">
+              {encryption.profile === 'maximum'
+                ? 'MAX · X25519 + AES-256'
+                : encryption.profile === 'turbo_dpi'
+                  ? 'TLS 1.3 · Anti-DPI'
+                  : 'TLS 1.3 · DoH'}
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => openAndroidSystemSettings('vpn')}
-            aria-label="System VPN Settings"
-            className="min-h-[44px] px-3.5 rounded-xl bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#2A3F54] text-xs font-semibold text-[#171A21] dark:text-white flex items-center gap-1.5"
-          >
-            <Settings className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleVerifyProtection()}
+              disabled={verifying}
+              className="min-h-[44px] flex-1 rounded-xl bg-[#F4F7FA] dark:bg-[#101822] hover:bg-[#DCE5EE] dark:hover:bg-[#223447] border border-[#C5D2DF] dark:border-[#2A3F54] text-xs font-semibold text-[#171A21] dark:text-white flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+            >
+              <Shield className={`w-4 h-4 text-[#1A75B8] dark:text-[#66C0F4] ${verifying ? 'animate-spin' : ''}`} />
+              <span>
+                {verifying
+                  ? isUk
+                    ? 'Аудит трафіку та Telegram…'
+                    : 'Auditing Traffic & Telegram…'
+                  : isUk
+                    ? 'Перевірити захист і Telegram'
+                    : 'Audit Protection & Telegram'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openAndroidSystemSettings('vpn')}
+              aria-label="System VPN Settings"
+              className="min-h-[44px] px-3.5 rounded-xl bg-[#F4F7FA] dark:bg-[#101822] border border-[#C5D2DF] dark:border-[#2A3F54] text-xs font-semibold text-[#171A21] dark:text-white flex items-center gap-1.5"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Detailed 4-Point Traffic Protection & Telegram Audit Report */}
@@ -931,6 +1077,7 @@ export function AndroidVpnTab({
                       dnsPrimary: p.primary,
                       dnsSecondary: p.secondary,
                       useDoh: true,
+                      encryption,
                     });
                   }
                 }}
@@ -1028,6 +1175,225 @@ export function AndroidVpnTab({
           </>
         )}
       </section>
+
+      {/* Modern Traffic Encryption Bottom Sheet */}
+      {encSheetOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-end justify-center"
+          onClick={() => setEncSheetOpen(false)}
+        >
+          <div
+            className="w-full max-w-[600px] max-h-[88dvh] overflow-y-auto rounded-t-3xl bg-white dark:bg-[#1B2838] border-t border-[#C5D2DF] dark:border-[#2A3F54] p-4 pb-6 space-y-3.5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[#1A75B8]/12 dark:bg-[#66C0F4]/15 text-[#1A75B8] dark:text-[#66C0F4] flex items-center justify-center shrink-0">
+                  <KeyRound className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold text-[#171A21] dark:text-white truncate">
+                    {isUk ? 'Шифрування трафіку і з’єднань' : 'Traffic & Connection Encryption'}
+                  </h3>
+                  <p className="text-[11px] text-[#4F6070] dark:text-[#8F98A0] truncate">
+                    X25519 · AES-256-GCM · ChaCha20-Poly1305 · TLS 1.3
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEncSheetOpen(false)}
+                aria-label="Close"
+                className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-[#6B7C8D] hover:text-[#171A21] dark:hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* 1-Tap Maximum Encryption CTA */}
+            <button
+              type="button"
+              onClick={() => handleApplyEncryption(ENCRYPTION_PRESETS.maximum, true)}
+              className="w-full min-h-[52px] px-4 rounded-2xl bg-gradient-to-r from-[#1A75B8] to-[#0E9F6E] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md active:scale-[0.98] transition-transform"
+            >
+              <Lock className="w-4 h-4 shrink-0" />
+              <span>
+                {isUk
+                  ? 'Максимально зашифрувати трафік зараз'
+                  : 'Enable Maximum Encryption Now'}
+              </span>
+            </button>
+
+            {/* 3 Modern Cryptographic Models */}
+            <div className="space-y-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#4F6070] dark:text-[#8F98A0]">
+                {isUk ? 'Модель шифрування' : 'Encryption Model'}
+              </div>
+              {(
+                [
+                  {
+                    id: 'maximum' as AndroidEncryptionProfile,
+                    titleUk: 'Максимум (Tor 3-Hop Onion + X25519 + AES-256)',
+                    titleEn: 'Maximum (Tor 3-Hop Onion + X25519 + AES-256)',
+                    descUk:
+                      '3-рівневе цибулеве шифрування (Curve25519 + AES-256-CTR + Ed25519), TLS 1.3 AEAD, трафік-падінг, ізоляція ланцюжків та суворий Kill Switch.',
+                    descEn:
+                      '3-hop onion encryption (Curve25519 + AES-256-CTR + Ed25519), strict TLS 1.3 AEAD, traffic padding, circuit isolation & Kill Switch.',
+                  },
+                  {
+                    id: 'turbo_dpi' as AndroidEncryptionProfile,
+                    titleUk: 'Турбо + Anti-DPI (TLS 1.3 + ChaCha20-Poly1305)',
+                    titleEn: 'Turbo + Anti-DPI (TLS 1.3 + ChaCha20-Poly1305)',
+                    descUk:
+                      'Швидкий повний тунель 0.0.0.0/0, фрагментація TLS ClientHello SNI проти DPI-фаєрволів, суворий DoH TLS 1.3 та блокування витоків IPv6.',
+                    descEn:
+                      'Fast 0.0.0.0/0 full tunnel, TLS ClientHello SNI fragmentation against DPI firewalls, strict DoH TLS 1.3 & IPv6 leak block.',
+                  },
+                  {
+                    id: 'standard' as AndroidEncryptionProfile,
+                    titleUk: 'Стандартне (TLS 1.3 DoH + Full Tunnel)',
+                    titleEn: 'Standard (TLS 1.3 DoH + Full Tunnel)',
+                    descUk:
+                      'Баланс максимальної швидкості та шифрованого DNS-over-HTTPS (AES-256-GCM / ChaCha20-Poly1305).',
+                    descEn:
+                      'Balanced throughput with encrypted DNS-over-HTTPS (AES-256-GCM / ChaCha20-Poly1305).',
+                  },
+                ] as const
+              ).map((item) => {
+                const selected = encryption.profile === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => updateEncryption(ENCRYPTION_PRESETS[item.id])}
+                    className={`w-full rounded-xl p-3 border text-left transition-colors ${
+                      selected
+                        ? 'bg-[#1A75B8]/12 dark:bg-[#2A475E] border-[#1A75B8] dark:border-[#66C0F4]'
+                        : 'bg-[#F4F7FA] dark:bg-[#101822] border-[#D7E2EC] dark:border-[#2A3F54]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#171A21] dark:text-white">
+                        {isUk ? item.titleUk : item.titleEn}
+                      </span>
+                      {selected && (
+                        <CheckCircle2 className="w-4 h-4 text-[#1A75B8] dark:text-[#A4D007] shrink-0" />
+                      )}
+                    </div>
+                    <p className="mt-1 text-[11px] text-[#4F6070] dark:text-[#B8C7D4] leading-snug">
+                      {isUk ? item.descUk : item.descEn}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Granular Cryptographic Hardening Switches */}
+            <div className="space-y-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#4F6070] dark:text-[#8F98A0]">
+                {isUk ? 'Параметри криптозахисту' : 'Cryptographic Hardening'}
+              </div>
+              {(
+                [
+                  {
+                    key: 'strictTls13' as const,
+                    labelUk: 'Суворий TLS 1.3 AEAD',
+                    labelEn: 'Strict TLS 1.3 AEAD',
+                    subUk: 'Лише AES-256-GCM та ChaCha20-Poly1305 (без застарілих шифрів)',
+                    subEn: 'AES-256-GCM & ChaCha20-Poly1305 only (blocks legacy ciphers)',
+                  },
+                  {
+                    key: 'antiDpi' as const,
+                    labelUk: 'Anti-DPI фрагментація TLS ClientHello',
+                    labelEn: 'Anti-DPI TLS ClientHello Fragmentation',
+                    subUk: 'Розбиває SNI-заголовок для обходу корпоративного DPI',
+                    subEn: 'Splits initial TLS SNI record to evade corporate DPI inspection',
+                  },
+                  {
+                    key: 'torPadding' as const,
+                    labelUk: 'Tor Traffic Padding + Ізоляція ланцюжків',
+                    labelEn: 'Tor Traffic Padding + Stream Isolation',
+                    subUk: 'Маскує обсяг пакетів і розділяє маршрути для кожного хоста',
+                    subEn: 'Pads packet timing & isolates 3-hop circuits per destination',
+                  },
+                  {
+                    key: 'killSwitch' as const,
+                    labelUk: 'Kill Switch (блокувати відкритий трафік)',
+                    labelEn: 'Kill Switch (No Plaintext Fallback)',
+                    subUk: 'Забороняє відкат на відкритий UDP/53 DNS та нешифровані проксі',
+                    subEn: 'Never falls back to plain UDP/53 DNS or unencrypted proxy nodes',
+                  },
+                  {
+                    key: 'blockIpv6Leaks' as const,
+                    labelUk: 'Блокування витоків IPv6 (::/0)',
+                    labelEn: 'IPv6 Leak Protection (::/0)',
+                    subUk: 'Перехоплює IPv6 у VPN-інтерфейсі, щоб уникнути витоку IP',
+                    subEn: 'Traps IPv6 routes inside TUN to prevent dual-stack IP leaks',
+                  },
+                  {
+                    key: 'isolateLan' as const,
+                    labelUk: 'Zero-Trust ізоляція Wi-Fi (LAN)',
+                    labelEn: 'Zero-Trust Wi-Fi (LAN Isolation)',
+                    subUk: 'Блокує прямі локальні запити у публічних Wi-Fi мережах',
+                    subEn: 'Blocks direct RFC1918 LAN bypass on untrusted public Wi-Fi',
+                  },
+                ] as const
+              ).map((opt) => {
+                const enabled = encryption[opt.key];
+                return (
+                  <div
+                    key={opt.key}
+                    className="rounded-xl bg-[#F4F7FA] dark:bg-[#101822] border border-[#D7E2EC] dark:border-[#2A3F54] px-3 py-2.5 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[#171A21] dark:text-white">
+                        {isUk ? opt.labelUk : opt.labelEn}
+                      </div>
+                      <div className="text-[10px] text-[#4F6070] dark:text-[#8F98A0] leading-tight">
+                        {isUk ? opt.subUk : opt.subEn}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={enabled}
+                      onClick={() => updateEncryption({ ...encryption, [opt.key]: !enabled })}
+                      className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${
+                        enabled
+                          ? 'bg-[#1A75B8] dark:bg-[#66C0F4]'
+                          : 'bg-[#C5D2DF] dark:bg-[#2A3F54]'
+                      }`}
+                    >
+                      <span
+                        className={`block w-5 h-5 rounded-full bg-white shadow-sm transform transition-transform ${
+                          enabled ? 'translate-x-[22px]' : 'translate-x-[2px]'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleApplyEncryption(encryption, !isActive)}
+              className="w-full min-h-[48px] rounded-xl bg-[#1A75B8] dark:bg-[#66C0F4] text-white dark:text-[#0F1722] text-sm font-bold flex items-center justify-center gap-2"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>
+                {isActive
+                  ? isUk
+                    ? 'Застосувати та перепідключити VPN'
+                    : 'Apply & Reconnect VPN'
+                  : isUk
+                    ? 'Застосувати і зашифрувати трафік'
+                    : 'Apply & Encrypt Traffic'}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -489,6 +489,25 @@ class NetworkBridge(private val activity: MainActivity) {
         serverPort: Int,
         serverCountry: String
     ) {
+        startVpnTunnelEncrypted(
+            vpnMode, presetId, dnsPrimary, dnsSecondary, useDoh,
+            serverProtocol, serverHost, serverPort, serverCountry, "{}"
+        )
+    }
+
+    @JavascriptInterface
+    fun startVpnTunnelEncrypted(
+        vpnMode: String,
+        presetId: String,
+        dnsPrimary: String,
+        dnsSecondary: String,
+        useDoh: Boolean,
+        serverProtocol: String,
+        serverHost: String,
+        serverPort: Int,
+        serverCountry: String,
+        encryptionJson: String
+    ) {
         val d1 = AnmVpnService.sanitizeDns(dnsPrimary, "1.1.1.1")
         val d2 = AnmVpnService.sanitizeDns(dnsSecondary, "1.0.0.1")
         val safeMode = when (vpnMode.trim().lowercase()) {
@@ -501,8 +520,24 @@ class NetworkBridge(private val activity: MainActivity) {
         val safePort = serverPort.coerceIn(0, 65535)
         val safeCountry = serverCountry.trim().take(64)
 
+        val enc = try { JSONObject(encryptionJson.ifBlank { "{}" }) } catch (_: Exception) { JSONObject() }
+        val encProfile = when (enc.optString("profile", "standard").trim().lowercase()) {
+            "maximum", "turbo_dpi", "standard" -> enc.optString("profile", "standard").trim().lowercase()
+            else -> "standard"
+        }
+        val strictTls13 = enc.optBoolean("strictTls13", true)
+        val antiDpi = enc.optBoolean("antiDpi", encProfile == "turbo_dpi" || encProfile == "maximum")
+        val torPadding = enc.optBoolean("torPadding", encProfile == "maximum")
+        val killSwitch = enc.optBoolean("killSwitch", encProfile == "maximum")
+        val blockIpv6 = enc.optBoolean("blockIpv6Leaks", true)
+        val isolateLan = enc.optBoolean("isolateLan", false)
+
         activity.runOnUiThread {
-            activity.requestStartVpn(safeMode, safePreset, d1, d2, useDoh, safeProto, safeHost, safePort, safeCountry)
+            activity.requestStartVpn(
+                safeMode, safePreset, d1, d2, useDoh,
+                safeProto, safeHost, safePort, safeCountry,
+                encProfile, strictTls13, antiDpi, torPadding, killSwitch, blockIpv6, isolateLan
+            )
         }
     }
 
@@ -531,6 +566,15 @@ class NetworkBridge(private val activity: MainActivity) {
             put("dnsPrimary", AnmVpnService.activeDnsPrimary)
             put("dnsSecondary", AnmVpnService.activeDnsSecondary)
             put("useDoh", AnmVpnService.activeUseDoh)
+            put("encProfile", AnmVpnService.activeEncProfile)
+            put("strictTls13", AnmVpnService.activeStrictTls13)
+            put("antiDpi", AnmVpnService.activeAntiDpi)
+            put("torPadding", AnmVpnService.activeTorPadding)
+            put("killSwitch", AnmVpnService.activeKillSwitch)
+            put("blockIpv6Leaks", AnmVpnService.activeBlockIpv6Leaks)
+            put("isolateLan", AnmVpnService.activeIsolateLan)
+            put("cipherSuite", AnmVpnService.activeCipherSuite)
+            put("dpiFragments", AnmVpnService.currentDpiFragments())
             put("startedAt", AnmVpnService.startedAt.get())
             put("txPackets", AnmVpnService.currentTxPackets())
             put("rxPackets", AnmVpnService.currentRxPackets())
@@ -854,6 +898,36 @@ class NetworkBridge(private val activity: MainActivity) {
             }
             activity.dispatchNativeCallback(callbackId, out.toString())
         }
+    }
+
+    @JavascriptInterface
+    fun startSelfUpdate(apkUrl: String, targetVersion: String): String {
+        val cleanUrl = apkUrl.trim()
+        val cleanVer = targetVersion.trim().take(24)
+        if (!AppSelfUpdater.isAllowedUrl(cleanUrl)) {
+            return JSONObject().apply {
+                put("ok", false)
+                put("error", "Allowed only from official GitHub Releases")
+            }.toString()
+        }
+        val needsPerm = !AppSelfUpdater.canInstallPackages(activity)
+        activity.runOnUiThread {
+            activity.requestSelfUpdate(cleanUrl, cleanVer)
+        }
+        return JSONObject().apply {
+            put("ok", true)
+            put("needsPermission", needsPerm)
+        }.toString()
+    }
+
+    @JavascriptInterface
+    fun getSelfUpdateStatus(): String {
+        return AppSelfUpdater.lastStatusJson
+    }
+
+    @JavascriptInterface
+    fun openCachedUpdateApk(): Boolean {
+        return AppSelfUpdater.openCachedApkIfPresent(activity)
     }
 
     @JavascriptInterface

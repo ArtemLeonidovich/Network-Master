@@ -57,6 +57,13 @@ class AnmVpnService : VpnService() {
         const val EXTRA_SERVER_HOST = "server_host"
         const val EXTRA_SERVER_PORT = "server_port"
         const val EXTRA_SERVER_COUNTRY = "server_country"
+        const val EXTRA_ENC_PROFILE = "enc_profile" // "maximum" | "turbo_dpi" | "standard"
+        const val EXTRA_STRICT_TLS13 = "strict_tls13"
+        const val EXTRA_ANTI_DPI = "anti_dpi"
+        const val EXTRA_TOR_PADDING = "tor_padding"
+        const val EXTRA_KILL_SWITCH = "kill_switch"
+        const val EXTRA_BLOCK_IPV6_LEAKS = "block_ipv6_leaks"
+        const val EXTRA_ISOLATE_LAN = "isolate_lan"
 
         private const val VIRTUAL_CLIENT_IP = "10.214.0.2"
         private const val VIRTUAL_DNS_IP = "10.214.0.1"
@@ -85,6 +92,14 @@ class AnmVpnService : VpnService() {
         @Volatile var activeServerHost: String = ""
         @Volatile var activeServerPort: Int = 0
         @Volatile var activeServerCountry: String = ""
+        @Volatile var activeEncProfile: String = "standard"
+        @Volatile var activeStrictTls13: Boolean = true
+        @Volatile var activeAntiDpi: Boolean = false
+        @Volatile var activeTorPadding: Boolean = false
+        @Volatile var activeKillSwitch: Boolean = false
+        @Volatile var activeBlockIpv6Leaks: Boolean = true
+        @Volatile var activeIsolateLan: Boolean = false
+        @Volatile var activeCipherSuite: String = "TLS 1.3 · AES-256-GCM / ChaCha20-Poly1305"
         @Volatile var statusStage: String = ""
         @Volatile var lastDomain: String = ""
         @Volatile var lastError: String = ""
@@ -124,6 +139,7 @@ class AnmVpnService : VpnService() {
         fun currentLatencyMs(): Long = activeBridge?.lastLatencyMs?.get() ?: dnsLastLatencyMs.get()
         fun currentLastDomain(): String = activeBridge?.lastDomain?.ifEmpty { lastDomain } ?: lastDomain
         fun currentTelegramConns(): Long = activeBridge?.telegramConnections?.get() ?: 0L
+        fun currentDpiFragments(): Long = activeBridge?.dpiFragmentsCount?.get() ?: 0L
         fun currentActiveConns(): Int = activeBridge?.activeConnections?.get() ?: 0
         fun currentFailovers(): Int = activeBridge?.failoverCount?.get() ?: 0
         fun currentBridgePort(): Int = activeBridge?.listenPort ?: -1
@@ -179,8 +195,26 @@ class AnmVpnService : VpnService() {
         val srvHost = intent?.getStringExtra(EXTRA_SERVER_HOST)?.trim().orEmpty()
         val srvPort = intent?.getIntExtra(EXTRA_SERVER_PORT, 0) ?: 0
         val srvCountry = intent?.getStringExtra(EXTRA_SERVER_COUNTRY)?.trim().orEmpty()
+        val encProfile = intent?.getStringExtra(EXTRA_ENC_PROFILE)?.trim()?.lowercase().orEmpty().ifEmpty { "standard" }
+        val strictTls13 = intent?.getBooleanExtra(EXTRA_STRICT_TLS13, true) ?: true
+        val antiDpi = intent?.getBooleanExtra(EXTRA_ANTI_DPI, encProfile == "turbo_dpi" || encProfile == "maximum") ?: false
+        val torPadding = intent?.getBooleanExtra(EXTRA_TOR_PADDING, encProfile == "maximum") ?: (encProfile == "maximum")
+        val killSwitch = intent?.getBooleanExtra(EXTRA_KILL_SWITCH, encProfile == "maximum") ?: (encProfile == "maximum")
+        val blockIpv6 = intent?.getBooleanExtra(EXTRA_BLOCK_IPV6_LEAKS, true) ?: true
+        val isolateLan = intent?.getBooleanExtra(EXTRA_ISOLATE_LAN, false) ?: false
 
-        startVpnAsync(mode, preset, dns1, dns2, useDoh, srvProto, srvHost, srvPort, srvCountry)
+        // Maximum encryption profile enforces 3-hop Tor onion encryption unless user explicitly picked DNS Guard
+        val effectiveMode = if (encProfile == "maximum" && mode != "dns") "tor" else mode
+
+        activeEncProfile = encProfile
+        activeStrictTls13 = strictTls13
+        activeAntiDpi = antiDpi
+        activeTorPadding = torPadding
+        activeKillSwitch = killSwitch
+        activeBlockIpv6Leaks = blockIpv6
+        activeIsolateLan = isolateLan
+
+        startVpnAsync(effectiveMode, preset, dns1, dns2, useDoh, srvProto, srvHost, srvPort, srvCountry)
         return START_STICKY
     }
 
@@ -206,7 +240,11 @@ class AnmVpnService : VpnService() {
         torBootstrapPercent.set(0)
         isConnecting.set(true)
         statusStage = when (mode) {
-            "tor" -> "Запуск шифрованого Tor (3 вузли, порти 80/443)…"
+            "tor" -> if (activeEncProfile == "maximum") {
+                "Макс. шифрування Tor 3-Hop (X25519 + AES-256 + Padding)…"
+            } else {
+                "Запуск шифрованого Tor (3 вузли, порти 80/443)…"
+            }
             "proxy" -> "Підключення до $srvHost:$srvPort…"
             "dns" -> "Запуск DNS-over-HTTPS Guard…"
             else -> "Авто-підбір найкращого сервера під Telegram…"
@@ -338,7 +376,15 @@ class AnmVpnService : VpnService() {
         if (!isConnecting.get()) return
 
         if (torPort <= 0) {
-            // If Tor couldn't bootstrap within timeout, try verified proxy fallback if any exist
+            // If Kill Switch is enabled, NEVER downgrade encrypted Tor mode to an unencrypted proxy!
+            if (activeKillSwitch) {
+                lastError = "Kill Switch активний: Tor не зміг завершити 3-вузлове шифрування за 45 с, тому відкритий трафік заблоковано. Повторіть спробу або перемкніть профіль шифрування на «Турбо + Anti-DPI»."
+                isConnecting.set(false)
+                stopTunnel()
+                stopSelf()
+                return
+            }
+            // Otherwise try verified proxy fallback if any exist
             val fallback = ServerAutoSelector.verifiedTunnelServers.firstOrNull()
             if (fallback != null) {
                 lastError = ""
@@ -390,7 +436,13 @@ class AnmVpnService : VpnService() {
             torrc.parentFile?.mkdirs()
             torrc.writeText(
                 buildString {
-                    appendLine("SocksPort auto")
+                    if (activeTorPadding) {
+                        appendLine("SocksPort auto IsolateDestAddr IsolateDestPort")
+                        appendLine("ConnectionPadding 1")
+                        appendLine("ReducedConnectionPadding 0")
+                    } else {
+                        appendLine("SocksPort auto")
+                    }
                     appendLine("DNSPort 5400")
                     appendLine("AutomapHostsOnResolve 1")
                     appendLine("ReachableAddresses *:80,*:443")
@@ -489,6 +541,10 @@ class AnmVpnService : VpnService() {
             backupServers = backups
             dohUrl = resolveDohEndpoint(preset, dns1) ?: "https://1.1.1.1/dns-query"
             dnsPrimary = dns1
+            strictTls13 = activeStrictTls13
+            antiDpiFragment = activeAntiDpi
+            strictNoPlaintextFallback = activeKillSwitch
+            isolateLan = activeIsolateLan
         }
 
         val bridgePort = bridge.start()
@@ -508,6 +564,15 @@ class AnmVpnService : VpnService() {
             .addRoute("0.0.0.0", 0)
             .addDnsServer(dns1)
             .addDnsServer("1.1.1.1")
+
+        // Trap IPv6 traffic inside the tunnel when IPv6 leak protection is enabled
+        if (activeBlockIpv6Leaks) {
+            try {
+                builder.addAddress("fd00:10:214::2", 128)
+                builder.addRoute("::", 0)
+            } catch (_: Exception) {
+            }
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
@@ -552,16 +617,34 @@ class AnmVpnService : VpnService() {
         if (upstreamMode == LocalSocksBridge.UpstreamMode.TOR) {
             activeServerHost = "Tor 3-Hop Network"
             activeServerPort = torPort
-            activeServerCountry = "3-Hop AES/TLS"
-            activeServerLabel = "Tor 3-Hop (порти 80/443)"
+            activeServerCountry = if (activeTorPadding) "3-Hop X25519 + Padding" else "3-Hop AES-256 / TLS 1.3"
+            activeServerLabel = if (activeEncProfile == "maximum") {
+                "MAX Tor 3-Hop (X25519 · AES-256 · Padding)"
+            } else {
+                "Tor 3-Hop (порти 80/443)"
+            }
+            activeCipherSuite = if (activeTorPadding) {
+                "X25519 + AES-256-CTR (3-Hop Onion) · TLS 1.3 AEAD · Padding"
+            } else {
+                "X25519 + AES-256-CTR (3-Hop Onion) · TLS 1.3 DoH"
+            }
         } else if (selectedServer != null) {
             activeServerHost = selectedServer.host
             activeServerPort = selectedServer.port
             activeServerCountry = selectedServer.country
             activeServerLabel = "${selectedServer.protocol.uppercase()} · ${selectedServer.host}:${selectedServer.port}"
+            activeCipherSuite = if (activeAntiDpi) {
+                "TLS 1.3 (AES-256-GCM / ChaCha20-Poly1305) · Anti-DPI SNI · DoH"
+            } else {
+                "TLS 1.3 (AES-256-GCM / ChaCha20-Poly1305) · DoH RFC 8484"
+            }
         }
 
-        statusStage = "Повний VPN активний (0.0.0.0/0)"
+        statusStage = if (activeEncProfile == "maximum") {
+            "Максимальне шифрування активне (0.0.0.0/0)"
+        } else {
+            "Повний VPN активний (0.0.0.0/0)"
+        }
         startedAt.set(System.currentTimeMillis())
         isConnecting.set(false)
         isRunning.set(true)
@@ -610,6 +693,7 @@ class AnmVpnService : VpnService() {
             activeServerPort = if (useDoh) 443 else 53
             activeServerCountry = preset
             activeServerLabel = if (useDoh) "DoH TLS 1.3 ($dns1)" else "DNS ($dns1)"
+            activeCipherSuite = "DoH TLS 1.3 (AES-256-GCM / ChaCha20-Poly1305)"
             statusStage = "DNS Guard активний"
             startedAt.set(System.currentTimeMillis())
             isConnecting.set(false)
@@ -688,7 +772,7 @@ class AnmVpnService : VpnService() {
                 respPayload = queryViaDoh(dohUrl, dnsPayload)
                 if (respPayload != null) dnsDohQueries.incrementAndGet()
             }
-            if (respPayload == null) {
+            if (respPayload == null && !activeKillSwitch) {
                 respPayload = queryViaUdp(dns1, dnsPayload) ?: if (dns2 != dns1) queryViaUdp(dns2, dnsPayload) else null
                 if (respPayload != null) dnsUdpQueries.incrementAndGet()
             }

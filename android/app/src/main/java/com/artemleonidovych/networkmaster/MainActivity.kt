@@ -9,6 +9,7 @@ import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -43,6 +44,37 @@ class MainActivity : AppCompatActivity() {
     private var pendingServerHost: String = ""
     private var pendingServerPort: Int = 0
     private var pendingServerCountry: String = ""
+    private var pendingEncProfile: String = "standard"
+    private var pendingStrictTls13: Boolean = true
+    private var pendingAntiDpi: Boolean = false
+    private var pendingTorPadding: Boolean = false
+    private var pendingKillSwitch: Boolean = false
+    private var pendingBlockIpv6Leaks: Boolean = true
+    private var pendingIsolateLan: Boolean = false
+
+    private var pendingUpdateUrl: String = ""
+    private var pendingUpdateVersion: String = ""
+
+    private val installPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val url = pendingUpdateUrl
+        val ver = pendingUpdateVersion
+        pendingUpdateUrl = ""
+        pendingUpdateVersion = ""
+        if (url.isNotEmpty()) {
+            if (AppSelfUpdater.canInstallPackages(this)) {
+                AppSelfUpdater.startUpdate(this, url, ver)
+            } else {
+                AppSelfUpdater.emitStatus(
+                    stage = "error",
+                    percent = 0,
+                    message = "Потрібен дозвіл Android «Встановлення невідомих додатків» для самооновлення.",
+                    targetVersion = ver
+                )
+            }
+        }
+    }
 
     private val vpnPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -57,7 +89,14 @@ class MainActivity : AppCompatActivity() {
                 pendingServerProtocol,
                 pendingServerHost,
                 pendingServerPort,
-                pendingServerCountry
+                pendingServerCountry,
+                pendingEncProfile,
+                pendingStrictTls13,
+                pendingAntiDpi,
+                pendingTorPadding,
+                pendingKillSwitch,
+                pendingBlockIpv6Leaks,
+                pendingIsolateLan
             )
         } else {
             AnmVpnService.lastError = "Користувач відхилив системний дозвіл VPN."
@@ -92,6 +131,7 @@ class MainActivity : AppCompatActivity() {
 
         bridge = NetworkBridge(this)
         AnmVpnService.stateListener = { notifyVpnStateChanged() }
+        AppSelfUpdater.statusListener = { statusObj -> notifyUpdateStateChanged(statusObj) }
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/", object : WebViewAssetLoader.PathHandler {
@@ -260,6 +300,38 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    fun requestSelfUpdate(apkUrl: String, targetVersion: String): Boolean {
+        if (!AppSelfUpdater.canInstallPackages(this)) {
+            pendingUpdateUrl = apkUrl
+            pendingUpdateVersion = targetVersion
+            AppSelfUpdater.emitStatus(
+                stage = "permission",
+                percent = 0,
+                message = "Надайте дозвіл «Встановлення невідомих додатків» — оновлення запуститься автоматично після повернення.",
+                targetVersion = targetVersion
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                try {
+                    val intent = Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:$packageName")
+                    )
+                    installPermissionLauncher.launch(intent)
+                } catch (_: Exception) {
+                    AppSelfUpdater.emitStatus(
+                        stage = "error",
+                        percent = 0,
+                        message = "Не вдалося відкрити системний дозвіл на встановлення APK.",
+                        targetVersion = targetVersion
+                    )
+                }
+            }
+            return true
+        }
+        AppSelfUpdater.startUpdate(this, apkUrl, targetVersion)
+        return false
+    }
+
     fun requestStartVpn(
         vpnMode: String,
         presetId: String,
@@ -269,7 +341,14 @@ class MainActivity : AppCompatActivity() {
         serverProtocol: String = "",
         serverHost: String = "",
         serverPort: Int = 0,
-        serverCountry: String = ""
+        serverCountry: String = "",
+        encProfile: String = "standard",
+        strictTls13: Boolean = true,
+        antiDpi: Boolean = false,
+        torPadding: Boolean = false,
+        killSwitch: Boolean = false,
+        blockIpv6Leaks: Boolean = true,
+        isolateLan: Boolean = false
     ) {
         pendingVpnMode = vpnMode
         pendingPresetId = presetId
@@ -280,6 +359,13 @@ class MainActivity : AppCompatActivity() {
         pendingServerHost = serverHost
         pendingServerPort = serverPort
         pendingServerCountry = serverCountry
+        pendingEncProfile = encProfile
+        pendingStrictTls13 = strictTls13
+        pendingAntiDpi = antiDpi
+        pendingTorPadding = torPadding
+        pendingKillSwitch = killSwitch
+        pendingBlockIpv6Leaks = blockIpv6Leaks
+        pendingIsolateLan = isolateLan
         AnmVpnService.lastError = ""
         val prepareIntent = VpnService.prepare(this)
         if (prepareIntent != null) {
@@ -287,7 +373,8 @@ class MainActivity : AppCompatActivity() {
         } else {
             launchVpnService(
                 vpnMode, presetId, dnsPrimary, dnsSecondary, useDoh,
-                serverProtocol, serverHost, serverPort, serverCountry
+                serverProtocol, serverHost, serverPort, serverCountry,
+                encProfile, strictTls13, antiDpi, torPadding, killSwitch, blockIpv6Leaks, isolateLan
             )
         }
     }
@@ -301,7 +388,14 @@ class MainActivity : AppCompatActivity() {
         serverProtocol: String,
         serverHost: String,
         serverPort: Int,
-        serverCountry: String
+        serverCountry: String,
+        encProfile: String,
+        strictTls13: Boolean,
+        antiDpi: Boolean,
+        torPadding: Boolean,
+        killSwitch: Boolean,
+        blockIpv6Leaks: Boolean,
+        isolateLan: Boolean
     ) {
         val intent = Intent(this, AnmVpnService::class.java).apply {
             action = AnmVpnService.ACTION_START
@@ -314,6 +408,13 @@ class MainActivity : AppCompatActivity() {
             putExtra(AnmVpnService.EXTRA_SERVER_HOST, serverHost)
             putExtra(AnmVpnService.EXTRA_SERVER_PORT, serverPort)
             putExtra(AnmVpnService.EXTRA_SERVER_COUNTRY, serverCountry)
+            putExtra(AnmVpnService.EXTRA_ENC_PROFILE, encProfile)
+            putExtra(AnmVpnService.EXTRA_STRICT_TLS13, strictTls13)
+            putExtra(AnmVpnService.EXTRA_ANTI_DPI, antiDpi)
+            putExtra(AnmVpnService.EXTRA_TOR_PADDING, torPadding)
+            putExtra(AnmVpnService.EXTRA_KILL_SWITCH, killSwitch)
+            putExtra(AnmVpnService.EXTRA_BLOCK_IPV6_LEAKS, blockIpv6Leaks)
+            putExtra(AnmVpnService.EXTRA_ISOLATE_LAN, isolateLan)
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -373,8 +474,23 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun notifyUpdateStateChanged(statusObj: JSONObject) {
+        if (!::webView.isInitialized) return
+        val quoted = JSONObject.quote(statusObj.toString())
+        runOnUiThread {
+            try {
+                webView.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent('anm-android-update-state', { detail: JSON.parse($quoted) }));",
+                    null
+                )
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     override fun onDestroy() {
         AnmVpnService.stateListener = null
+        AppSelfUpdater.statusListener = null
         webView.removeJavascriptInterface("AndroidNetworkBridge")
         webView.destroy()
         super.onDestroy()

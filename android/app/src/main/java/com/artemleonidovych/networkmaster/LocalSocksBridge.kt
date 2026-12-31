@@ -17,6 +17,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
 
 /**
  * Local loopback SOCKS5 bridge running inside AnmVpnService (excluded from TUN via
@@ -41,6 +45,10 @@ class LocalSocksBridge(
     @Volatile var backupServers: List<VerifiedServer> = emptyList()
     @Volatile var dohUrl: String = "https://1.1.1.1/dns-query"
     @Volatile var dnsPrimary: String = "1.1.1.1"
+    @Volatile var strictTls13: Boolean = true
+    @Volatile var antiDpiFragment: Boolean = false
+    @Volatile var strictNoPlaintextFallback: Boolean = false
+    @Volatile var isolateLan: Boolean = false
 
     val txBytes = AtomicLong(0L)
     val rxBytes = AtomicLong(0L)
@@ -48,10 +56,13 @@ class LocalSocksBridge(
     val rxPackets = AtomicLong(0L)
     val dohQueries = AtomicLong(0L)
     val telegramConnections = AtomicLong(0L)
+    val dpiFragmentsCount = AtomicLong(0L)
     val activeConnections = AtomicInteger(0)
     val failoverCount = AtomicInteger(0)
     val lastLatencyMs = AtomicLong(0L)
     @Volatile var lastDomain: String = ""
+
+    private val hardenedTlsFactory: SSLSocketFactory? by lazy { buildHardenedTlsSocketFactory() }
 
     private val running = AtomicBoolean(false)
     private var serverSocket: ServerSocket? = null
@@ -105,6 +116,7 @@ class LocalSocksBridge(
         rxPackets.set(0L)
         dohQueries.set(0L)
         telegramConnections.set(0L)
+        dpiFragmentsCount.set(0L)
         activeConnections.set(0)
         failoverCount.set(0)
         lastLatencyMs.set(0L)
@@ -188,9 +200,11 @@ class LocalSocksBridge(
             telegramConnections.incrementAndGet()
         }
 
-        // Split-tunnel RFC1918 LAN devices directly so Wi-Fi router & local printers keep working
-        val upstream: Socket? = if (isLocalLanIp(destHost)) {
+        // Split-tunnel RFC1918 LAN devices directly unless Zero-Trust LAN isolation is enabled
+        val upstream: Socket? = if (!isolateLan && isLocalLanIp(destHost)) {
             connectDirect(destHost, destPort)
+        } else if (isolateLan && isLocalLanIp(destHost) && !destHost.startsWith("127.")) {
+            null
         } else {
             connectViaUpstream(destHost, destPort)
         }
@@ -206,12 +220,13 @@ class LocalSocksBridge(
         upstream.soTimeout = 0
         upstream.tcpNoDelay = true
 
+        val enableFrag = antiDpiFragment && (destPort == 443 || destPort == 8443)
         val t1 = workerPool.submit {
-            pumpStream(clientIn, upstream.getOutputStream(), isTx = true)
+            pumpStream(clientIn, upstream.getOutputStream(), isTx = true, fragmentFirstTls = enableFrag)
             try { upstream.shutdownOutput() } catch (_: Exception) {}
         }
         try {
-            pumpStream(upstream.getInputStream(), clientOut, isTx = false)
+            pumpStream(upstream.getInputStream(), clientOut, isTx = false, fragmentFirstTls = false)
             try { client.shutdownOutput() } catch (_: Exception) {}
         } finally {
             try { t1.get() } catch (_: Exception) {}
@@ -235,6 +250,9 @@ class LocalSocksBridge(
                 val tPort = torSocksPort
                 if (tPort > 0) {
                     connectThroughSocks5("127.0.0.1", tPort, destHost, destPort, 12000)
+                } else if (strictNoPlaintextFallback) {
+                    // Kill Switch active: never downgrade encrypted Tor traffic to a plain proxy
+                    null
                 } else {
                     // Fallback to best verified proxy while Tor is still bootstrapping if available
                     val srv = activeServer ?: backupServers.firstOrNull()
@@ -474,18 +492,25 @@ class LocalSocksBridge(
             val torResp = queryUdpLocal("127.0.0.1", torDnsPort, dnsQuery, 4500)
             if (torResp != null) return torResp
         }
-        // 2) Encrypted DNS-over-HTTPS (TLS 1.3 RFC 8484)
+        // 2) Encrypted DNS-over-HTTPS (TLS 1.3 RFC 8484 with modern AEAD cipher suite)
         val dohResp = queryDoh(dohUrl, dnsQuery)
         if (dohResp != null) return dohResp
-        // 3) Secondary DoH fallback (Cloudflare / Google)
-        val altDoh = if (dohUrl.contains("1.1.1.1")) "https://8.8.8.8/dns-query" else "https://1.1.1.1/dns-query"
-        return queryDoh(altDoh, dnsQuery) ?: queryUdpLocal(dnsPrimary, 53, dnsQuery, 2500)
+        // 3) Secondary DoH fallback (Cloudflare / Quad9)
+        val altDoh = if (dohUrl.contains("1.1.1.1")) "https://9.9.9.9/dns-query" else "https://1.1.1.1/dns-query"
+        val altResp = queryDoh(altDoh, dnsQuery)
+        if (altResp != null) return altResp
+        // 4) Plaintext UDP/53 is strictly blocked when Kill Switch / strict encryption is active
+        if (strictNoPlaintextFallback) return null
+        return queryUdpLocal(dnsPrimary, 53, dnsQuery, 2500)
     }
 
     private fun queryDoh(urlStr: String, query: ByteArray): ByteArray? {
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                if (strictTls13 && this is HttpsURLConnection) {
+                    hardenedTlsFactory?.let { this.sslSocketFactory = it }
+                }
                 requestMethod = "POST"
                 connectTimeout = 2800
                 readTimeout = 2800
@@ -504,6 +529,54 @@ class LocalSocksBridge(
         }
     }
 
+    /**
+     * Enforces TLS 1.3 (AES-256-GCM / ChaCha20-Poly1305) and modern TLS 1.2 ECDHE-AEAD ciphers only.
+     */
+    private fun buildHardenedTlsSocketFactory(): SSLSocketFactory? {
+        return try {
+            val ctx = SSLContext.getInstance("TLS")
+            ctx.init(null, null, null)
+            val base = ctx.socketFactory
+            val preferredProtocols = arrayOf("TLSv1.3", "TLSv1.2")
+            val modernCiphers = setOf(
+                "TLS_AES_256_GCM_SHA384",
+                "TLS_CHACHA20_POLY1305_SHA256",
+                "TLS_AES_128_GCM_SHA256",
+                "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
+                "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
+                "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+                "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+                "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256",
+                "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"
+            )
+            object : SSLSocketFactory() {
+                override fun getDefaultCipherSuites(): Array<String> = base.defaultCipherSuites
+                override fun getSupportedCipherSuites(): Array<String> = base.supportedCipherSuites
+                private fun harden(sock: Socket): Socket {
+                    if (sock is SSLSocket) {
+                        val availProto = sock.supportedProtocols.filter { it in preferredProtocols }.toTypedArray()
+                        if (availProto.isNotEmpty()) sock.enabledProtocols = availProto
+                        val availCiphers = sock.supportedCipherSuites.filter { it in modernCiphers }.toTypedArray()
+                        if (availCiphers.isNotEmpty()) sock.enabledCipherSuites = availCiphers
+                    }
+                    return sock
+                }
+                override fun createSocket(s: Socket, host: String, port: Int, autoClose: Boolean): Socket =
+                    harden(base.createSocket(s, host, port, autoClose))
+                override fun createSocket(host: String, port: Int): Socket =
+                    harden(base.createSocket(host, port))
+                override fun createSocket(host: String, port: Int, localHost: InetAddress, localPort: Int): Socket =
+                    harden(base.createSocket(host, port, localHost, localPort))
+                override fun createSocket(host: InetAddress, port: Int): Socket =
+                    harden(base.createSocket(host, port))
+                override fun createSocket(address: InetAddress, port: Int, localAddress: InetAddress, localPort: Int): Socket =
+                    harden(base.createSocket(address, port, localAddress, localPort))
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun queryUdpLocal(host: String, port: Int, query: ByteArray, timeoutMs: Int): ByteArray? {
         return try {
             DatagramSocket().use { ds ->
@@ -519,14 +592,34 @@ class LocalSocksBridge(
         }
     }
 
-    private fun pumpStream(inp: InputStream, out: OutputStream, isTx: Boolean) {
+    private fun pumpStream(inp: InputStream, out: OutputStream, isTx: Boolean, fragmentFirstTls: Boolean) {
         val buf = ByteArray(16384)
+        var firstChunk = true
         try {
             while (running.get()) {
                 val n = inp.read(buf)
                 if (n <= 0) break
-                out.write(buf, 0, n)
-                out.flush()
+                // Anti-DPI TLS ClientHello fragmentation: splits initial TLS 1.2/1.3 ClientHello
+                // across small TCP segments to disrupt stateless SNI inspection firewalls.
+                if (firstChunk && fragmentFirstTls && n > 12 && buf[0] == 0x16.toByte() && buf[1] == 0x03.toByte()) {
+                    firstChunk = false
+                    val split1 = 2
+                    val split2 = minOf(n, 7)
+                    out.write(buf, 0, split1)
+                    out.flush()
+                    try { Thread.sleep(3) } catch (_: InterruptedException) {}
+                    out.write(buf, split1, split2 - split1)
+                    out.flush()
+                    if (n > split2) {
+                        out.write(buf, split2, n - split2)
+                        out.flush()
+                    }
+                    dpiFragmentsCount.incrementAndGet()
+                } else {
+                    firstChunk = false
+                    out.write(buf, 0, n)
+                    out.flush()
+                }
                 if (isTx) {
                     txBytes.addAndGet(n.toLong())
                     txPackets.incrementAndGet()

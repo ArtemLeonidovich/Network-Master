@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.27';
+export const APP_VERSION = '1.1.28';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,20 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.28',
+    date: '2026-12-31',
+    changes: {
+      uk: [
+        'Додано вбудоване самооновлення Android-додатку (AppSelfUpdater.kt + PackageInstaller.Session + AppUpdateReceiver MY_PACKAGE_REPLACED): кнопка «Оновити додаток» у розділі «Ще» самостійно завантажує новий APK із прогрес-баром, перевіряє цілісність та підпис, перезаписує додаток поверх поточної версії зі збереженням усіх налаштувань і автоматично перезапускається. У GitHub Actions додано постійний кеш ключа підпису APK.',
+        'У розділ Android VPN додано кнопку «Шифрування» з інтерактивною панеллю сучасних криптографічних моделей: 1-клік «Максимально зашифрувати трафік» (3-вузлове цибулеве шифрування Tor X25519 + AES-256-CTR + Ed25519 + ConnectionPadding + ізоляція ланцюжків), суворий TLS 1.3 AEAD (AES-256-GCM / ChaCha20-Poly1305), Anti-DPI фрагментація TLS ClientHello SNI, суворий Kill Switch без відкату на відкритий трафік, блокування витоків IPv6 (::/0) та Zero-Trust ізоляція публічного Wi-Fi.',
+      ],
+      en: [
+        'Added native in-app Android self-update (AppSelfUpdater.kt + PackageInstaller.Session + MY_PACKAGE_REPLACED AppUpdateReceiver): tapping "Update App" downloads the latest release APK with live progress, validates integrity & signing certificate, updates in-place preserving all user settings, and automatically relaunches. Added persistent APK signing keystore caching in GitHub Actions.',
+        'Added an "Encryption" button & modern cryptographic control sheet in Android VPN: one-tap Maximum Encryption (3-hop Tor onion X25519 + AES-256-CTR + Ed25519 + ConnectionPadding + stream isolation), strict TLS 1.3 AEAD (AES-256-GCM / ChaCha20-Poly1305), Anti-DPI TLS ClientHello SNI fragmentation, strict no-plaintext Kill Switch, IPv6 leak blocking (::/0), and Zero-Trust Wi-Fi LAN isolation.',
+      ],
+    },
+  },
   {
     version: '1.1.27',
     date: '2026-12-31',

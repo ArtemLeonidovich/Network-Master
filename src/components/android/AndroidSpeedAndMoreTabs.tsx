@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   CheckCircle2,
@@ -14,6 +15,7 @@ import {
   Router,
   ShieldAlert,
   Smartphone,
+  Sparkles,
   Sun,
   Trash2,
   Wifi,
@@ -23,17 +25,40 @@ import { Lang } from '../../i18n';
 import {
   AndroidPlatformInfo,
   AndroidPublicIpInfo,
+  AndroidSelfUpdateState,
   AndroidSpeedProgress,
   AndroidUpdateCheckResult,
   AndroidWifiInfo,
   checkAndroidApkUpdate,
   fetchAndroidPublicIp,
+  getAndroidSelfUpdateStatus,
   isAndroidApp,
+  openAndroidCachedUpdateApk,
   openAndroidExternalUrl,
   openAndroidSystemSettings,
   requestAndroidPermissions,
   runAndroidSpeedTest,
+  startAndroidSelfUpdate,
 } from '../../utils/androidBridge';
+
+function compareSemver(a?: string, b?: string): number {
+  const pa = String(a || '')
+    .replace(/^v/i, '')
+    .split('.')
+    .map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '')
+    .replace(/^v/i, '')
+    .split('.')
+    .map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] || 0;
+    const db = pb[i] || 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
 
 interface SpeedRecord {
   ts: number;
@@ -397,6 +422,30 @@ export function AndroidMoreTab({
 
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<AndroidUpdateCheckResult | null>(null);
+  const [selfUpdate, setSelfUpdate] = useState<AndroidSelfUpdateState | null>(() =>
+    getAndroidSelfUpdateStatus()
+  );
+
+  useEffect(() => {
+    if (!native) return;
+    const onUpdateEvent = (e: Event) => {
+      const detail = (e as CustomEvent<AndroidSelfUpdateState>).detail;
+      if (detail && typeof detail === 'object') {
+        setSelfUpdate(detail);
+        if (detail.stage === 'error' && detail.message) {
+          onNotify(detail.message, 'error');
+        } else if (detail.stage === 'installed') {
+          onNotify(
+            isUk
+              ? 'Оновлення встановлено! Додаток перезапускається…'
+              : 'Update installed! Relaunching app…'
+          );
+        }
+      }
+    };
+    window.addEventListener('anm-android-update-state', onUpdateEvent);
+    return () => window.removeEventListener('anm-android-update-state', onUpdateEvent);
+  }, [native, isUk, onNotify]);
 
   const handleCheckUpdate = useCallback(async () => {
     setCheckingUpdate(true);
@@ -411,9 +460,36 @@ export function AndroidMoreTab({
     }
   }, [isUk, onNotify]);
 
+  const currentVer = platform?.versionName || APP_VERSION;
   const hasNewerVersion =
     Boolean(updateInfo?.ok && updateInfo.latestVersion) &&
-    updateInfo!.latestVersion !== APP_VERSION;
+    compareSemver(updateInfo!.latestVersion, currentVer) > 0;
+
+  const isUpdatingNow =
+    selfUpdate?.stage === 'downloading' ||
+    selfUpdate?.stage === 'verifying' ||
+    selfUpdate?.stage === 'installing';
+
+  const handleStartSelfUpdate = () => {
+    if (!updateInfo?.apkUrl || !updateInfo.latestVersion) return;
+    if (!native) {
+      openAndroidExternalUrl(updateInfo.apkUrl);
+      return;
+    }
+    const res = startAndroidSelfUpdate(updateInfo.apkUrl, updateInfo.latestVersion);
+    if (!res.ok) {
+      onNotify(
+        res.error || (isUk ? 'Не вдалося запустити самооновлення' : 'Unable to start self-update'),
+        'error'
+      );
+    } else if (res.needsPermission) {
+      onNotify(
+        isUk
+          ? 'Дозвольте встановлення оновлень для цього додатку — завантаження почнеться автоматично'
+          : 'Allow app installs for this app — download will start automatically'
+      );
+    }
+  };
 
   const gatewayUrl = wifi?.gateway ? `http://${wifi.gateway}` : 'http://192.168.1.1';
 
@@ -608,34 +684,126 @@ export function AndroidMoreTab({
         </button>
 
         {updateInfo?.ok && (
-          <div className="rounded-xl bg-[#F4F7FA] dark:bg-[#101822] p-3 border border-[#D7E2EC] dark:border-[#2A3F54] space-y-2">
+          <div className="rounded-xl bg-[#F4F7FA] dark:bg-[#101822] p-3 border border-[#D7E2EC] dark:border-[#2A3F54] space-y-2.5">
             <div className="flex items-center gap-2 text-xs">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-[#A4D007] shrink-0" />
-              <span className="text-[#171A21] dark:text-white font-medium">
+              {hasNewerVersion ? (
+                <Sparkles className="w-4 h-4 text-[#1A75B8] dark:text-[#66C0F4] shrink-0" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-[#A4D007] shrink-0" />
+              )}
+              <span className="text-[#171A21] dark:text-white font-semibold">
                 {hasNewerVersion
                   ? isUk
                     ? `Доступна нова версія v${updateInfo.latestVersion}`
                     : `New version v${updateInfo.latestVersion} available`
                   : isUk
-                    ? `У вас найновіша версія (v${APP_VERSION})`
-                    : `You are up to date (v${APP_VERSION})`}
+                    ? `У вас найновіша версія (v${currentVer})`
+                    : `You are up to date (v${currentVer})`}
               </span>
             </div>
+
             {updateInfo.apkUrl && (
-              <button
-                type="button"
-                onClick={() => openAndroidExternalUrl(updateInfo.apkUrl!)}
-                className="w-full min-h-[44px] rounded-xl bg-[#1A75B8] dark:bg-[#66C0F4] text-white dark:text-[#0F1722] text-xs font-bold flex items-center justify-center gap-2"
-              >
-                <Download className="w-4 h-4" />
-                <span>
-                  {isUk ? 'Завантажити APK' : 'Download APK'}
-                  {updateInfo.apkSize
-                    ? ` (${(updateInfo.apkSize / (1024 * 1024)).toFixed(1)} MB)`
-                    : ''}
-                </span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={isUpdatingNow}
+                  onClick={handleStartSelfUpdate}
+                  className="w-full min-h-[48px] rounded-xl bg-[#1A75B8] hover:bg-[#15639D] dark:bg-[#66C0F4] dark:hover:bg-[#53B1E8] text-white dark:text-[#0F1722] text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60 transition-colors"
+                >
+                  {isUpdatingNow ? (
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4" />
+                  )}
+                  <span>
+                    {isUpdatingNow
+                      ? isUk
+                        ? `Оновлення… ${selfUpdate?.percent || 0}%`
+                        : `Updating… ${selfUpdate?.percent || 0}%`
+                      : hasNewerVersion
+                        ? isUk
+                          ? `Оновити додаток до v${updateInfo.latestVersion}`
+                          : `Update App to v${updateInfo.latestVersion}`
+                        : isUk
+                          ? `Перевстановити v${updateInfo.latestVersion}`
+                          : `Reinstall v${updateInfo.latestVersion}`}
+                    {!isUpdatingNow && updateInfo.apkSize
+                      ? ` (${(updateInfo.apkSize / (1024 * 1024)).toFixed(1)} MB)`
+                      : ''}
+                  </span>
+                </button>
+
+                <p className="text-[11px] text-[#4F6070] dark:text-[#8F98A0] leading-snug">
+                  {isUk
+                    ? 'Додаток сам завантажить і встановить нову версію поверх поточної зі збереженням усіх налаштувань та автоматично перезапуститься.'
+                    : 'The app downloads and installs the update in-place while keeping all settings, then relaunches automatically.'}
+                </p>
+
+                {/* Live Self-Update Progress / Status */}
+                {selfUpdate && selfUpdate.stage !== 'idle' && (
+                  <div
+                    className={`rounded-xl p-2.5 border text-xs space-y-2 ${
+                      selfUpdate.stage === 'error'
+                        ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800/60 text-red-700 dark:text-red-300'
+                        : 'bg-white dark:bg-[#1B2838] border-[#C5D2DF] dark:border-[#2A3F54] text-[#171A21] dark:text-white'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="flex items-start gap-1.5 leading-snug">
+                        {selfUpdate.stage === 'error' && (
+                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                        )}
+                        <span>{selfUpdate.message}</span>
+                      </span>
+                      {selfUpdate.stage === 'downloading' && (
+                        <span className="font-mono font-bold tabular-nums shrink-0 text-[#1A75B8] dark:text-[#66C0F4]">
+                          {selfUpdate.percent}%
+                        </span>
+                      )}
+                    </div>
+
+                    {(selfUpdate.stage === 'downloading' ||
+                      selfUpdate.stage === 'verifying' ||
+                      selfUpdate.stage === 'installing') && (
+                      <div className="space-y-1">
+                        <div className="h-1.5 w-full rounded-full bg-[#DCE5EE] dark:bg-[#101822] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[#1A75B8] dark:bg-[#66C0F4] transition-all duration-200"
+                            style={{ width: `${Math.max(8, selfUpdate.percent || 0)}%` }}
+                          />
+                        </div>
+                        {selfUpdate.totalBytes && selfUpdate.totalBytes > 0 ? (
+                          <div className="text-[10px] font-mono tabular-nums text-[#6B7C8D] dark:text-[#8F98A0] text-right">
+                            {((selfUpdate.downloadedBytes || 0) / (1024 * 1024)).toFixed(1)} /{' '}
+                            {(selfUpdate.totalBytes / (1024 * 1024)).toFixed(1)} MB
+                          </div>
+                        ) : null}
+                      </div>
+                    )}
+
+                    {selfUpdate.signatureMismatch && (
+                      <button
+                        type="button"
+                        onClick={() => openAndroidCachedUpdateApk()}
+                        className="w-full min-h-[40px] rounded-lg bg-[#1A75B8] dark:bg-[#66C0F4] text-white dark:text-[#0F1722] text-xs font-bold"
+                      >
+                        {isUk ? 'Відкрити завантажений APK вручну' : 'Open Cached APK Manually'}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => openAndroidExternalUrl(updateInfo.apkUrl!)}
+                  className="w-full min-h-[38px] rounded-lg text-[11px] font-semibold text-[#4F6070] dark:text-[#8F98A0] hover:text-[#1A75B8] dark:hover:text-[#66C0F4] flex items-center justify-center gap-1.5"
+                >
+                  <span>
+                    {isUk ? 'Або завантажити APK через браузер' : 'Or download APK via browser'}
+                  </span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </button>
+              </>
             )}
           </div>
         )}

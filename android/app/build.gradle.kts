@@ -12,14 +12,14 @@ fun resolveAppVersion(): String {
         val match = Regex("""APP_VERSION\s*=\s*['"]([0-9]+\.[0-9]+\.[0-9]+)['"]""").find(text)
         if (match != null) return match.groupValues[1]
     }
-    return "1.1.27"
+    return "1.1.28"
 }
 
 fun computeVersionCode(ver: String): Int {
     val parts = ver.split(".").map { it.toIntOrNull() ?: 0 }
     val major = parts.getOrElse(0) { 1 }
     val minor = parts.getOrElse(1) { 1 }
-    val patch = parts.getOrElse(2) { 27 }
+    val patch = parts.getOrElse(2) { 28 }
     return major * 10000 + minor * 100 + patch
 }
 
