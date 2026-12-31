@@ -29,18 +29,33 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private lateinit var bridge: NetworkBridge
+    private var pendingVpnMode: String = "auto"
     private var pendingPresetId: String = "cloudflare"
     private var pendingDnsPrimary: String = "1.1.1.1"
     private var pendingDnsSecondary: String = "1.0.0.1"
     private var pendingUseDoh: Boolean = true
+    private var pendingServerProtocol: String = ""
+    private var pendingServerHost: String = ""
+    private var pendingServerPort: Int = 0
+    private var pendingServerCountry: String = ""
 
     private val vpnPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == RESULT_OK) {
-            launchVpnService(pendingPresetId, pendingDnsPrimary, pendingDnsSecondary, pendingUseDoh)
+            launchVpnService(
+                pendingVpnMode,
+                pendingPresetId,
+                pendingDnsPrimary,
+                pendingDnsSecondary,
+                pendingUseDoh,
+                pendingServerProtocol,
+                pendingServerHost,
+                pendingServerPort,
+                pendingServerCountry
+            )
         } else {
-            AnmVpnService.lastError = "VPN permission was declined by user."
+            AnmVpnService.lastError = "Користувач відхилив системний дозвіл VPN."
             notifyVpnStateChanged()
         }
     }
@@ -181,27 +196,60 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    fun requestStartVpn(presetId: String, dnsPrimary: String, dnsSecondary: String, useDoh: Boolean) {
+    fun requestStartVpn(
+        vpnMode: String,
+        presetId: String,
+        dnsPrimary: String,
+        dnsSecondary: String,
+        useDoh: Boolean,
+        serverProtocol: String = "",
+        serverHost: String = "",
+        serverPort: Int = 0,
+        serverCountry: String = ""
+    ) {
+        pendingVpnMode = vpnMode
         pendingPresetId = presetId
         pendingDnsPrimary = dnsPrimary
         pendingDnsSecondary = dnsSecondary
         pendingUseDoh = useDoh
+        pendingServerProtocol = serverProtocol
+        pendingServerHost = serverHost
+        pendingServerPort = serverPort
+        pendingServerCountry = serverCountry
         AnmVpnService.lastError = ""
         val prepareIntent = VpnService.prepare(this)
         if (prepareIntent != null) {
             vpnPermissionLauncher.launch(prepareIntent)
         } else {
-            launchVpnService(presetId, dnsPrimary, dnsSecondary, useDoh)
+            launchVpnService(
+                vpnMode, presetId, dnsPrimary, dnsSecondary, useDoh,
+                serverProtocol, serverHost, serverPort, serverCountry
+            )
         }
     }
 
-    private fun launchVpnService(presetId: String, dnsPrimary: String, dnsSecondary: String, useDoh: Boolean) {
+    private fun launchVpnService(
+        vpnMode: String,
+        presetId: String,
+        dnsPrimary: String,
+        dnsSecondary: String,
+        useDoh: Boolean,
+        serverProtocol: String,
+        serverHost: String,
+        serverPort: Int,
+        serverCountry: String
+    ) {
         val intent = Intent(this, AnmVpnService::class.java).apply {
             action = AnmVpnService.ACTION_START
+            putExtra(AnmVpnService.EXTRA_VPN_MODE, vpnMode)
             putExtra(AnmVpnService.EXTRA_PRESET_ID, presetId)
             putExtra(AnmVpnService.EXTRA_DNS_PRIMARY, dnsPrimary)
             putExtra(AnmVpnService.EXTRA_DNS_SECONDARY, dnsSecondary)
             putExtra(AnmVpnService.EXTRA_USE_DOH, useDoh)
+            putExtra(AnmVpnService.EXTRA_SERVER_PROTOCOL, serverProtocol)
+            putExtra(AnmVpnService.EXTRA_SERVER_HOST, serverHost)
+            putExtra(AnmVpnService.EXTRA_SERVER_PORT, serverPort)
+            putExtra(AnmVpnService.EXTRA_SERVER_COUNTRY, serverCountry)
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -216,7 +264,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun stopVpnService() {
-        if (!AnmVpnService.isRunning.get()) {
+        if (!AnmVpnService.isRunning.get() && !AnmVpnService.isConnecting.get()) {
             notifyVpnStateChanged()
             return
         }

@@ -95,16 +95,28 @@ export function AndroidAppShell({
     setAndroidSystemBarTheme(darkMode);
   }, [darkMode]);
 
-  // Periodic background refresh of live Android Wi-Fi & VPN state
+  // Periodic background refresh + instant native VPN event subscription
   useEffect(() => {
     if (!native) return;
     refreshWifi();
     refreshVpn();
+    const onVpnEvent = (e: Event) => {
+      const detail = (e as CustomEvent<AndroidVpnStatus>).detail;
+      if (detail && typeof detail === 'object') {
+        setVpn(detail);
+      } else {
+        refreshVpn();
+      }
+    };
+    window.addEventListener('anm-android-vpn-state', onVpnEvent);
     const id = window.setInterval(() => {
       refreshWifi();
       refreshVpn();
-    }, 4500);
-    return () => window.clearInterval(id);
+    }, 3500);
+    return () => {
+      window.removeEventListener('anm-android-vpn-state', onVpnEvent);
+      window.clearInterval(id);
+    };
   }, [native, refreshWifi, refreshVpn]);
 
   // Android hardware Back button integration

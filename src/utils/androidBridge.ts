@@ -38,8 +38,20 @@ export interface AndroidPublicIpInfo {
   error?: string;
 }
 
+export type AndroidVpnMode = 'auto' | 'tor' | 'proxy' | 'dns';
+
 export interface AndroidVpnStatus {
   active: boolean;
+  connecting?: boolean;
+  fullTunnel?: boolean;
+  vpnMode?: AndroidVpnMode;
+  engine?: string;
+  statusStage?: string;
+  torBootstrapPercent?: number;
+  serverLabel?: string;
+  serverHost?: string;
+  serverPort?: number;
+  serverCountry?: string;
   presetId: string;
   dnsPrimary: string;
   dnsSecondary: string;
@@ -47,21 +59,65 @@ export interface AndroidVpnStatus {
   startedAt: number;
   txPackets: number;
   rxPackets: number;
+  txBytes?: number;
+  rxBytes?: number;
   dohQueries: number;
   udpQueries: number;
+  telegramConns?: number;
+  activeConns?: number;
+  failovers?: number;
   lastLatencyMs: number;
   lastDomain: string;
   lastError: string;
 }
 
+export interface AndroidVerifiedServer {
+  id: string;
+  protocol: 'socks5' | 'http' | 'mtproto';
+  host: string;
+  port: number;
+  country: string;
+  countryCode: string;
+  latencyMs: number;
+  telegramOk: boolean;
+  secret?: string;
+  source?: string;
+  tgLink?: string;
+}
+
+export interface AndroidBenchmarkResult {
+  ok: boolean;
+  testedCount?: number;
+  directTelegramOk?: boolean;
+  directTelegramMs?: number;
+  tunnelServers: AndroidVerifiedServer[];
+  mtprotoServers: AndroidVerifiedServer[];
+  bestServer?: AndroidVerifiedServer | null;
+  bestMtproto?: AndroidVerifiedServer | null;
+  error?: string;
+}
+
 export interface AndroidVpnVerifyResult {
   ok: boolean;
   tunnelActive?: boolean;
+  fullTunnel?: boolean;
+  engine?: string;
+  directTelegramOk?: boolean;
+  directTelegramMs?: number;
+  vpnTelegramOk?: boolean;
+  vpnTelegramMs?: number;
+  directIp?: string;
+  exitIp?: string;
+  exitCountry?: string;
+  ipMasked?: boolean;
   resolvedIp?: string;
   dohReachable?: boolean;
   latencyMs?: number;
   txPackets?: number;
   rxPackets?: number;
+  txBytes?: number;
+  rxBytes?: number;
+  telegramConns?: number;
   lastError?: string;
   dnsError?: string;
 }
@@ -69,6 +125,8 @@ export interface AndroidVpnVerifyResult {
 export interface AndroidVpnGateServer {
   host: string;
   ip: string;
+  port?: number;
+  proto?: string;
   country: string;
   countryCode: string;
   pingMs: number;
@@ -144,7 +202,21 @@ interface NativeAndroidBridge {
   runSpeedTestAsync(callbackId: string): void;
   testRawPrinterAsync(ip: string, port: number, sendTestPage: boolean, callbackId: string): void;
   toggleVpnGuard(enable: boolean, presetId: string, dnsPrimary: string, dnsSecondary: string, useDoh: boolean): void;
+  startVpnTunnel(
+    vpnMode: string,
+    presetId: string,
+    dnsPrimary: string,
+    dnsSecondary: string,
+    useDoh: boolean,
+    serverProtocol: string,
+    serverHost: string,
+    serverPort: number,
+    serverCountry: string
+  ): void;
+  stopVpnTunnel(): void;
   getVpnStatus(): string;
+  benchmarkServersAsync(callbackId: string): void;
+  openTelegramProxy(host: string, port: number, secret: string): boolean;
   verifyVpnAsync(callbackId: string): void;
   fetchVpnGateServersAsync(callbackId: string): void;
   openOvpnProfileAsync(ip: string, callbackId: string): void;
@@ -244,6 +316,57 @@ export function toggleAndroidVpnGuard(
   } catch {
     return false;
   }
+}
+
+export function startAndroidVpnTunnel(opts: {
+  vpnMode: AndroidVpnMode;
+  presetId?: string;
+  dnsPrimary?: string;
+  dnsSecondary?: string;
+  useDoh?: boolean;
+  serverProtocol?: string;
+  serverHost?: string;
+  serverPort?: number;
+  serverCountry?: string;
+}): boolean {
+  if (!isAndroidApp()) return false;
+  try {
+    window.AndroidNetworkBridge!.startVpnTunnel(
+      opts.vpnMode,
+      opts.presetId || 'cloudflare',
+      opts.dnsPrimary || '1.1.1.1',
+      opts.dnsSecondary || '1.0.0.1',
+      opts.useDoh ?? true,
+      opts.serverProtocol || '',
+      opts.serverHost || '',
+      opts.serverPort || 0,
+      opts.serverCountry || ''
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function stopAndroidVpnTunnel(): boolean {
+  if (!isAndroidApp()) return false;
+  try {
+    window.AndroidNetworkBridge!.stopVpnTunnel();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function openAndroidTelegramProxy(host: string, port: number, secret: string): boolean {
+  if (isAndroidApp()) {
+    try {
+      return Boolean(window.AndroidNetworkBridge!.openTelegramProxy(host, port, secret));
+    } catch {
+      return false;
+    }
+  }
+  return openAndroidExternalUrl(`https://t.me/proxy?server=${encodeURIComponent(host)}&port=${port}&secret=${encodeURIComponent(secret)}`);
 }
 
 export function setAndroidSystemBarTheme(isDark: boolean): void {
@@ -461,9 +584,31 @@ export function testAndroidPrinter(
 export function verifyAndroidVpn(): Promise<AndroidVpnVerifyResult> {
   return invokeNativeAsync<AndroidVpnVerifyResult>(
     'vpnchk',
-    8000,
+    18000,
     (id) => window.AndroidNetworkBridge!.verifyVpnAsync(id),
-    { ok: false, tunnelActive: false, lastError: 'Native VPN check requires Android APK' }
+    { ok: false, tunnelActive: false, lastError: 'Native VPN audit requires installed Android APK' }
+  );
+}
+
+export function benchmarkAndroidServers(
+  onProgress?: (tested: number, total: number, found: number) => void
+): Promise<AndroidBenchmarkResult> {
+  return invokeNativeAsync<AndroidBenchmarkResult>(
+    'srvbench',
+    22000,
+    (id) => window.AndroidNetworkBridge!.benchmarkServersAsync(id),
+    {
+      ok: false,
+      tunnelServers: [],
+      mtprotoServers: [],
+      error: 'Live server benchmark runs directly inside the installed Android APK',
+    },
+    (p) => {
+      const obj = p as { tested?: number; total?: number; found?: number };
+      if (onProgress && typeof obj.tested === 'number' && typeof obj.total === 'number') {
+        onProgress(obj.tested, obj.total, obj.found || 0);
+      }
+    }
   );
 }
 

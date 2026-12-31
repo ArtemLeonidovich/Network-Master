@@ -4131,8 +4131,8 @@ __HOSTS_INIT__
             if (lblTopoZoomHint != null) lblTopoZoomHint.Text = zoomHintTxt;
 
             txtChangelog.Text = isEn
-                ? "v" + AppVersion + " — Redesigned Android-only mobile UI (removed non-Android features from APK) and fixed native Android VpnService (DoH TLS 1.3, RFC 768 UDP checksum, virtual TUN DNS 10.214.0.1, live VPN verification, VPNGate OpenVPN FileProvider).\r\nv1.1.24 — Fixed Android APK GitHub Actions build (npm --legacy-peer-deps, SDK licenses, monochrome VPN notification icon).\r\nv1.1.23 — Added native Android APK project (/android) and android-mobile GitHub Actions workflow."
-                : "v" + AppVersion + " — Перероблено мобільний інтерфейс Android (прибрано не-Android функціонал із APK) та виправлено нативний Android VPN (DoH TLS 1.3, RFC 768 UDP checksum, віртуальний TUN DNS 10.214.0.1, перевірка тунелю, VPNGate OpenVPN через FileProvider).\r\nv1.1.24 — Виправлено збірку Android APK у GitHub Actions (npm --legacy-peer-deps, ліцензії SDK, векторна іконка VPN).\r\nv1.1.23 — Додано нативний Android APK проєкт (/android) та збірку в гілці android-mobile.";
+                ? "v" + AppVersion + " — Upgraded Android APK to full 0.0.0.0/0 VPN tunnel (tun2socks + embedded Tor 80/443 + auto-selected Telegram-DC2-verified SOCKS5/HTTPS servers + 1-tap MTProto + 4-point traffic protection audit) to unblock Telegram on restricted workplace networks.\r\nv1.1.25 — Redesigned Android-only mobile UI and fixed native Android VpnService.\r\nv1.1.24 — Fixed Android APK GitHub Actions build."
+                : "v" + AppVersion + " — Оновлено Android APK до повного VPN-тунелю 0.0.0.0/0 (tun2socks + вбудований Tor 80/443 + авто-підбір перевірених під Telegram DC2 серверів + 1-клік MTProto + 4-етапний аудит захисту трафіку) для розблокування Telegram у робочих мережах.\r\nv1.1.25 — Перероблено мобільний інтерфейс Android та виправлено нативний Android VPN.\r\nv1.1.24 — Виправлено збірку Android APK у GitHub Actions.";
 
             ApplyVpnAndSpeedLanguage();
             ApplyTooltips();

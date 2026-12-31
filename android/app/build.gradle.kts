@@ -12,14 +12,14 @@ fun resolveAppVersion(): String {
         val match = Regex("""APP_VERSION\s*=\s*['"]([0-9]+\.[0-9]+\.[0-9]+)['"]""").find(text)
         if (match != null) return match.groupValues[1]
     }
-    return "1.1.25"
+    return "1.1.26"
 }
 
 fun computeVersionCode(ver: String): Int {
     val parts = ver.split(".").map { it.toIntOrNull() ?: 0 }
     val major = parts.getOrElse(0) { 1 }
     val minor = parts.getOrElse(1) { 1 }
-    val patch = parts.getOrElse(2) { 25 }
+    val patch = parts.getOrElse(2) { 26 }
     return major * 10000 + minor * 100 + patch
 }
 
@@ -87,6 +87,9 @@ android {
     }
 
     packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
@@ -99,4 +102,6 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("com.google.android.material:material:1.12.0")
+    implementation("com.ooimi.library:tun2socks:1.0.4")
+    implementation("info.guardianproject:tor-android:0.4.8.16")
 }

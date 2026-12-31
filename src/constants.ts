@@ -1,5 +1,5 @@
 export const APP_NAME = 'Advanced Network Master';
-export const APP_VERSION = '1.1.25';
+export const APP_VERSION = '1.1.26';
 export const EXE_DOWNLOAD_FILENAME = `${APP_NAME.replace(/\s+/g, '')} v${APP_VERSION}.exe`;
 export const APP_AUTHOR = 'Developed by Artem Leonidovych';
 
@@ -22,6 +22,22 @@ export interface ChangelogEntry {
 
 // Кожна наступна зміна в програмі має підвищувати APP_VERSION на 0.0.1
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.1.26',
+    date: '2026-12-31',
+    changes: {
+      uk: [
+        'Вирішено проблему блокування Telegram на робочому місці в Android APK: переведено AnmVpnService з DNS-only на повноцінний системний VPN-тунель усього трафіку 0.0.0.0/0 на базі нативного рушія tun2socks (gVisor) + вбудованого 3-вузлового шифрованого Tor (ReachableAddresses *:80,*:443 для обходу корпоративних фаєрволів) + локального моста LocalSocksBridge із шифрованим DNS-over-HTTPS / Tor DNS, автоматичним перемиканням (failover) та LAN split-tunnel для роутера й принтерів.',
+        'Додано автоматичний підбір найкращих серверів (ServerAutoSelector.kt): багатопотокове (24 потоки) тестування живих SOCKS5, HTTPS-CONNECT та Telegram MTProto Fake-TLS серверів напряму з поточної мережі користувача з реальною перевіркою підключення до Telegram DC2 (149.154.167.51:443), ранжуванням за мінімальною затримкою та 1-кліковим підключенням (плюс миттєвий запуск MTProto через tg://proxy).',
+        'Додано 4-етапний аудит захисту трафіку «Перевірити захист і Telegram»: реальна перевірка Telegram напряму vs через VPN-тунель, перевірка маскування публічної IP-адреси, шифрування DNS (DoH TLS 1.3) та live-лічильник тунельованих з’єднань Telegram DC і переданих КБ/МБ трафіку.',
+      ],
+      en: [
+        'Fixed Telegram remaining blocked on restricted workplace Wi-Fi in Android APK: upgraded AnmVpnService from DNS-only to a real full-device 0.0.0.0/0 VPN tunnel powered by native gVisor tun2socks + embedded 3-hop Tor (ReachableAddresses *:80,*:443 for strict corporate firewalls) + LocalSocksBridge with encrypted DoH / Tor DNS, automatic server failover, and RFC1918 LAN split-tunneling.',
+        'Added automatic best-server selection (ServerAutoSelector.kt): 24-thread live benchmarking of SOCKS5, HTTPS-CONNECT, and Telegram MTProto Fake-TLS servers from the user’s actual network against real Telegram DC2 (149.154.167.51:443), ranked by lowest latency with one-tap full-VPN connect and instant tg://proxy MTProto activation.',
+        'Added a 4-point "Audit Protection & Telegram" verifier checking direct vs VPN Telegram DC reachability, real exit IP masking, encrypted DoH TLS 1.3 DNS, and live Telegram DC connection & byte telemetry.',
+      ],
+    },
+  },
   {
     version: '1.1.25',
     date: '2026-12-31',

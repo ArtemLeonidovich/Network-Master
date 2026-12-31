@@ -470,15 +470,46 @@ class NetworkBridge(private val activity: MainActivity) {
 
     @JavascriptInterface
     fun toggleVpnGuard(enable: Boolean, presetId: String, dnsPrimary: String, dnsSecondary: String, useDoh: Boolean) {
+        if (enable) {
+            startVpnTunnel("auto", presetId, dnsPrimary, dnsSecondary, useDoh, "", "", 0, "")
+        } else {
+            stopVpnTunnel()
+        }
+    }
+
+    @JavascriptInterface
+    fun startVpnTunnel(
+        vpnMode: String,
+        presetId: String,
+        dnsPrimary: String,
+        dnsSecondary: String,
+        useDoh: Boolean,
+        serverProtocol: String,
+        serverHost: String,
+        serverPort: Int,
+        serverCountry: String
+    ) {
         val d1 = AnmVpnService.sanitizeDns(dnsPrimary, "1.1.1.1")
         val d2 = AnmVpnService.sanitizeDns(dnsSecondary, "1.0.0.1")
+        val safeMode = when (vpnMode.trim().lowercase()) {
+            "auto", "tor", "proxy", "dns" -> vpnMode.trim().lowercase()
+            else -> "auto"
+        }
         val safePreset = presetId.trim().ifEmpty { "cloudflare" }
+        val safeProto = serverProtocol.trim().lowercase()
+        val safeHost = serverHost.trim().take(128)
+        val safePort = serverPort.coerceIn(0, 65535)
+        val safeCountry = serverCountry.trim().take(64)
+
         activity.runOnUiThread {
-            if (enable) {
-                activity.requestStartVpn(safePreset, d1, d2, useDoh)
-            } else {
-                activity.stopVpnService()
-            }
+            activity.requestStartVpn(safeMode, safePreset, d1, d2, useDoh, safeProto, safeHost, safePort, safeCountry)
+        }
+    }
+
+    @JavascriptInterface
+    fun stopVpnTunnel() {
+        activity.runOnUiThread {
+            activity.stopVpnService()
         }
     }
 
@@ -486,19 +517,85 @@ class NetworkBridge(private val activity: MainActivity) {
     fun getVpnStatus(): String {
         return JSONObject().apply {
             put("active", AnmVpnService.isRunning.get())
+            put("connecting", AnmVpnService.isConnecting.get())
+            put("fullTunnel", AnmVpnService.isFullTunnel())
+            put("vpnMode", AnmVpnService.activeMode)
+            put("engine", AnmVpnService.activeEngine)
+            put("statusStage", AnmVpnService.statusStage)
+            put("torBootstrapPercent", AnmVpnService.torBootstrapPercent.get())
+            put("serverLabel", AnmVpnService.activeServerLabel)
+            put("serverHost", AnmVpnService.activeServerHost)
+            put("serverPort", AnmVpnService.activeServerPort)
+            put("serverCountry", AnmVpnService.activeServerCountry)
             put("presetId", AnmVpnService.activePresetId)
             put("dnsPrimary", AnmVpnService.activeDnsPrimary)
             put("dnsSecondary", AnmVpnService.activeDnsSecondary)
             put("useDoh", AnmVpnService.activeUseDoh)
             put("startedAt", AnmVpnService.startedAt.get())
-            put("txPackets", AnmVpnService.txPackets.get())
-            put("rxPackets", AnmVpnService.rxPackets.get())
-            put("dohQueries", AnmVpnService.dohQueries.get())
-            put("udpQueries", AnmVpnService.udpQueries.get())
-            put("lastLatencyMs", AnmVpnService.lastLatencyMs.get())
-            put("lastDomain", AnmVpnService.lastDomain)
+            put("txPackets", AnmVpnService.currentTxPackets())
+            put("rxPackets", AnmVpnService.currentRxPackets())
+            put("txBytes", AnmVpnService.currentTxBytes())
+            put("rxBytes", AnmVpnService.currentRxBytes())
+            put("dohQueries", AnmVpnService.currentDohQueries())
+            put("udpQueries", AnmVpnService.currentUdpQueries())
+            put("telegramConns", AnmVpnService.currentTelegramConns())
+            put("activeConns", AnmVpnService.currentActiveConns())
+            put("failovers", AnmVpnService.currentFailovers())
+            put("lastLatencyMs", AnmVpnService.currentLatencyMs())
+            put("lastDomain", AnmVpnService.currentLastDomain())
             put("lastError", AnmVpnService.lastError)
         }.toString()
+    }
+
+    @JavascriptInterface
+    fun benchmarkServersAsync(callbackId: String) {
+        if (!SAFE_CALLBACK_REGEX.matches(callbackId)) return
+        bgExecutor.execute {
+            try {
+                val result = ServerAutoSelector.discoverAndBenchmark(maxTunnelNeeded = 12) { tested, total, found ->
+                    val prog = JSONObject().apply {
+                        put("tested", tested)
+                        put("total", total)
+                        put("found", found)
+                    }
+                    activity.dispatchNativeCallback("${callbackId}_progress", prog.toString())
+                }
+                activity.dispatchNativeCallback(callbackId, result.toString())
+            } catch (e: Exception) {
+                val err = JSONObject().apply {
+                    put("ok", false)
+                    put("error", e.message ?: "Server benchmark failed")
+                    put("tunnelServers", JSONArray())
+                    put("mtprotoServers", JSONArray())
+                }
+                activity.dispatchNativeCallback(callbackId, err.toString())
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun openTelegramProxy(host: String, port: Int, secret: String): Boolean {
+        val cleanHost = host.trim()
+        val cleanSecret = secret.trim()
+        if (!SAFE_HOST_REGEX.matches(cleanHost) || port !in 1..65535 || cleanSecret.length < 16) return false
+        val tgUri = Uri.parse("tg://proxy?server=$cleanHost&port=$port&secret=$cleanSecret")
+        val webUri = Uri.parse("https://t.me/proxy?server=$cleanHost&port=$port&secret=$cleanSecret")
+        return try {
+            activity.runOnUiThread {
+                try {
+                    activity.startActivity(Intent(Intent.ACTION_VIEW, tgUri))
+                } catch (_: Exception) {
+                    try {
+                        activity.startActivity(Intent(Intent.ACTION_VIEW, webUri))
+                    } catch (_: Exception) {
+                        Toast.makeText(activity, "Telegram не встановлено на пристрої", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     @JavascriptInterface
@@ -507,37 +604,82 @@ class NetworkBridge(private val activity: MainActivity) {
         bgExecutor.execute {
             val out = JSONObject()
             val running = AnmVpnService.isRunning.get()
+            val fullTunnel = AnmVpnService.isFullTunnel()
+            val bridgePort = AnmVpnService.currentBridgePort()
             val t0 = System.currentTimeMillis()
+
+            // 1) Check direct workplace Telegram DC reachability
+            val directTg = ServerAutoSelector.testDirectTelegramDc()
+
+            // 2) Check Telegram DC reachability THROUGH the active full-tunnel bridge
+            val vpnTg = if (fullTunnel && bridgePort > 0) {
+                ServerAutoSelector.testTelegramThroughBridge(bridgePort)
+            } else {
+                false to -1
+            }
+
+            // 3) Check direct IP vs exit VPN IP (confirms IP masking)
+            var directIp = ""
+            try {
+                val raw = httpGetString("https://api.ipify.org?format=json", 3500)
+                if (raw != null) directIp = JSONObject(raw).optString("ip", "")
+            } catch (_: Exception) {
+            }
+
+            val exitInfo = if (fullTunnel && bridgePort > 0) {
+                ServerAutoSelector.fetchExitIpThroughBridge(bridgePort)
+            } else {
+                JSONObject().apply { put("ok", false) }
+            }
+            val exitIp = exitInfo.optString("ip", "")
+            val exitCountry = exitInfo.optString("country", "")
+            val ipMasked = exitIp.isNotEmpty() && (directIp.isEmpty() || exitIp != directIp)
+
+            // 4) Check DNS & DoH TLS 1.3 reachability
             var resolvedIp = ""
             var dohOk = false
             try {
-                // Verify real upstream DNS resolution
                 val addr = InetAddress.getByName("cloudflare.com")
                 resolvedIp = addr.hostAddress ?: ""
                 val dohUrl = AnmVpnService.resolveDohEndpoint(AnmVpnService.activePresetId, AnmVpnService.activeDnsPrimary)
-                if (dohUrl != null) {
-                    val conn = (URL(dohUrl).openConnection() as HttpURLConnection).apply {
-                        requestMethod = "HEAD"
-                        connectTimeout = 2500
-                        readTimeout = 2500
-                    }
-                    try {
-                        dohOk = conn.responseCode in 200..499
-                    } finally {
-                        conn.disconnect()
-                    }
+                    ?: "https://1.1.1.1/dns-query"
+                val conn = (URL(dohUrl).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "HEAD"
+                    connectTimeout = 2500
+                    readTimeout = 2500
+                }
+                try {
+                    dohOk = conn.responseCode in 200..499
+                } finally {
+                    conn.disconnect()
                 }
             } catch (e: Exception) {
                 out.put("dnsError", e.message ?: "DNS check failed")
             }
+
             val elapsed = (System.currentTimeMillis() - t0).coerceAtLeast(1L)
-            out.put("ok", running && resolvedIp.isNotEmpty())
+            val protectionOk = running && ((fullTunnel && vpnTg.first) || (!fullTunnel && resolvedIp.isNotEmpty()))
+
+            out.put("ok", protectionOk)
             out.put("tunnelActive", running)
+            out.put("fullTunnel", fullTunnel)
+            out.put("engine", AnmVpnService.activeEngine)
+            out.put("directTelegramOk", directTg.first)
+            out.put("directTelegramMs", directTg.second)
+            out.put("vpnTelegramOk", vpnTg.first)
+            out.put("vpnTelegramMs", vpnTg.second)
+            out.put("directIp", directIp)
+            out.put("exitIp", exitIp)
+            out.put("exitCountry", exitCountry)
+            out.put("ipMasked", ipMasked)
             out.put("resolvedIp", resolvedIp)
             out.put("dohReachable", dohOk)
-            out.put("latencyMs", elapsed)
-            out.put("txPackets", AnmVpnService.txPackets.get())
-            out.put("rxPackets", AnmVpnService.rxPackets.get())
+            out.put("latencyMs", if (vpnTg.second > 0) vpnTg.second.toLong() else elapsed)
+            out.put("txPackets", AnmVpnService.currentTxPackets())
+            out.put("rxPackets", AnmVpnService.currentRxPackets())
+            out.put("txBytes", AnmVpnService.currentTxBytes())
+            out.put("rxBytes", AnmVpnService.currentRxBytes())
+            out.put("telegramConns", AnmVpnService.currentTelegramConns())
             out.put("lastError", AnmVpnService.lastError)
             activity.dispatchNativeCallback(callbackId, out.toString())
         }
@@ -574,11 +716,16 @@ class NetworkBridge(private val activity: MainActivity) {
                         continue
                     }
                     val sanitized = decoded.lines().filterNot { DANGEROUS_OVPN_LINE.containsMatchIn(it) }.joinToString("\n")
+                    val remoteMatch = Regex("""(?m)^\s*remote\s+([0-9.]+)\s+(\d+)""").find(sanitized)
+                    val remotePort = remoteMatch?.groupValues?.get(2)?.toIntOrNull() ?: 443
+                    val isTcp = sanitized.contains("proto tcp", ignoreCase = true)
                     ovpnCache[ip] = cc to sanitized
 
                     candidates.add(JSONObject().apply {
                         put("host", p[0].trim().take(48))
                         put("ip", ip)
+                        put("port", remotePort)
+                        put("proto", if (isTcp) "TCP" else "UDP")
                         put("country", p[5].trim().take(40))
                         put("countryCode", cc)
                         put("pingMs", ping)
@@ -586,12 +733,18 @@ class NetworkBridge(private val activity: MainActivity) {
                         put("sessions", p[7].toIntOrNull() ?: 0)
                         put("score", score)
                     })
-                    if (candidates.size >= 24) break
+                    if (candidates.size >= 36) break
                 }
 
-                candidates.sortByDescending { it.optLong("score", 0L) }
+                // Prioritize TCP 443 (passes strict workplace firewalls!) then highest score
+                candidates.sortWith(
+                    compareByDescending<JSONObject> { it.optString("proto") == "TCP" && it.optInt("port") == 443 }
+                        .thenByDescending { it.optString("proto") == "TCP" }
+                        .thenByDescending { it.optLong("score", 0L) }
+                )
+
                 val arr = JSONArray()
-                candidates.take(18).forEach { arr.put(it) }
+                candidates.take(20).forEach { arr.put(it) }
                 out.put("ok", true)
                 out.put("servers", arr)
             } catch (e: Exception) {
